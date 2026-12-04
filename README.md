@@ -16,7 +16,8 @@ l3-archspec-generator/
 ├── skill/skill.js          SKILL.md wrapped as window.L3_SKILL (generated)
 ├── scripts/build-skill.js  Regenerates skill/skill.js from SKILL.md
 ├── scripts/build-sample.js Regenerates samples/claims-management/sample.js
-├── samples/claims-management/  Test input: form values, source material, test notes, sample.js (generated)
+├── samples/claims-management/  Test input: form values, source material, test notes, baseline-spec-v1.0.md
+│                           (an out-of-date spec for testing update mode) and sample.js (generated)
 └── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot
     └── l3-archspec-generator.vsix   Ready-to-install extension package
 ```
@@ -24,10 +25,12 @@ l3-archspec-generator/
 ## How it works
 
 1. **Architect context.** The architect fills in the L3 domain name (the domain being specified),
-   its parent L4 domain, scope, business drivers,
-   stakeholders and source material, and can attach text files (.txt, .md, .csv, .json, .mmd).
+   its parent L4 domain, scope, business drivers, stakeholders, source material and any additional
+   conventions, and can attach text files (.txt, .md, .csv, .json, .mmd). Optionally, an existing
+   specification can be uploaded as a baseline to update (see "Updating an existing specification").
 2. **Input gate.** If the L3 domain name, parent L4 domain, scope, drivers or source material is missing,
-   generation stops before anything is sent to Claude and lists exactly what is needed.
+   generation stops before anything is sent to Claude and lists exactly what is needed. With a baseline
+   attached, only the L3 domain name and parent L4 domain are required.
 3. **Phase-by-phase generation.** For each phase (0 Intake → 8 Validation) the page sends
    Claude the full skill text, a strict reply protocol, the architect's context and all
    previously approved sections. Claude answers with either:
@@ -38,16 +41,19 @@ l3-archspec-generator/
    Ready for review / Approved. Approved phases can be reopened; reopening a body section
    resets the Executive Summary and Validation phases so they are rebuilt from the new content.
 5. **Deliverable.** The approved sections are assembled in the skill's output order
-   (Document Control, Executive Summary, sections 2–7, Appendices A–C), with tables and
-   rendered Mermaid diagrams. The result can be copied or downloaded as Markdown.
+   (Document Control, Executive Summary, sections 2–7, Appendices A–C, plus Appendix D: Change Log
+   when updating an existing specification), with tables and rendered Mermaid diagrams. The result
+   can be copied or downloaded as Markdown.
 
 ## Running it inside VS Code with GitHub Copilot (no claude.ai access needed)
 
 For networks that can't reach claude.ai, `vscode-extension/` packages the same page as a VS Code extension.
 It opens the page in a VS Code tab and sends model requests to Claude models through GitHub Copilot
 (VS Code's Language Model API). The libraries are bundled, so nothing loads from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` with **Extensions → ... → Install from VSIX**, then run
-**L3 Spec Generator: Open**. See `vscode-extension/README.md`.
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.3.0) with **Extensions → ... → Install from VSIX**,
+then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
+the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
+call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
 
 ## Running it
 
@@ -71,11 +77,45 @@ This tool follows the organisation's product structure:
 
 The skill's **Domain hierarchy** section defines this, and the page reminds Claude of it on every phase.
 
+## Enterprise standards built into the skill
+
+The skill applies the Wells Fargo enterprise architecture standards to every specification, so architects
+don't enter them on the form (the **Additional conventions** field is only for anything extra, such as naming standards):
+
+- **TOGAF** terminology and concepts throughout.
+- **TIME** (Tolerate, Invest, Migrate, Eliminate) for every current application; new target applications are
+  shown as "New (not subject to TIME)".
+- **WFCM naming conventions** for L2 capabilities. No WFCM IDs are asked for, shown or invented at any level;
+  L2 capabilities use plain IDs (CAP-01, CAP-02, … unless the architect supplies their own).
+- **Markdown** as the document format, with Markdown tables and Mermaid diagrams.
+- **Knowledge OS first** for current-state application data and data classification (Phase 3) when its MCP tool
+  is available; otherwise the architect's input.
+- **Enterprise NFR standards first** for NFRs (Phase 6) when a matching MCP tool is available; otherwise the
+  architect's input.
+- **Reporting and analytics strategy** (Phase 5): every target-state use case is classified as regulatory or
+  non-regulatory and states whether an ADS (Approved Data Source) data product is leveraged.
+
+MCP tools are only available in the VS Code extension. On the hosted page, the architect's input is used.
+
+## Updating an existing specification
+
+Under **Start from an existing specification**, upload an existing L3 specification in Markdown. The page then
+runs in update mode:
+
+- Only the L3 domain and parent L4 domain are required. Both are pre-filled from the baseline: from its Document
+  Control table, a "Parent L4 domain:" line, its title or prose such as "within the … L4 domain". The page says
+  which fields it filled and asks for any it couldn't find; values you've typed are never overwritten.
+- Each phase starts from the baseline's matching section and updates it. Precedence: MCP tools where the skill
+  makes them the first source (Knowledge OS, enterprise NFR standards), then your new input, then the baseline.
+- Existing IDs are kept, nothing is dropped silently, and the Validation phase adds **Appendix D: Change Log**.
+
+The skill's "Updating an existing specification" section defines these rules.
+
 ## Testing with sample data
 
-`samples/claims-management/` holds a fictional Claims Management domain:
+`samples/claims-management/` holds a fictional Claims Management domain, including `baseline-spec-v1.0.md`, an out-of-date earlier version for testing update mode (**Use sample baseline**):
 `form-values.md` lists what to type into each field, plus test notes describing what the finished
-specification should contain. The sample is complete, so no phase should stop for missing input. `claims-source-material.md` is the file to attach as source material.
+specification should contain. The sample is complete, so no phase should stop for missing input. `claims-source-material.md` is the source material; **Load sample data** puts it straight into the source material box.
 
 The quickest way to test is the **Load sample data** button at the top of the form. It fills every
 field, including the source material box. While the sample is loaded unchanged, the form also shows **Auto-answer the skill's questions**
@@ -99,3 +139,11 @@ node scripts/build-skill.js
 
 The page always uses the skill text in `skill/skill.js`. Keep the phase list in
 `js/phases.js` aligned with the skill's workflow if the phases change.
+
+Three copies of the skill need to stay in step:
+
+- **This project** (`skill/SKILL.md`): the source of truth for the page and the extension.
+- **The VS Code extension**: bundles its own copy at build time. After changing the skill, rebuild the VSIX
+  (`npm install && npm run package` in `vscode-extension/`) and reinstall it.
+- **Your claude.ai account's skill** (`l3-domain-architecture-spec`): used when you run the skill directly in
+  Claude, outside this page. Update it separately.
