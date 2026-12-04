@@ -46,6 +46,15 @@
         <button id="loadSampleBtn" class="btn" type="button">Load sample data</button>
       </div>
       <div id="sampleMsg" class="alert alert-info" hidden></div>
+      <fieldset class="baseline">
+        <legend>Start from an existing specification (optional)</legend>
+        <p class="hint">Upload an existing L3 architecture specification in Markdown to update it instead of starting from scratch. Each phase starts from the matching section of this baseline and updates it with your input and matching MCP tools, keeps existing IDs, and records every change in a change log (Appendix D). With a baseline attached, only the L3 domain and parent L4 domain are required.</p>
+        <div class="baseline-row">
+          <input id="baselineInput" type="file" accept=".md,.markdown,.txt">
+          <button id="sampleBaselineBtn" class="btn btn-ghost" type="button" hidden>Use sample baseline</button>
+        </div>
+        <div id="baselineInfo" class="baseline-info" hidden></div>
+      </fieldset>
       <label id="autoAnswerWrap" class="auto-toggle" hidden>
         <input type="checkbox" id="autoAnswerChk" checked>
         <span><strong>Auto-answer the skill's questions</strong> (sample testing only). When a phase pauses, Claude answers as the fictional domain owner with specific values, never TBC, and the phase continues. Only available while the sample is loaded unchanged.</span>
@@ -61,16 +70,16 @@
             <input name="parentL4" placeholder="e.g. Policy &amp; Claims Operations">
           </label>
         </div>
-        <label>Scope boundary (in scope / out of scope) <span class="req">*</span>
+        <label>Scope boundary (in scope / out of scope) <span class="req req-b">*</span>
           <textarea name="scope" rows="3"></textarea>
         </label>
-        <label>Business drivers, strategic objectives, target-state horizon <span class="req">*</span>
+        <label>Business drivers, strategic objectives, target-state horizon <span class="req req-b">*</span>
           <textarea name="drivers" rows="3"></textarea>
         </label>
         <label>Stakeholders (domain owner, sponsor, key consumers)
           <textarea name="stakeholders" rows="2"></textarea>
         </label>
-        <label>Source material and domain knowledge <span class="req">*</span>
+        <label>Source material and domain knowledge <span class="req req-b">*</span>
           <span class="hint">The L2 business capabilities in this L3 domain, application inventory, integrations, data entities, NFR baselines, roadmap, principles…</span>
           <textarea name="sources" rows="10"></textarea>
         </label>
@@ -79,7 +88,7 @@
         </label>
         <ul id="fileList" class="filelist"></ul>
         <label>Additional conventions
-          <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, the Wells Fargo Capability Model (WFCM), Markdown output, data classification from BAM and NFR standards from MCP tools when you don't supply them. Add anything else here, for example naming standards.</span>
+          <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, Wells Fargo Capability Model (WFCM) naming conventions, Markdown output, current application data and data classification from Knowledge OS (when its MCP tool is available), and NFRs from a matching enterprise NFR standards MCP tool (when available). Add anything else here, for example naming standards.</span>
           <input name="frameworks" placeholder="e.g. application IDs from the APM inventory">
         </label>
         <fieldset>
