@@ -43,7 +43,7 @@ The full contents of `claims-source-material.md`.
 
 **Additional conventions**
 ```
-Application IDs use the APPnn references in the source material. Enterprise standards (TOGAF, TIME, WFCM, Markdown, BAM, MCP NFR standards) apply as defined in the skill.
+Capability IDs use the CAP-nn references and application IDs the APPnn references in the source material.
 ```
 
 **Document control**
@@ -64,10 +64,22 @@ This sample is complete: every fact, owner, disposition, date and NFR target the
 - To test the required-field check, load the sample, clear **Parent L4 domain**, and click **Start generation**. The page should stop before anything is sent to Claude.
 
 What the finished specification should show:
-- 10 L2 capabilities: 9 current, plus CAP10 Customer Claim Self-Service as New. CAP08 is Consolidated.
-- 6 current applications with TIME dispositions, 3 new target applications (APP07–APP09), migration paths APP01→APP07, APP02→APP08, APP03→APP04, APP06→APP09, and two interim integrations for the transition.
+- 10 L2 capabilities with IDs CAP-01 to CAP-10: 9 current, plus CAP-10 Customer Claim Self-Service as New. CAP-08 is Consolidated. No WFCM IDs anywhere.
+- 6 current applications with TIME dispositions and a data classification for each (source: architect), 3 new target applications (APP07–APP09), migration paths APP01→APP07, APP02→APP08, APP03→APP04, APP06→APP09, and two interim integrations for the transition.
 - PolicyCore, Salesforce CRM and SAP S/4HANA shown as external dependencies, not Claims Management applications.
 - A three-phase transition roadmap (April 2027 – December 2028) as a Gantt chart.
-- 20 NFRs, each with a measurable target and a verification method.
+- A reporting and analytics strategy with six use cases (two regulatory, four non-regulatory), stating which use the ADS data products (ADS Claims Transactions, ADS Earned Premium), with ADS defined in the Glossary.
+- 20 NFRs, each with a measurable target, a verification method and its source (architect).
+- TOGAF terminology throughout, and the whole specification as one Markdown document.
 - Appendix B with no open [TBC] items.
 - No capability breakdown below L2, and no facts that aren't in the input.
+
+Testing update mode:
+- Load the sample, then click **Use sample baseline** (or upload `baseline-spec-v1.0.md`). The button also sets Version to `2.0`. Auto-answer stays available with the sample baseline.
+- The source material states that it supersedes version 1.0, which items carry forward under the same IDs, and what version 1.0 content is replaced, so the update should not stop to ask about the baseline.
+- The baseline is an out-of-date v1.0: no CAP-10, an on-premises upgrade plan instead of ClaimCenter Cloud, Retain/Replace instead of TIME dispositions, no data classifications, three NFRs and no ADS reporting strategy.
+- The updated specification should keep the baseline's IDs, bring dispositions to TIME, and list every change (Added / Updated / Removed) in Appendix D: Change Log. Document Control should show version 2.0.
+
+Testing in the VS Code extension:
+- The skill queries Knowledge OS (application data and classification) and the enterprise NFR standards first when their MCP tools are available, and those values take precedence over the sample. The sample is fictional, so for a clean sample run turn tools off with the `l3spec.tools.enabled` setting (set it to `false`), and turn them back on for real specifications.
+- On the hosted page there are no tools, so the sample's own values are always used.

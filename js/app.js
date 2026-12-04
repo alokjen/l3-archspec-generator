@@ -17,6 +17,7 @@
   const freshState = () => ({
     intake: {},
     files: [],               // [{name, text}]
+    baseline: null,          // existing specification to update: {name, text}
     current: 0,              // furthest active phase
     viewing: null,           // phase shown in main pane (null = intake form)
     started: false,
@@ -77,8 +78,10 @@
   function validateIntake(o) {
     const missing = [];
     document.querySelectorAll("#intakeForm .invalid").forEach((el) => el.classList.remove("invalid"));
-    REQUIRED.forEach(([k, label]) => { if (!meaningful(o[k])) { missing.push(label); $("intakeForm").elements[k].classList.add("invalid"); } });
-    const hasSource = meaningful(o.sources) || state.files.some((f) => meaningful(f.text));
+    // With a baseline specification, only the domain names are required: the baseline covers the rest.
+    const required = state.baseline ? REQUIRED.filter(([k]) => k === "domainName" || k === "parentL4") : REQUIRED;
+    required.forEach(([k, label]) => { if (!meaningful(o[k])) { missing.push(label); $("intakeForm").elements[k].classList.add("invalid"); } });
+    const hasSource = state.baseline || meaningful(o.sources) || state.files.some((f) => meaningful(f.text));
     if (!hasSource) { missing.push("Source material or domain knowledge (paste text or attach a file)"); $("intakeForm").elements.sources.classList.add("invalid"); }
     return missing;
   }
@@ -100,6 +103,67 @@
       li.appendChild(b); ul.appendChild(li);
     });
   }
+
+  // ---------- Baseline specification (update mode) ----------
+  function renderBaseline() {
+    const info = $("baselineInfo");
+    $("intakeForm").classList.toggle("has-baseline", !!state.baseline);
+    if (!state.baseline) { info.hidden = true; info.innerHTML = ""; return; }
+    info.hidden = false;
+    const filled = state.baseline.filled || [], missing = state.baseline.missing || [];
+    info.innerHTML = "<span><strong>Updating:</strong> " + esc(state.baseline.name) + " (" + state.baseline.text.length.toLocaleString() + " characters)" +
+      (filled.length ? "<br>Filled in from the baseline: " + esc(filled.join(" and ")) + "." : "") +
+      (missing.length ? "<br>Not found in the baseline, please enter: " + esc(missing.join(" and ")) + "." : "") + "</span>";
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; b.textContent = "Remove";
+    b.onclick = () => { state.baseline = null; save(); renderBaseline(); updateAutoToggle(); };
+    info.appendChild(b);
+  }
+  // Find the L3 and parent L4 domain names in a baseline specification.
+  function clean(v) { return (v || "").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim(); }
+  function extractDomains(text) {
+    const pick = (patterns) => {
+      for (const re of patterns) { const m = text.match(re); const v = m && clean(m[1]); if (v && v.length < 100) return v; }
+      return "";
+    };
+    const l4 = pick([
+      /^\|\s*\**\s*Parent\s+L4\s+domain\s*\**\s*\|\s*([^|\n]+?)\s*\|/im,   // | Parent L4 domain | X |
+      /^\|\s*\**\s*L4\s+domain\s*\**\s*\|\s*([^|\n]+?)\s*\|/im,             // | L4 domain | X |
+      /Parent\s+L4\s+domain\**\s*[:\u2013\u2014-]\s*\**\s*([^\n|]+)/i,       // Parent L4 domain: X
+      /within the ([^.,;\n()]+?) L4 domain/i,                                    // ... within the X L4 domain
+      /parent L4(?: domain)?[,:]?\s+([A-Z][^.,;\n()]+?)(?:[.,;\n(]|$)/,          // parent L4 domain X
+    ]);
+    const tableL3 = pick([/^\|\s*\**\s*L3\s+domain(?:\s+name)?\s*\**\s*\|\s*([^|\n]+?)\s*\|/im]);
+    const h1 = (text.match(/^#\s+(.+)$/m) || [])[1];
+    const l3 = tableL3 || (h1 ? clean(h1.split(/\s+[\u2014\u2013-]\s+/)[0]) : "");
+    return { l3: l3.length < 100 ? l3 : "", l4 };
+  }
+  function setBaseline(name, text) {
+    state.baseline = { name, text, filled: [], missing: [] };
+    // Pre-fill the L3 and parent L4 domain names from the baseline, without overwriting what the architect typed.
+    const f = $("intakeForm");
+    const found = extractDomains(text);
+    [["domainName", found.l3, "L3 domain"], ["parentL4", found.l4, "parent L4 domain"]].forEach(([field, value, label]) => {
+      if (f.elements[field].value.trim()) return;
+      if (value) { f.elements[field].value = value; f.elements[field].classList.remove("invalid"); state.baseline.filled.push(label); }
+      else state.baseline.missing.push(label);
+    });
+    state.intake = readForm();
+    $("intakeError").hidden = true;
+    save(); renderBaseline(); updateAutoToggle();
+  }
+  $("baselineInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (!text.trim()) throw new Error("empty");
+      setBaseline(file.name, text);
+    } catch (err) {
+      const box = $("intakeError"); box.hidden = false;
+      box.textContent = "Could not read " + file.name + ". Upload a Markdown (.md) or text file.";
+    }
+  });
 
   // ---------- Sample data ----------
   const SAMPLE = window.L3_SAMPLE;
@@ -135,12 +199,25 @@
   // can never be invented for an architect's real data.
   function isUnmodifiedSample(o) {
     if (!SAMPLE || !SAMPLE.fields || state.files.length) return false;
-    const keys = new Set(Object.keys(SAMPLE.fields).concat(Object.keys(o)));
-    for (const k of keys) if ((o[k] || "").trim() !== (SAMPLE.fields[k] || "").trim()) return false;
+    if (state.baseline && !(SAMPLE.baseline && state.baseline.text === SAMPLE.baseline.text)) return false;
+    // With the sample baseline, the sample's form values change slightly (for example version 2.0).
+    const expected = Object.assign({}, SAMPLE.fields, state.baseline ? (SAMPLE.baseline.fields || {}) : {});
+    const keys = new Set(Object.keys(expected).concat(Object.keys(o)));
+    for (const k of keys) if ((o[k] || "").trim() !== (expected[k] || "").trim()) return false;
     return true;
   }
   function updateAutoToggle() { $("autoAnswerWrap").hidden = !isUnmodifiedSample(readForm()); }
   if (SAMPLE && SAMPLE.fields) { $("sampleBar").hidden = false; $("loadSampleBtn").onclick = loadSample; }
+  if (SAMPLE && SAMPLE.baseline) {
+    $("sampleBaselineBtn").hidden = false;
+    $("sampleBaselineBtn").onclick = () => {
+      // If the form holds the sample, apply the sample baseline's form values (for example version 2.0).
+      const f = $("intakeForm");
+      const sampleLoaded = Object.keys(SAMPLE.fields).every((k) => (f.elements[k] ? f.elements[k].value.trim() : "") === String(SAMPLE.fields[k]).trim());
+      if (sampleLoaded) Object.entries(SAMPLE.baseline.fields || {}).forEach(([k, v]) => { if (f.elements[k]) f.elements[k].value = v; });
+      setBaseline(SAMPLE.baseline.name, SAMPLE.baseline.text);
+    };
+  }
 
   $("intakeForm").addEventListener("input", () => { state.intake = readForm(); save(); updateAutoToggle(); });
   $("intakeForm").addEventListener("submit", (e) => {
@@ -158,8 +235,8 @@
     }
     err.hidden = true;
     // (Re)start from Phase 0 with the current context.
-    const files = state.files;
-    state = freshState(); state.intake = o; state.files = files; state.started = true;
+    const files = state.files, baseline = state.baseline;
+    state = freshState(); state.intake = o; state.files = files; state.baseline = baseline; state.started = true;
     state.autoAnswer = $("autoAnswerChk").checked && isUnmodifiedSample(o);
     state.viewing = 0; save();
     startPhase(0);
@@ -208,8 +285,9 @@
       "Use NEEDS_INPUT whenever information this phase requires is missing, ambiguous or contradictory, or when a proposal needs the architect's confirmation. Include any draft that the supplied facts support and leave gaps visible; if the context contains nothing relevant to this phase, leave SECTION empty and ask.",
       "Use READY_FOR_REVIEW only when no open questions remain apart from items the architect explicitly deferred, which must appear as [TBC: <what is needed> — owner: <name if given>].",
       "Put diagrams in ```mermaid fenced blocks that follow the skill's diagram conventions and are syntactically valid.",
-      "If tools are available to you (for example MCP tools for BAM or the enterprise NFR standards), use them as the skill's Enterprise architecture standards require: look up what the architect has not supplied, and cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect.",
+      "If tools are available to you (for example MCP tools for Knowledge OS or the enterprise NFR standards), use them as the skill requires: where the skill makes a tool the first source (Knowledge OS for current-state application data and data classification, the enterprise NFR standards for NFRs), use the tool first; otherwise use tools to look up what the architect has not supplied. Cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect.",
       extra,
+      state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently." + (p.id === 8 ? " SECTION must also contain '## Appendix D: Change Log' (table: Section | Change (Added / Updated / Removed) | Description | Source), covering every change from the baseline across all approved sections." : "") : "",
       state.autoAnswer ? "TEST RUN with fictional sample data: use NEEDS_INPUT only when a fact the section requires is completely missing. For edge cases, timing nuances, cross-references between sections and wording choices, choose the simplest reading consistent with the source material and earlier answers, state it in the section as a confirmed decision, and do not ask about it." : "",
       "</tool_protocol>",
     ].join("\n");
@@ -222,6 +300,7 @@
       "<skill>\n" + SKILL + "\n</skill>",
       phaseRules(p),
       "<architect_context>\n" + contextBlock() + "\n</architect_context>",
+      state.baseline ? "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\">\n" + state.baseline.text + "\n</baseline_specification>" : "",
       "<approved_sections>\n" + approvedBlock(i) + "\n</approved_sections>",
       "Begin " + p.title + " now.",
     ].join("\n\n");
@@ -580,7 +659,7 @@
   $("resetBtn").onclick = () => {
     if (!resetArmed) { resetArmed = true; $("resetBtn").textContent = "Click again to confirm"; setTimeout(() => { resetArmed = false; $("resetBtn").textContent = "Start over"; }, 3000); return; }
     if (abortCtl) abortCtl.abort();
-    state = freshState(); busy = false; save(); $("intakeForm").reset(); fillForm(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
+    state = freshState(); busy = false; save(); $("intakeForm").reset(); fillForm(); renderBaseline(); updateAutoToggle(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
   };
 
   if (!SKILL) {
@@ -589,5 +668,5 @@
   // A generation interrupted by closing the page cannot resume; mark it for retry.
   state.phases.forEach((ph) => { if (ph.status === "generating") ph.status = ph.parsed ? (ph.parsed.status === "READY_FOR_REVIEW" ? "review" : "needs_input") : "not_started"; });
   if (state.viewing === null) state.viewing = "intake";
-  fillForm(); updateAutoToggle(); render(); connect();
+  fillForm(); renderBaseline(); updateAutoToggle(); render(); connect();
 })();

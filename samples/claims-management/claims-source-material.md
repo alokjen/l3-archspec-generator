@@ -4,6 +4,11 @@ Organisation: Harbor Point Insurance (fictional, for testing only)
 Prepared by: Enterprise Architecture, Policy & Claims Operations
 Status of content: all facts, decisions and targets below are confirmed by the domain owner (Sarah Patel, VP Claims Operations) and may be written into the specification as decisions.
 
+Relationship to the earlier specification (version 1.0, 2026-03-16), if supplied as a baseline:
+- This source material is the current input for version 2.0. Where it differs from version 1.0, this material supersedes it, and the change should be recorded in the change log.
+- The identifiers here (CAP-nn, APPnn, NFRnn, RAnn) are the same identifiers as in version 1.0 for every item that carries forward. Version 1.0 used NFR02, NFR06 and NFR08 for the NFRs it contained.
+- Everything in version 1.0 is either carried forward or superseded by this material. Specifically: the in-place upgrade of ClaimCenter v8 to v10 on premises is replaced by the migration to ClaimCenter Cloud (APP07); the Retain/Replace dispositions are replaced by the TIME dispositions below; and the version 1.0 driver "Reduce cost" is replaced by drivers D1–D4. No other version 1.0 content is retired.
+
 ---
 
 ## 1. Parent L4 domain context: Policy & Claims Operations
@@ -20,40 +25,40 @@ Status of content: all facts, decisions and targets below are confirmed by the d
 
 ## 2. Current L2 business capabilities
 
-Capabilities in this L3 domain are L2 business capabilities. There are no lower levels. Each is a Wells Fargo Capability Model (WFCM) capability; the WFCM IDs in this sample are fictional test IDs (WFCM-S-nnn). CAP01–CAP10 are short references used in this document only; use the WFCM ID and name in the specification.
+Capabilities in this L3 domain are L2 business capabilities. There are no lower levels. CAP-01 to CAP-10 are the capability IDs to use. Names and definitions follow WFCM naming conventions.
 
-| ID | WFCM ID | L2 capability (WFCM name) | Description | Owner | Maturity (1–5) | Pain points |
-|---|---|---|---|---|---|---|
-| CAP01 | WFCM-S-101 | First Notice of Loss | Capture of a new loss reported by a customer or broker | Maria Lopez, Head of Claims Intake | 2 | Phone and email only. Call agents re-key FNOL data into ClaimCenter. Average 22 minutes per FNOL. |
-| CAP02 | WFCM-S-102 | Coverage Verification | Confirm the policy was in force and the loss is covered | Maria Lopez, Head of Claims Intake | 3 | Adjusters look up policy details manually in PolicyCore. |
-| CAP03 | WFCM-S-103 | Claim Triage & Assignment | Segment claims by complexity and assign to adjusters | Kevin Brooks, Claims Operations Manager | 2 | Triage rules are kept in spreadsheets and applied by hand. |
-| CAP04 | WFCM-S-104 | Damage Assessment | Assess the loss through field, desk or third-party appraisal | Kevin Brooks, Claims Operations Manager | 3 | Photos arrive by email and are attached to claims manually. |
-| CAP05 | WFCM-S-105 | Fraud Screening | Detect and refer suspicious claims to the Special Investigations Unit (SIU) | Tom Reyes, Head of SIU | 2 | Daily batch scoring only; referrals are manual. Estimated fraud leakage 6% of paid losses. |
-| CAP06 | WFCM-S-106 | Reserve Management | Set and adjust case reserves | Linda Park, Claims Finance Lead | 3 | No significant pain points reported. |
-| CAP07 | WFCM-S-107 | Claims Settlement & Payment | Agree settlement and issue payment | Linda Park, Claims Finance Lead | 3 | 40% of payments are still by cheque. Payment files go to SAP once a day. |
-| CAP08 | WFCM-S-108 | Claims Correspondence | Letters, emails and SMS to claimants and brokers | Kevin Brooks, Claims Operations Manager | 2 | Two overlapping document tools with inconsistent templates. |
-| CAP09 | WFCM-S-109 | Claims Reporting | Operational and management reporting on claims | David Chen, Head of Claims Data | 2 | Reports built on a nightly data mart; no intraday view. |
+| ID | L2 capability | Description | Owner | Maturity (1–5) | Pain points |
+|---|---|---|---|---|---|
+| CAP-01 | First Notice of Loss | Capture of a new loss reported by a customer or broker | Maria Lopez, Head of Claims Intake | 2 | Phone and email only. Call agents re-key FNOL data into ClaimCenter. Average 22 minutes per FNOL. |
+| CAP-02 | Coverage Verification | Confirm the policy was in force and the loss is covered | Maria Lopez, Head of Claims Intake | 3 | Adjusters look up policy details manually in PolicyCore. |
+| CAP-03 | Claim Triage & Assignment | Segment claims by complexity and assign to adjusters | Kevin Brooks, Claims Operations Manager | 2 | Triage rules are kept in spreadsheets and applied by hand. |
+| CAP-04 | Damage Assessment | Assess the loss through field, desk or third-party appraisal | Kevin Brooks, Claims Operations Manager | 3 | Photos arrive by email and are attached to claims manually. |
+| CAP-05 | Fraud Screening | Detect and refer suspicious claims to the Special Investigations Unit (SIU) | Tom Reyes, Head of SIU | 2 | Daily batch scoring only; referrals are manual. Estimated fraud leakage 6% of paid losses. |
+| CAP-06 | Reserve Management | Set and adjust case reserves | Linda Park, Claims Finance Lead | 3 | No significant pain points reported. |
+| CAP-07 | Claims Settlement & Payment | Agree settlement and issue payment | Linda Park, Claims Finance Lead | 3 | 40% of payments are still by cheque. Payment files go to SAP once a day. |
+| CAP-08 | Claims Correspondence | Letters, emails and SMS to claimants and brokers | Kevin Brooks, Claims Operations Manager | 2 | Two overlapping document tools with inconsistent templates. |
+| CAP-09 | Claims Reporting | Operational and management reporting on claims | David Chen, Head of Claims Data | 2 | Reports built on a nightly data mart; no intraday view. |
 
-Strengths: experienced adjuster workforce; stable reserving process (CAP06); established SIU function.
+Strengths: experienced adjuster workforce; stable reserving process (CAP-06); established SIU function.
 
 ---
 
 ## 3. Target-state capability changes
 
-| ID | WFCM ID | L2 capability (WFCM name) | Change type | Rationale | Linked driver |
-|---|---|---|---|---|---|
-| CAP01 | WFCM-S-101 | First Notice of Loss | Enhanced | Digital FNOL via customer portal and mobile, removing re-keying | D1, D4 |
-| CAP02 | WFCM-S-102 | Coverage Verification | Enhanced | Automated policy lookup through PolicyCore APIs | D1 |
-| CAP03 | WFCM-S-103 | Claim Triage & Assignment | Enhanced | Rules-based automated triage in the core claims platform | D1 |
-| CAP04 | WFCM-S-104 | Damage Assessment | Retained | Process works; photo upload moves to the portal | D1 |
-| CAP05 | WFCM-S-105 | Fraud Screening | Enhanced | Real-time fraud scoring at FNOL and before payment | D2 |
-| CAP06 | WFCM-S-106 | Reserve Management | Retained | No change required; moves with the core platform | D3 |
-| CAP07 | WFCM-S-107 | Claims Settlement & Payment | Enhanced | Electronic payments by default; cheques by exception only (target under 5% of payments) | D1, D4 |
-| CAP08 | WFCM-S-108 | Claims Correspondence | Consolidated | Single correspondence platform and template set | D1 |
-| CAP09 | WFCM-S-109 | Claims Reporting | Enhanced | Intraday reporting on the enterprise lakehouse | D1, D2 |
-| CAP10 | WFCM-S-110 | Customer Claim Self-Service | New | Customers track claim status, upload documents and message adjusters online. Owner: Maria Lopez, Head of Claims Intake | D4 |
+| ID | L2 capability | Change type | Rationale | Linked driver |
+|---|---|---|---|---|
+| CAP-01 | First Notice of Loss | Enhanced | Digital FNOL via customer portal and mobile, removing re-keying | D1, D4 |
+| CAP-02 | Coverage Verification | Enhanced | Automated policy lookup through PolicyCore APIs | D1 |
+| CAP-03 | Claim Triage & Assignment | Enhanced | Rules-based automated triage in the core claims platform | D1 |
+| CAP-04 | Damage Assessment | Retained | Process works; photo upload moves to the portal | D1 |
+| CAP-05 | Fraud Screening | Enhanced | Real-time fraud scoring at FNOL and before payment | D2 |
+| CAP-06 | Reserve Management | Retained | No change required; moves with the core platform | D3 |
+| CAP-07 | Claims Settlement & Payment | Enhanced | Electronic payments by default; cheques by exception only (target under 5% of payments) | D1, D4 |
+| CAP-08 | Claims Correspondence | Consolidated | Single correspondence platform and template set | D1 |
+| CAP-09 | Claims Reporting | Enhanced | Intraday reporting on the enterprise lakehouse | D1, D2 |
+| CAP-10 | Customer Claim Self-Service | New | Customers track claim status, upload documents and message adjusters online. Owner: Maria Lopez, Head of Claims Intake | D4 |
 
-No capabilities are retired. CAP08 is consolidated in place (two tools become one); the capability itself remains.
+No capabilities are retired. CAP-08 is consolidated in place (two tools become one); the capability itself remains.
 
 Driver references (from the form): D1 cycle time, D2 fraud leakage, D3 ClaimCenter v8 replacement, D4 claims NPS.
 
@@ -61,20 +66,22 @@ Driver references (from the form): D1 cycle time, D2 fraud leakage, D3 ClaimCent
 
 ## 4. Current application inventory
 
+The application inventory, attributes and integrations in this section are the architect's input. They apply when no Knowledge OS tool is available.
+
 | ID | Application | Supported capabilities | Owner | Platform / hosting | Build type | Lifecycle status | Data classification | Known issues |
 |---|---|---|---|---|---|---|---|---|
-| APP01 | Guidewire ClaimCenter v8 | CAP02, CAP03, CAP04, CAP06, CAP07 | Raj Mehta, Claims IT Manager | On-premises, Oracle DB | Vendor | Standard vendor support ends December 2027; extended support purchased to 30 September 2028 | Restricted | Heavily customised; upgrades are slow |
-| APP02 | FNOL Call Centre Desktop | CAP01 | Raj Mehta, Claims IT Manager | On-premises, .NET | Custom | Mature, no investment | Confidential | No interface to ClaimCenter; data is re-keyed |
-| APP03 | DocGen Classic | CAP08 | Raj Mehta, Claims IT Manager | On-premises | Custom | End of life | Confidential | Unsupported template engine |
-| APP04 | Smart Communications | CAP08 | Kevin Brooks, Claims Operations Manager | SaaS | Vendor | Active | Confidential | Used for about 30% of templates only |
-| APP05 | FraudShield | CAP05 | Tom Reyes, Head of SIU | SaaS | Vendor | Active | Restricted | Batch scoring only |
-| APP06 | Claims Data Mart | CAP09 | David Chen, Head of Claims Data | On-premises SQL Server | Custom | Mature | Confidential | Nightly load; frequent load failures |
+| APP01 | Guidewire ClaimCenter v8 | CAP-02, CAP-03, CAP-04, CAP-06, CAP-07 | Raj Mehta, Claims IT Manager | On-premises, Oracle DB | Vendor | Standard vendor support ends December 2027; extended support purchased to 30 September 2028 | Restricted | Heavily customised; upgrades are slow |
+| APP02 | FNOL Call Centre Desktop | CAP-01 | Raj Mehta, Claims IT Manager | On-premises, .NET | Custom | Mature, no investment | Confidential | No interface to ClaimCenter; data is re-keyed |
+| APP03 | DocGen Classic | CAP-08 | Raj Mehta, Claims IT Manager | On-premises | Custom | End of life | Confidential | Unsupported template engine |
+| APP04 | Smart Communications | CAP-08 | Kevin Brooks, Claims Operations Manager | SaaS | Vendor | Active | Confidential | Used for about 30% of templates only |
+| APP05 | FraudShield | CAP-05 | Tom Reyes, Head of SIU | SaaS | Vendor | Active | Restricted | Batch scoring only |
+| APP06 | Claims Data Mart | CAP-09 | David Chen, Head of Claims Data | On-premises SQL Server | Custom | Mature | Confidential | Nightly load; frequent load failures |
 
-Data classifications above are supplied by the architect (Restricted where an application holds medical or fraud data; otherwise Confidential), so no BAM lookup is needed.
+Data classifications above are the architect's input (Restricted where an application holds medical or fraud data; otherwise Confidential). They apply when no Knowledge OS tool is available.
 
 Observations confirmed by the domain owner:
-- CAP08 is served by two overlapping applications (APP03 and APP04).
-- CAP10 does not exist today, so it has no application support.
+- CAP-08 is served by two overlapping applications (APP03 and APP04).
+- CAP-10 does not exist today, so it has no application support.
 - APP01 and APP03 are the highest-risk systems (vendor support end and end of life).
 
 Applications owned by other domains that Claims Management depends on (external dependencies, not part of this domain):
@@ -106,19 +113,19 @@ Disposition model: TIME (Tolerate, Invest, Migrate, Eliminate). All dispositions
 | APP01 | Guidewire ClaimCenter v8 | Migrate | None after migration (moves to APP07) | Decommissioned after migration | Vendor support ends; principle P1 | Stops serving production claims at APP07 go-live (2028-08-31); technical decommissioning and archival in Phase 3 |
 | APP02 | FNOL Call Centre Desktop | Eliminate | None (replaced by APP08) | Decommissioned | No interface, manual re-keying; principle P2 | Retired at the end of Phase 1, once call centre agents capture FNOL in APP08 |
 | APP03 | DocGen Classic | Eliminate | None (replaced by APP04) | Decommissioned | End of life; duplicates APP04 | Retire after all templates move to APP04 (Phase 1) |
-| APP04 | Smart Communications | Invest | CAP08 | SaaS | Becomes the single correspondence platform | Template migration from APP03 in Phase 1 |
-| APP05 | FraudShield | Invest | CAP05 | SaaS | Real-time API scoring at FNOL and before payment | Requires MuleSoft APIs and APP07 (Phase 2) |
+| APP04 | Smart Communications | Invest | CAP-08 | SaaS | Becomes the single correspondence platform | Template migration from APP03 in Phase 1 |
+| APP05 | FraudShield | Invest | CAP-05 | SaaS | Real-time API scoring at FNOL and before payment | Requires MuleSoft APIs and APP07 (Phase 2) |
 | APP06 | Claims Data Mart | Migrate | None after migration (moves to APP09) | Decommissioned after migration | Nightly batch cannot meet intraday reporting | Migrate after APP07 is live (Phase 3) |
 
 New target applications (disposition shown as "New (not subject to TIME)"; TIME applies to current applications only):
 
 | ID | Application | Target capabilities | Owner | Platform / hosting | Build type | Data classification |
 |---|---|---|---|---|---|---|
-| APP07 | Guidewire ClaimCenter Cloud | CAP02, CAP03, CAP04, CAP06, CAP07 | Raj Mehta, Claims IT Manager | Guidewire Cloud (SaaS on AWS, vendor-managed) | Vendor | Restricted |
-| APP08 | Claims Portal | CAP01, CAP10 | Maria Lopez, Head of Claims Intake | Salesforce Experience Cloud (SaaS), on the same Salesforce org as Salesforce CRM | Vendor platform, configured | Restricted |
-| APP09 | Claims Lakehouse | CAP09 | David Chen, Head of Claims Data | Enterprise lakehouse on Azure Databricks | Configured on enterprise platform | Restricted |
+| APP07 | Guidewire ClaimCenter Cloud | CAP-02, CAP-03, CAP-04, CAP-06, CAP-07 | Raj Mehta, Claims IT Manager | Guidewire Cloud (SaaS on AWS, vendor-managed) | Vendor | Restricted |
+| APP08 | Claims Portal | CAP-01, CAP-10 | Maria Lopez, Head of Claims Intake | Salesforce Experience Cloud (SaaS), on the same Salesforce org as Salesforce CRM | Vendor platform, configured | Restricted |
+| APP09 | Claims Lakehouse | CAP-09 | David Chen, Head of Claims Data | Enterprise lakehouse on Azure Databricks | Configured on enterprise platform | Restricted |
 
-Target capability coverage: every target L2 capability (CAP01–CAP10) is supported by at least one target application, as listed above.
+Target capability coverage: every target L2 capability (CAP-01–CAP-10) is supported by at least one target application, as listed above.
 
 Migration paths: APP01 → APP07; APP02 → APP08; APP03 → APP04; APP06 → APP09.
 
@@ -139,7 +146,8 @@ Users of APP08: customers and brokers use the self-service portal; call centre a
 | APP07 ClaimCenter Cloud | APP09 Claims Lakehouse | Change data capture via MuleSoft (every 15 minutes) | Claims, exposures, reserves, payments |
 | APP08 Claims Portal | Salesforce CRM | Native access within the same Salesforce org (not a cross-system integration) | Customer identity and contact details |
 | APP05 FraudShield | APP09 Claims Lakehouse | Daily batch via MuleSoft | Fraud scores, SIU referrals and referral outcomes |
-| SAP S/4HANA Finance | APP09 Claims Lakehouse | Monthly batch via MuleSoft | Earned premium by line of business (for loss ratio) |
+
+APP09 reads the ADS Earned Premium data product (Finance domain) in place on the enterprise lakehouse for loss ratio reporting. The L4 architecture board has confirmed that consuming an ADS data product in place is not a system-to-system integration, so P3 and NFR12 do not apply to it.
 
 The FNOL submission from APP08 carries the Salesforce customer ID of the reporting customer, in both the interim (APP08 → APP01) and target (APP08 → APP07) integrations. APP07 stores it on the Claimant record.
 
@@ -263,13 +271,32 @@ The target data flows are the target integrations in section 5. Analytical data 
 - APP04 keeps no correspondence or request data beyond processing (deleted within 24 hours). Every outbound letter, email and SMS is filed back to APP07 (APP01 during the interim) as a Claim Document.
 
 ### Analytics and reporting
-Monthly loss ratio by line; claim cycle time; fraud referral and hit rates; intraday claims volume during catastrophe events. Delivered from APP09 through the enterprise Power BI service, owned by the Enterprise Data Platform team. Power BI reads APP09 through the governed Databricks SQL endpoint; the L4 architecture board has confirmed that BI consumption of the lakehouse is not a system-to-system integration, so DP3 and P3 do not apply to it.
+Reporting and analytics are delivered through the enterprise Power BI service, owned by the Enterprise Data Platform team. Power BI reads APP09 and ADS data products through the governed Databricks SQL endpoint; the L4 architecture board has confirmed that BI consumption of the lakehouse is not a system-to-system integration, so DP3 and P3 do not apply to it.
+
+ADS (Approved Data Source) data products are certified enterprise data products approved for regulatory and management reporting, published in the enterprise ADS catalogue. Two are relevant to this domain (both names are fictional, for testing):
+- **ADS Claims Transactions**: paid and incurred losses, reserves and claim counts by accident year and line of business. Published from APP09 by Claims Data (owner: David Chen) and certified from APP09 go-live (2028-11-30).
+- **ADS Earned Premium**: earned premium by line of business. Owned by the Finance domain.
+
+Target-state reporting and analytics use cases (confirmed by the domain owner):
+
+| ID | Use case | Type | Regulation or obligation | Consumers | Data required | ADS data product leveraged | Source if not ADS | Frequency / latency |
+|---|---|---|---|---|---|---|---|---|
+| RA01 | Statutory claims reporting (loss development by accident year) | Regulatory | NAIC Annual Statement, Schedule P, filed with state insurance regulators | Finance Statutory Reporting, Actuarial | Paid and incurred losses, reserves, claim counts by accident year and line | ADS Claims Transactions | — | Quarterly and annually |
+| RA02 | Suspected fraud reporting to state fraud bureaus | Regulatory | State insurance fraud reporting requirements | SIU | Confirmed SIU referrals and their outcomes | None | APP05 FraudShield (SIU referral case module), the system of record for SIU referrals | Per confirmed referral, within 30 days |
+| RA03 | Loss ratio by line of business | Non-regulatory | — | Claims leadership, Actuarial | Paid and incurred losses; earned premium | ADS Claims Transactions and ADS Earned Premium | — | Monthly |
+| RA04 | Claim cycle time | Non-regulatory | — | Claims Operations | Claim open, close and status dates | None | APP09 Claims Lakehouse | Daily |
+| RA05 | Fraud referral and hit rates | Non-regulatory | — | SIU, Claims leadership | Fraud scores, SIU referrals and outcomes | None | APP09 Claims Lakehouse (fraud data from APP05) | Weekly |
+| RA06 | Intraday claims volume during catastrophe events | Non-regulatory | — | Claims Operations, executive team | New claims by hour, region and peril | None | APP09 Claims Lakehouse | Every 15 minutes |
+
+Notes:
+- RA02 does not use an ADS data product because no approved data product covers SIU referrals; the domain owner has accepted APP05 as its source. No ADS data product is planned for it.
+- Until APP09 go-live (2028-11-30), RA01 and RA03 continue to be produced from APP06 as today.
 
 ---
 
 ## 7. Non-functional requirements (confirmed targets)
 
-All NFR targets below are supplied by the architect, so no lookup of enterprise NFR standards is needed.
+The NFR targets below are supplied by the architect. They apply when no enterprise NFR standards MCP tool is available.
 
 Scope rules (confirmed):
 - "All applications" means the target applications APP04, APP05, APP07, APP08 and APP09. Current applications being retired (APP01, APP02, APP03, APP06) are tolerated as they are until retirement and are not subject to these NFRs.
@@ -279,11 +306,11 @@ Scope rules (confirmed):
 
 | ID | Category | Requirement | Measurable target | Applies to | Source | Verification |
 |---|---|---|---|---|---|---|
-| NFR01 | Availability | Claims Portal availability (APP08 on its own) | 99.9% per calendar month | APP08, CAP01, CAP10 | Domain owner | Monthly uptime report from Splunk |
-| NFR02 | Availability | Core claims platform availability | 99.95% during business hours (Mon–Sat 06:00–22:00 America/Phoenix); 99.5% outside them | APP07, CAP02, CAP03, CAP04, CAP06, CAP07 | Domain owner | Monthly uptime report from vendor SLA and Splunk |
-| NFR03 | Performance | FNOL submission response time, measured from the customer's submit to APP08 returning a claim reference | Under 3 seconds at the 95th percentile | APP08, CAP01 | Domain owner | Load test before go-live; Splunk monitoring |
+| NFR01 | Availability | Claims Portal availability (APP08 on its own) | 99.9% per calendar month | APP08, CAP-01, CAP-10 | Domain owner | Monthly uptime report from Splunk |
+| NFR02 | Availability | Core claims platform availability | 99.95% during business hours (Mon–Sat 06:00–22:00 America/Phoenix); 99.5% outside them | APP07, CAP-02, CAP-03, CAP-04, CAP-06, CAP-07 | Domain owner | Monthly uptime report from vendor SLA and Splunk |
+| NFR03 | Performance | FNOL submission response time, measured from the customer's submit to APP08 returning a claim reference | Under 3 seconds at the 95th percentile | APP08, CAP-01 | Domain owner | Load test before go-live; Splunk monitoring |
 | NFR04 | Scalability | FNOL volume | 5,000 FNOLs per day on average; 20,000 FNOLs per day during catastrophe events (4×), with up to 3,000 in the busiest hour, while NFR03 is still met | APP08, APP07 | Domain owner | Load test at 20,000 per day and 3,000 per hour |
-| NFR05 | Performance | Real-time fraud scoring, measured as the round trip from APP07 through MuleSoft to APP05 and back | Under 500 ms at the 95th percentile | APP05, CAP05 | Head of SIU | Performance test; API monitoring |
+| NFR05 | Performance | Real-time fraud scoring, measured as the round trip from APP07 through MuleSoft to APP05 and back | Under 500 ms at the 95th percentile | APP05, CAP-05 | Head of SIU | Performance test; API monitoring |
 | NFR06 | Resilience / Data | Recovery objectives for core claims data | RPO 15 minutes; RTO 4 hours | APP07, APP09 | Domain owner | Annual disaster recovery test |
 | NFR07 | Security | Encryption | TLS 1.2 or higher in transit; AES-256 at rest | APP04, APP05, APP07, APP08, APP09 | Enterprise security standard | Security architecture review; annual penetration test |
 | NFR08 | Security | Authentication | Staff: SSO through Microsoft Entra ID with MFA for 100% of users. Customers and brokers on APP08: Experience Cloud identity with one-time-passcode MFA | APP04, APP05, APP07, APP08, APP09 | Enterprise security standard | Quarterly access review |
@@ -291,12 +318,12 @@ Scope rules (confirmed):
 | NFR10 | Observability | Logging | All application logs sent to Splunk and retained for 1 year; alerting on availability breaches within 5 minutes | APP04, APP05, APP07, APP08, APP09 | L4 shared platform standard | Monitoring configuration review |
 | NFR11 | Accessibility | Portal accessibility | WCAG 2.1 AA | APP08 | Domain owner | Accessibility audit before go-live |
 | NFR12 | Interoperability | Integration standard | 100% of target and interim cross-system integrations through MuleSoft APIs or events (principle P3); native access within the same Salesforce org is not a cross-system integration | All target and interim integrations | L4 principle P3 | Architecture review of each integration |
-| NFR13 | Data | Reporting freshness | Claims data in APP09 no more than 15 minutes old | APP09, CAP09 | Head of Claims Data | Data freshness monitoring |
+| NFR13 | Data | Reporting freshness | Claims data in APP09 no more than 15 minutes old | APP09, CAP-09 | Head of Claims Data | Data freshness monitoring |
 | NFR14 | Maintainability | Vendor platform currency | APP07 kept within one major release of the vendor's current version | APP07 | Claims IT Manager | Quarterly release review |
-| NFR15 | Performance | Claim creation after FNOL | Claim created in APP07 within 60 seconds of APP08 accepting the FNOL, at the 95th percentile | APP08, APP07, CAP01 | Head of Claims Intake | End-to-end monitoring in Splunk |
-| NFR16 | Availability / Resilience | Fraud scoring service | 99.9% per calendar month; RPO 1 hour; RTO 4 hours | APP05, CAP05 | Head of SIU | Monthly vendor SLA report; annual DR test |
-| NFR17 | Availability | Correspondence platform | 99.5% per calendar month | APP04, CAP08 | Claims Operations Manager | Monthly vendor SLA report |
-| NFR18 | Availability | Claims Lakehouse | 99.5% per calendar month | APP09, CAP09 | Head of Claims Data | Monthly uptime report |
+| NFR15 | Performance | Claim creation after FNOL | Claim created in APP07 within 60 seconds of APP08 accepting the FNOL, at the 95th percentile | APP08, APP07, CAP-01 | Head of Claims Intake | End-to-end monitoring in Splunk |
+| NFR16 | Availability / Resilience | Fraud scoring service | 99.9% per calendar month; RPO 1 hour; RTO 4 hours | APP05, CAP-05 | Head of SIU | Monthly vendor SLA report; annual DR test |
+| NFR17 | Availability | Correspondence platform | 99.5% per calendar month | APP04, CAP-08 | Claims Operations Manager | Monthly vendor SLA report |
+| NFR18 | Availability | Claims Lakehouse | 99.5% per calendar month | APP09, CAP-09 | Head of Claims Data | Monthly uptime report |
 | NFR19 | Availability | Integration platform (L4 shared platform) | 99.95% per calendar month, per the L4 platform SLA | MuleSoft Anypoint (all target and interim integrations) | L4 shared platform SLA | Monthly platform SLA report |
 | NFR20 | Data / Compliance | Retention and archival | Records retained, archived and deleted as defined in section 6 (Retention and archival), with 100% of eligible records deleted on schedule | APP05, APP07, APP09, archive store | Records management policy | Annual records-management audit |
 

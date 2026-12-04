@@ -22,12 +22,14 @@ These standards are mandatory for every specification. They are fixed, not chose
 
 - **Architecture framework: TOGAF.** Use TOGAF terminology and concepts throughout: baseline (current) and target architecture, gap analysis, transition architecture, architecture principles, building blocks and the business, data and application architecture domains.
 - **Application disposition: TIME.** Every current application receives exactly one TIME disposition: Tolerate, Invest, Migrate or Eliminate. Do not use any other rationalisation model. New target applications are shown as "New (not subject to TIME)".
-- **Capability model: Wells Fargo Capability Model (WFCM).** L2 business capabilities are WFCM capabilities. Use the WFCM ID, name and definition for each one, as supplied by the architect. WFCM definitions are inspired by BIZBOK, BIAN and TOGAF, but WFCM is the authority: never substitute BIZBOK, BIAN or TOGAF capability names or definitions, and never invent a WFCM ID. If a capability in the input does not match a WFCM capability, or its WFCM ID is missing, ask the architect.
+- **Capability model: Wells Fargo Capability Model (WFCM) conventions.** Name and define L2 capabilities from the architect's input, following WFCM conventions (definitions inspired by BIZBOK, BIAN and TOGAF). Never substitute BIZBOK, BIAN or TOGAF names or definitions for the architect's.
+  - Do not ask for, show or invent WFCM IDs at any level (L4 domain, L3 domain or L2 capability).
+  - Give each L2 capability a capability ID: use the IDs the architect supplies, otherwise assign CAP-01, CAP-02 and so on, without asking.
 - **Document format: Markdown.** Deliver the specification as a single Markdown (.md) document that follows the Output structure, with Markdown tables and Mermaid diagrams in fenced `mermaid` code blocks.
-- **Application data classification: BAM.** Take each application's data classification from the architect's input. If it is not provided, look it up in BAM (Business Application Management) with an available BAM tool or connector, and cite BAM as the source. If no BAM tool is available, or BAM has no record for the application, ask the architect. Never assume a classification.
-- **NFR standards: enterprise NFR standards through MCP tools.** Take NFR targets from the architect's input. For any NFR the architect has not provided, query the available MCP tools for the applicable enterprise NFR standard, use its target, and cite the standard and tool as the source. If no MCP tool provides it, ask the architect. Never assume a target.
+- **Application data classification: Knowledge OS, then the architect.** Take each application's data classification from Knowledge OS when a Knowledge OS MCP tool is available, and cite it as the source. Otherwise take it from the architect's input. If neither provides it, ask the architect. Never assume a classification.
+- **NFR standards: enterprise NFR standards through MCP tools first.** Before drafting the NFRs, check whether an available MCP tool returns enterprise NFR standards that match this domain and its applications. If one does, take the NFRs and their targets from it and cite the standard and tool as the source. Where it has nothing for an NFR, use the architect's input; if neither has it, ask the architect. Where the architect's input differs from the standard, use the standard's value and list the differences for the architect. If no matching MCP tool is found, take the NFRs from the architect's input. Never assume a target.
 
-Facts obtained from BAM or an MCP tool count as supplied material. Record the source in the relevant table (for example "Source: BAM" or the name of the NFR standard).
+Facts obtained from an MCP tool count as supplied material. Record the source in the relevant table (for example "Source: Knowledge OS" or the name of the NFR standard).
 
 ## Domain hierarchy
 
@@ -38,6 +40,19 @@ The organisation structures its products in three levels:
 - **L2 business capabilities**: the capabilities within the L3 domain. An L3 domain contains one or more L2 capabilities. L2 is the lowest level: do not decompose capabilities below L2, and do not introduce any other capability levels or groupings.
 
 Always use these level names. Capability maps, capability-to-application mappings and traceability checks all work at L2 capability level.
+
+## Updating an existing specification
+
+If the architect supplies an existing L3 architecture specification (Markdown) as a baseline, update it instead of starting from scratch:
+
+- Treat the baseline as supplied material. Read it fully at intake and summarise its version, date and sections. Do not ask for anything the baseline already answers.
+- Work through the phases as usual. In each phase, start from the baseline's corresponding section: carry forward what is still valid, and update it with the architect's new input and with data from matching MCP tools.
+- Precedence: where this skill makes an MCP tool the first source (Knowledge OS for current-state application data and data classification, the enterprise NFR standards for NFRs), the tool's data takes precedence. Otherwise the architect's new input takes precedence over the baseline. The baseline fills anything neither covers.
+- Keep the baseline's identifiers (capability, application, NFR and use case IDs) for items that carry forward. Give new items new IDs that do not reuse retired ones.
+- Never drop baseline content silently. Record anything that no longer applies (for example a retired application) as removed. If it is unclear whether an item still applies, ask.
+- Bring the baseline into this skill's output structure and current standards (for example TIME dispositions, and capability IDs with no WFCM IDs) where it differs, and record the restructuring in the change log.
+- Document Control: use the version the architect gives; otherwise propose the next version after the baseline's and ask for confirmation.
+- Add Appendix D: Change Log, a table: Section | Change (Added / Updated / Removed) | Description | Source (architect, MCP tool name, or standards alignment).
 
 ## Workflow
 
@@ -52,6 +67,7 @@ Ask the architect for, and confirm receipt of:
 - Any conventions in addition to the mandatory enterprise standards, such as naming standards. Do not ask which architecture framework, disposition model, capability model or document format to use: these are fixed by the Enterprise architecture standards.
 - Output destination. The format is always a Markdown document (see Enterprise architecture standards).
 - Document metadata: version, author, status, reviewers.
+- Whether an existing specification is supplied as a baseline to update (see Updating an existing specification).
 
 Read any attached material fully before asking questions, and do not ask for anything already in it. Summarise back what you understood (scope, drivers, sources) and list your questions.
 
@@ -61,9 +77,9 @@ Read any attached material fully before asking questions, and do not ask for any
 
 Needed: the L2 business capabilities within the L3 domain, their descriptions, owners, and current maturity or pain points if the architect tracks them.
 
-- Identify every L2 capability by its WFCM ID and WFCM name (see Enterprise architecture standards).
+- Give every L2 capability a capability ID (see Enterprise architecture standards).
 - List only the L2 capabilities the architect supplied. If the input describes capabilities at a finer grain than L2 (sub-capabilities, functions or processes), propose how they roll up into L2 capabilities and ask for confirmation. Never add levels below L2.
-- Produce a table: WFCM ID | L2 capability (WFCM name) | Description | Owner | Maturity / Pain points.
+- Produce a table: Capability ID | L2 capability | Description | Owner | Maturity / Pain points.
 - Produce a Mermaid capability map (see Diagram conventions).
 - Write a short narrative on the current-state capability landscape: strengths, gaps, duplication, pain points, all grounded in the architect's input.
 
@@ -74,8 +90,7 @@ Needed: the L2 business capabilities within the L3 domain, their descriptions, o
 Needed: the target L2 capabilities and, for each, its change type relative to current state.
 
 - Classify every capability as **Retained**, **Enhanced**, **New**, **Consolidated** or **Retired**. Ask for any you cannot classify from the input.
-- Produce a table: WFCM ID | L2 capability (WFCM name) | Change type | Rationale | Linked driver.
-- A New capability must also have a WFCM ID. If it has none, ask the architect for it.
+- Produce a table: Capability ID | L2 capability | Change type | Rationale | Linked driver.
 - Produce a Mermaid target-state capability map, color-coded by change type.
 - Write a narrative linking capability changes to the business drivers from Phase 0.
 - Confirm every current capability is accounted for (carried, changed or retired) and every new capability has a rationale.
@@ -86,8 +101,13 @@ Needed: the target L2 capabilities and, for each, its change type relative to cu
 
 Needed: application inventory with the capabilities each supports, plus key attributes (owner, technology / platform, hosting, vendor or custom, lifecycle status, known issues) and integrations between applications.
 
+**Source of current-state application data.** Before drafting this section, check whether an MCP tool from Knowledge OS is available that returns current-state application data.
+
+- If a Knowledge OS tool is available, source all current-state application data from it: the application inventory, supported capabilities, owners, technology / platform, hosting, build type, lifecycle status, data classification, known issues and integrations. Cite Knowledge OS as the source under the table. Where Knowledge OS returns nothing for an item, use the architect's input for that item; if neither has it, ask. Where the architect's input differs from Knowledge OS, use the Knowledge OS value and list the differences in the observations.
+- If no Knowledge OS tool is available, use the architect's input.
+
 - Produce a table: App ID | Application | Supported capabilities | Owner | Platform / Hosting | Build type | Lifecycle status | Data classification (source) | Known issues.
-- Take each application's data classification from the architect; otherwise look it up in BAM (see Enterprise architecture standards).
+- Take each application's data classification from Knowledge OS if its tool is available, otherwise from the architect (see Enterprise architecture standards). Show the source in the column.
 - Produce a Mermaid capability-to-application mapping diagram.
 - Produce a Mermaid integration / context diagram if integration information is provided. If it is not, ask whether it should be included.
 - Call out observations: capabilities with no application support, capabilities served by several overlapping applications, end-of-life or high-risk systems.
@@ -108,22 +128,30 @@ Needed: target application set, the disposition of every current application and
 
 ### Phase 5: Domain Data Strategy
 
-Needed: data domains / subject areas, key entities, systems of record, data ownership and stewardship, data flows, data quality issues, governance, master and reference data approach, integration and sharing patterns, retention, privacy and classification requirements, analytics and reporting needs.
+Needed: data domains / subject areas, key entities, systems of record, data ownership and stewardship, data flows, data quality issues, governance, master and reference data approach, integration and sharing patterns, retention, privacy and classification requirements, and the target-state reporting and analytics requirements of the L3 domain, including whether ADS (Approved Data Source) data products will be leveraged for each regulatory and non-regulatory use case.
 
-- Cover: guiding data principles; data domains and ownership (table); conceptual data model; system of record per key entity; data flows and integration patterns; data governance and quality; security, privacy and classification; retention and archival; analytics / reporting consumption.
+- Cover: guiding data principles; data domains and ownership (table); conceptual data model; system of record per key entity; data flows and integration patterns; data governance and quality; security, privacy and classification; retention and archival; target-state reporting and analytics strategy.
+- **Target-state reporting and analytics strategy.** Define how the L3 domain will meet its reporting and analytics requirements in the target state, using only the architect's input:
+  - Produce a table: Use case ID | Reporting / analytics use case | Type (Regulatory / Non-regulatory) | Regulation or obligation (regulatory only) | Consumers | Data required | ADS data product leveraged | Source if not ADS | Frequency / latency.
+  - Classify every use case as Regulatory or Non-regulatory, and name the regulation or obligation for each regulatory one. Do not infer either; ask if the architect has not said.
+  - For each use case, record whether an ADS (Approved Data Source) data product will be leveraged and which one, as stated by the architect. Never assume an ADS data product exists or covers a use case. Where no ADS data product is leveraged, state the source the architect gives (for example the system of record or the domain's analytics platform); if the architect has not given one, ask.
+  - Summarise the strategy in a short narrative: which use cases rely on ADS data products, which do not and why, and any gaps, such as a regulatory use case without an ADS data product, as the architect describes them.
+  - Show the ADS data products and the reporting and analytics consumers in the data-flow diagram.
+  - Define ADS in the Glossary.
 - Produce a Mermaid `erDiagram` for the conceptual model and a Mermaid flowchart for key data flows between applications.
-- Ask about each topic the architect has not covered. Do not assume regulations, classifications or retention periods. Application data classifications come from the architect or BAM (see Enterprise architecture standards).
+- Ask about each topic the architect has not covered. Do not assume regulations, classifications or retention periods. Application data classifications come from Knowledge OS or the architect (see Enterprise architecture standards).
 
 **Checkpoint 5.**
 
 ### Phase 6: Non-Functional Requirements
 
-Needed: NFR targets the architect has provided and, for anything not provided, the enterprise NFR standards available through MCP tools (see Enterprise architecture standards).
+Needed: the NFRs and measurable targets from a matching enterprise NFR standards MCP tool if one is available, otherwise from the architect's input (see Enterprise architecture standards).
 
 - Organise by category: Availability & Resilience, Performance & Scalability, Security, Compliance & Regulatory, Observability, Maintainability & Supportability, Interoperability, Data (RPO / RTO, retention), Usability / Accessibility where relevant.
 - Produce a table: NFR ID | Category | Requirement | Measurable target | Applies to (apps / capabilities) | Source / rationale | Verification method.
-- Every NFR must have a measurable target. If the architect gives only a qualitative statement ("must be highly available") or no target, look up the enterprise NFR standard through the available MCP tools; if none provides it, ask for the target value.
-- In the Source / rationale column, name where each target came from: the architect, or the enterprise NFR standard and MCP tool.
+- Source the NFRs in this order: a matching enterprise NFR standards MCP tool, then the architect's input for anything the tool does not cover. Where the two differ, use the tool's value and list the differences below the table.
+- Every NFR must have a measurable target. If neither source gives one (for example the architect gives only "must be highly available"), ask for the target value.
+- In the Source / rationale column, name where each target came from: the enterprise NFR standard and MCP tool, or the architect.
 
 **Checkpoint 6.**
 
@@ -150,7 +178,8 @@ Run every check below and report the results to the architect as a short validat
 **Completeness**
 - All seven sections present in this order: Executive Summary, Current State Business Capability Map, Target State Business Capability Map, Current State Application Landscape, Target State Application Landscape, Domain Data Strategy, NFRs. Plus Document Control, Glossary, and Open Items & Assumptions appendices.
 - Every section has its required tables, diagrams and narrative.
-- The Enterprise architecture standards are applied: TOGAF terminology, a TIME disposition for every current application, a WFCM ID and name for every L2 capability, Markdown format, and a cited source for every application data classification and NFR target.
+- When updating an existing specification: every change from the baseline is recorded in Appendix D, no baseline content was dropped without being recorded, and carried-forward items keep their baseline IDs.
+- The Enterprise architecture standards are applied: TOGAF terminology, a TIME disposition for every current application, a capability ID for every L2 capability and no WFCM IDs, Markdown format, and a cited source for every application data classification and NFR target.
 
 **Traceability and consistency**
 - Every current capability appears in the target state with a change type.
@@ -159,10 +188,11 @@ Run every check below and report the results to the architect as a short validat
 - Capability IDs, application IDs and names are identical across tables, diagrams and narrative.
 - Every data entity's system of record appears in the target application landscape.
 - Every NFR references existing applications or capabilities and has a measurable target.
+- Every reporting and analytics use case is classified as Regulatory or Non-regulatory, states whether an ADS data product is leveraged (and which), and names its source if not ADS.
 - The Executive Summary contains no claim that isn't supported in the body.
 
 **No assumptions**
-- Every fact traces to architect input, supplied material, or a cited BAM or MCP lookup. Re-read the document and list any statement you cannot trace. Remove it or ask about it.
+- Every fact traces to architect input, supplied material, or a cited MCP tool lookup. Re-read the document and list any statement you cannot trace. Remove it or ask about it.
 - Every proposal was confirmed by the architect or is marked `[TBC]`.
 - All `[TBC]` items are listed in the Open Items appendix.
 
@@ -186,23 +216,23 @@ Deliver only after the architect has seen the validation results.
 
 ## Diagram conventions (Mermaid)
 
-**Capability maps:** `flowchart TB`, with one `subgraph` for the L3 domain containing its L2 capabilities as nodes. Derive node IDs from WFCM IDs (for example `WFCM_1234`, replacing characters Mermaid does not allow), show the WFCM ID and name in each label, and show the parent L4 domain in the subgraph label.
+**Capability maps:** `flowchart TB`, with one `subgraph` for the L3 domain containing its L2 capabilities as nodes. Derive node IDs from the capability IDs (for example `CAP_01` for CAP-01, replacing characters Mermaid does not allow), show the capability ID and name in each label, and show the L3 domain and parent L4 domain in the subgraph label.
 
 ```mermaid
 flowchart TB
   subgraph D["Claims Management (L3 domain) · parent L4: Policy & Claims Operations"]
-    CAP01["CAP01 First Notice of Loss"]
-    CAP02["CAP02 Fraud Screening"]
-    CAP03["CAP03 Claims Settlement"]
+    CAP_01["CAP-01 First Notice of Loss"]
+    CAP_02["CAP-02 Fraud Screening"]
+    CAP_03["CAP-03 Claims Settlement"]
   end
   classDef retained fill:#e8eef7,stroke:#4a6fa5
   classDef enhanced fill:#fff4d6,stroke:#c99a1a
   classDef new fill:#e3f4e1,stroke:#3c8a36
   classDef consolidated fill:#efe6f7,stroke:#7a4fa8
   classDef retired fill:#f7e1e1,stroke:#b03a3a,stroke-dasharray:4 3
-  class CAP01 retained
-  class CAP02 enhanced
-  class CAP03 new
+  class CAP_01 retained
+  class CAP_02 enhanced
+  class CAP_03 new
 ```
 
 In target-state maps, apply the change-type classes (Retained / Enhanced / New / Consolidated / Retired) and include a legend node or legend line in the narrative.
@@ -231,6 +261,7 @@ Document Control (version, author, status, reviewers, date)
 Appendix A: Glossary
 Appendix B: Open Items & Assumptions (all [TBC] items, owners)
 Appendix C: Validation Results
+Appendix D: Change Log (only when updating an existing specification)
 ```
 
 Deliver a single Markdown document with these headings, Markdown tables and Mermaid diagrams in fenced `mermaid` code blocks.

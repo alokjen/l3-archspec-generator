@@ -48,6 +48,11 @@ const sample = {
   title: "Claims Management (fictional Harbor Point Insurance)",
   fields,
   files: [],
+  // Optional earlier version of the spec, for testing update mode ("Use sample baseline").
+  baseline: fs.existsSync(path.join(dir, "baseline-spec-v1.0.md"))
+    ? { name: "baseline-spec-v1.0.md", text: fs.readFileSync(path.join(dir, "baseline-spec-v1.0.md"), "utf8"),
+        fields: { version: "2.0" } }   // form values that change when the sample baseline is used
+    : null,
 };
 const out = path.join(dir, "sample.js");
 fs.writeFileSync(

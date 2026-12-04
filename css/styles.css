@@ -88,6 +88,13 @@ legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
 .auto-box { background: #f3f8f1; border: 1px solid #c4dcbc; border-radius: 6px; padding: 8px 14px; margin-top: 14px; font-size: 14px; }
 .auto-box summary { cursor: pointer; font-weight: 600; }
 .tools-note { font-size: 13px; color: var(--muted); background: #f6f7fa; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin: 12px 0 0; }
+.baseline { margin: 12px 0 4px; }
+.baseline .hint { margin: 0 0 8px; }
+.baseline-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.baseline-row input[type=file] { flex: 1; min-width: 240px; margin: 0; }
+.baseline-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px;
+  background: #eef4fc; border: 1px solid #b8cdee; border-radius: 6px; font-size: 13px; }
+.has-baseline .req-b { display: none; }
 .alert-stop { background: var(--stop-bg); border: 1px solid var(--stop-line); }
 
 .phase-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
