@@ -25,6 +25,10 @@
     phases: PHASES.map(() => ({ status: "not_started", base: "", turns: [], parsed: null, approved: "" })),
   });
   let state = load() || freshState();
+  // File attachments are switched off on the form for now. Drop any kept from earlier work so nothing
+  // is sent that the architect can't see. To bring them back, restore the "Attach text files" control in index.html.
+  const ATTACHMENTS_ENABLED = false;
+  if (!ATTACHMENTS_ENABLED && state.files.length) { state.files = []; save(); }
   let sample = null, downloads = null, mode = "connecting"; // connecting | live | manual
   let busy = false, abortCtl = null;
 
@@ -82,11 +86,11 @@
     const required = state.baseline ? REQUIRED.filter(([k]) => k === "domainName" || k === "parentL4") : REQUIRED;
     required.forEach(([k, label]) => { if (!meaningful(o[k])) { missing.push(label); $("intakeForm").elements[k].classList.add("invalid"); } });
     const hasSource = state.baseline || meaningful(o.sources) || state.files.some((f) => meaningful(f.text));
-    if (!hasSource) { missing.push("Source material or domain knowledge (paste text or attach a file)"); $("intakeForm").elements.sources.classList.add("invalid"); }
+    if (!hasSource) { missing.push("Source material or domain knowledge"); $("intakeForm").elements.sources.classList.add("invalid"); }
     return missing;
   }
 
-  $("fileInput").addEventListener("change", async (e) => {
+  if ($("fileInput")) $("fileInput").addEventListener("change", async (e) => {
     for (const file of e.target.files) {
       try { state.files.push({ name: file.name, text: await file.text() }); }
       catch (err) { state.files.push({ name: file.name + " (could not be read)", text: "" }); }
@@ -94,7 +98,7 @@
     e.target.value = ""; save(); renderFiles();
   });
   function renderFiles() {
-    const ul = $("fileList"); ul.innerHTML = "";
+    const ul = $("fileList"); if (!ul) return; ul.innerHTML = "";
     state.files.forEach((f, i) => {
       const li = document.createElement("li");
       li.textContent = f.name + " — " + f.text.length.toLocaleString() + " chars";
@@ -164,6 +168,117 @@
       box.textContent = "Could not read " + file.name + ". Upload a Markdown (.md) or text file.";
     }
   });
+
+  // ---------- Fill the form from a Markdown file ----------
+  // One "## " heading per field. "Source material" runs to the end of the file, so whole documents
+  // (with their own "##" headings) can be pasted there. Other "## " sections are added to the source material.
+  const IMPORT_FIELDS = [
+    [/^(the )?l3 domain( name)?$/, "domainName", "L3 domain name"],
+    [/^(parent )?l4 domain( name)?$/, "parentL4", "Parent L4 domain"],
+    [/^scope( boundary)?\b/, "scope", "Scope boundary"],
+    [/^(business )?drivers?\b|^strategic objectives\b/, "drivers", "Business drivers"],
+    [/^stakeholders?\b/, "stakeholders", "Stakeholders"],
+    [/^(additional )?conventions\b|^frameworks\b/, "frameworks", "Additional conventions"],
+    [/^document (control|metadata)\b|^metadata$/, "_meta", "Document control"],
+    [/^source material\b|^sources?$|^domain knowledge\b/, "sources", "Source material"],
+  ];
+  const META_KEYS = { version: "version", author: "author", status: "status", reviewers: "reviewers", reviewer: "reviewers" };
+  function normHeading(h) {
+    return clean(h).toLowerCase().replace(/^\d+(\.\d+)*[.)]?\s+/, "").replace(/\s*\(.*?\)\s*/g, " ").replace(/[:*]+$/, "").trim();
+  }
+  function cleanValue(v) {
+    v = v.replace(/<!--[\s\S]*?-->/g, "").trim();
+    const fence = v.match(/^```[a-z]*\n([\s\S]*?)\n```$/i);   // a value wrapped in one code fence
+    return fence ? fence[1].trim() : v;
+  }
+  function parseIntake(text) {
+    text = text.replace(/\r\n?/g, "\n");
+    const out = { fields: {}, extra: [] };
+    const lines = text.split("\n");
+    let cur = null, buf = [], inFence = false;
+    const flush = () => {
+      if (!cur) return;
+      const value = cleanValue(buf.join("\n"));
+      if (cur.key === "_meta") {
+        value.split("\n").forEach((line) => {
+          const m = line.match(/^\s*(?:[-*+]\s*|\|\s*)?\**\s*(version|author|status|reviewers?)\s*\**\s*[:|]\s*(.*?)\s*\|?\s*$/i);
+          if (m) { const v = clean(m[2].replace(/`/g, "")); if (v) out.fields[META_KEYS[m[1].toLowerCase()]] = v; }
+        });
+      } else if (cur.key === "domainName" || cur.key === "parentL4") {
+        const first = value.split("\n").map((l) => clean(l.replace(/^[-*+]\s+/, ""))).find(Boolean);
+        if (first) out.fields[cur.key] = first;
+      } else if (cur.key === "frameworks") {   // a single-line field on the form
+        const joined = value.split("\n").map((l) => l.replace(/^\s*[-*+]\s+/, "").trim()).filter(Boolean).join("; ");
+        if (joined) out.fields.frameworks = joined;
+      } else if (cur.key) { if (value) out.fields[cur.key] = value; }
+      else if (value) out.extra.push("## " + cur.heading + "\n\n" + value);
+    };
+    for (let n = 0; n < lines.length; n++) {
+      const line = lines[n];
+      if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+      const h = !inFence && line.match(/^##\s+(.+?)\s*#*\s*$/);
+      if (h) {
+        flush();
+        const norm = normHeading(h[1]);
+        const hit = IMPORT_FIELDS.find(([re]) => re.test(norm));
+        if (hit && hit[1] === "sources") {   // the rest of the file is source material
+          cur = { key: "sources" }; buf = lines.slice(n + 1); break;
+        }
+        cur = { key: hit ? hit[1] : null, heading: clean(h[1]) }; buf = [];
+        continue;
+      }
+      if (cur) buf.push(line);
+    }
+    flush();
+    if (out.extra.length) out.fields.sources = out.extra.join("\n\n") + (out.fields.sources ? "\n\n" + out.fields.sources : "");
+    return out;
+  }
+  function importIntake(name, text) {
+    const info = $("importInfo");
+    const parsed = parseIntake(text);
+    const keys = Object.keys(parsed.fields);
+    info.hidden = false;
+    if (!keys.length) {
+      info.innerHTML = "<span><strong>No form fields found in " + esc(name) + ".</strong> Use one <code>##</code> heading per field, as in the template. " +
+        "To use it as source material instead, paste its contents into <strong>Source material and domain knowledge</strong>.</span>";
+      return;
+    }
+    const f = $("intakeForm");
+    keys.forEach((k) => { if (f.elements[k]) { f.elements[k].value = parsed.fields[k]; f.elements[k].classList.remove("invalid"); } });
+    state.intake = readForm();
+    $("intakeError").hidden = true;
+    save(); updateAutoToggle();
+    const labels = { version: "Version", author: "Author", status: "Status", reviewers: "Reviewers" };
+    IMPORT_FIELDS.forEach(([, k, label]) => { labels[k] = label; });
+    const filled = keys.map((k) => labels[k] || k);
+    const required = state.baseline ? REQUIRED.filter(([k]) => k === "domainName" || k === "parentL4") : REQUIRED.concat([["sources", "Source material"]]);
+    const missing = required.filter(([k]) => !meaningful(f.elements[k].value) && !(k === "sources" && state.files.some((x) => meaningful(x.text)))).map(([, l]) => l);
+    info.innerHTML = "<span><strong>Filled from " + esc(name) + ":</strong> " + esc(filled.join(", ")) + "." +
+      (parsed.extra.length ? "<br>Other sections added to the source material: " + parsed.extra.length + "." : "") +
+      (missing.length ? "<br>Still required, please enter: " + esc(missing.join(", ")) + "." : "<br>All required fields are filled. Review the form, then start generation.") + "</span>";
+    if (!missing.length) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-primary"; b.textContent = "Start generation";
+      b.onclick = () => f.requestSubmit();
+      info.appendChild(b);
+    }
+  }
+  $("intakeInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (!text.trim()) throw new Error("empty");
+      importIntake(file.name, text);
+    } catch (err) {
+      const info = $("importInfo"); info.hidden = false;
+      info.innerHTML = "<span>Could not read " + esc(file.name) + ". Upload a Markdown (.md) or text file.</span>";
+    }
+  });
+  $("templateBtn").onclick = () => {
+    if (!window.L3_INTAKE_TEMPLATE) return;
+    saveText("l3-intake-template.md", window.L3_INTAKE_TEMPLATE, (m) => { const info = $("importInfo"); info.hidden = false; info.textContent = m; });
+  };
 
   // ---------- Sample data ----------
   const SAMPLE = window.L3_SAMPLE;
@@ -285,7 +400,7 @@
       "Use NEEDS_INPUT whenever information this phase requires is missing, ambiguous or contradictory, or when a proposal needs the architect's confirmation. Include any draft that the supplied facts support and leave gaps visible; if the context contains nothing relevant to this phase, leave SECTION empty and ask.",
       "Use READY_FOR_REVIEW only when no open questions remain apart from items the architect explicitly deferred, which must appear as [TBC: <what is needed> — owner: <name if given>].",
       "Put diagrams in ```mermaid fenced blocks that follow the skill's diagram conventions and are syntactically valid.",
-      "If tools are available to you (for example MCP tools for Knowledge OS or the enterprise NFR standards), use them as the skill requires: where the skill makes a tool the first source (Knowledge OS for current-state application data and data classification, the enterprise NFR standards for NFRs), use the tool first; otherwise use tools to look up what the architect has not supplied. Cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect.",
+      "If tools are available to you (for example MCP tools for Knowledge OS or the enterprise NFR standards), use them as the skill requires: where the skill makes a tool the first source (Knowledge OS for current-state application data and data classification, the enterprise NFR standards for NFRs), use the tool first; otherwise use tools to look up what the architect has not supplied. Cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect. If a tool returns an error or does not respond within 2 minutes, do not call it again in this step: fall back to the architect's input for that data and note in the section that the tool was unavailable; where the architect's input does not provide the data, reply with STATUS: NEEDS_INPUT and ask for it rather than assuming.",
       extra,
       state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently." + (p.id === 8 ? " SECTION must also contain '## Appendix D: Change Log' (table: Section | Change (Added / Updated / Removed) | Description | Source), covering every change from the baseline across all approved sections." : "") : "",
       state.autoAnswer ? "TEST RUN with fictional sample data: use NEEDS_INPUT only when a fact the section requires is completely missing. For edge cases, timing nuances, cross-references between sections and wording choices, choose the simplest reading consistent with the source material and earlier answers, state it in the section as a confirmed decision, and do not ask about it." : "",
@@ -608,19 +723,21 @@
     try { await navigator.clipboard.writeText(assembleDoc()); $("docMsg").textContent = "Markdown copied to clipboard."; }
     catch (e) { $("docMsg").textContent = "Clipboard is blocked here — use Download instead."; }
   };
-  $("downloadDocBtn").onclick = async () => {
-    const name = (state.intake.domainName || "domain").toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-l3-spec.md";
-    const md = assembleDoc();
+  async function saveText(name, md, report) {
     if (downloads) {
-      try { await downloads.save({ filename: name, data: md }); $("docMsg").textContent = "Saved " + name + "."; }
-      catch (e) { $("docMsg").textContent = "Download was not completed (" + ((e && e.message) || "declined") + ")."; }
+      try { await downloads.save({ filename: name, data: md }); report("Saved " + name + "."); }
+      catch (e) { report("Download was not completed (" + ((e && e.message) || "declined") + ")."); }
       return;
     }
     try {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" })); a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
-    } catch (e) { $("docMsg").textContent = "Download is not available here — use Copy Markdown."; }
+    } catch (e) { report("Download is not available here."); }
+  }
+  $("downloadDocBtn").onclick = () => {
+    const name = (state.intake.domainName || "domain").toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-l3-spec.md";
+    saveText(name, assembleDoc(), (m) => { $("docMsg").textContent = m; });
   };
 
   // ---------- Markdown + Mermaid ----------
@@ -659,7 +776,7 @@
   $("resetBtn").onclick = () => {
     if (!resetArmed) { resetArmed = true; $("resetBtn").textContent = "Click again to confirm"; setTimeout(() => { resetArmed = false; $("resetBtn").textContent = "Start over"; }, 3000); return; }
     if (abortCtl) abortCtl.abort();
-    state = freshState(); busy = false; save(); $("intakeForm").reset(); fillForm(); renderBaseline(); updateAutoToggle(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
+    state = freshState(); busy = false; save(); $("intakeForm").reset(); $("importInfo").hidden = true; fillForm(); renderBaseline(); updateAutoToggle(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
   };
 
   if (!SKILL) {

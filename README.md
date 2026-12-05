@@ -15,7 +15,9 @@ l3-archspec-generator/
 ├── skill/SKILL.md          The skill (source of truth)
 ├── skill/skill.js          SKILL.md wrapped as window.L3_SKILL (generated)
 ├── scripts/build-skill.js  Regenerates skill/skill.js from SKILL.md
-├── scripts/build-sample.js Regenerates samples/claims-management/sample.js
+├── scripts/build-sample.js Regenerates sample.js, claims-intake.md and js/intake-template.js
+├── templates/l3-intake-template.md  Blank Markdown file for filling the form from a file
+├── js/intake-template.js   The template for the page's Download template button (generated)
 ├── samples/claims-management/  Test input: form values, source material, test notes, baseline-spec-v1.0.md
 │                           (an out-of-date spec for testing update mode) and sample.js (generated)
 └── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot
@@ -26,8 +28,9 @@ l3-archspec-generator/
 
 1. **Architect context.** The architect fills in the L3 domain name (the domain being specified),
    its parent L4 domain, scope, business drivers, stakeholders, source material and any additional
-   conventions, and can attach text files (.txt, .md, .csv, .json, .mmd). Optionally, an existing
+   conventions. Optionally, an existing
    specification can be uploaded as a baseline to update (see "Updating an existing specification").
+   Instead of typing, the architect can fill the form from a Markdown file (see "Filling the form from a Markdown file").
 2. **Input gate.** If the L3 domain name, parent L4 domain, scope, drivers or source material is missing,
    generation stops before anything is sent to Claude and lists exactly what is needed. With a baseline
    attached, only the L3 domain name and parent L4 domain are required.
@@ -50,7 +53,7 @@ l3-archspec-generator/
 For networks that can't reach claude.ai, `vscode-extension/` packages the same page as a VS Code extension.
 It opens the page in a VS Code tab and sends model requests to Claude models through GitHub Copilot
 (VS Code's Language Model API). The libraries are bundled, so nothing loads from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.3.0) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.3.3) with **Extensions → ... → Install from VSIX**,
 then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
 the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -95,7 +98,28 @@ don't enter them on the form (the **Additional conventions** field is only for a
 - **Reporting and analytics strategy** (Phase 5): every target-state use case is classified as regulatory or
   non-regulatory and states whether an ADS (Approved Data Source) data product is leveraged.
 
+If an MCP tool returns an error or doesn't respond within 2 minutes, the architect's input is used instead and the
+specification notes that the tool was unavailable. If the architect hasn't provided that data, the phase pauses and asks.
+
 MCP tools are only available in the VS Code extension. On the hosted page, the architect's input is used.
+
+## Filling the form from a Markdown file
+
+Under **Fill the form from a Markdown file**, upload a Markdown file instead of typing into the form. Click
+**Download template** for a blank file (`templates/l3-intake-template.md`):
+
+- Each `##` heading fills one field: L3 domain name, Parent L4 domain, Scope boundary, Business drivers,
+  Stakeholders, Additional conventions, Document control (`- Version: …` lines or a table) and Source material
+  and domain knowledge. Headings are matched loosely ("Scope", "1. Business Drivers" and "Parent L4 Domain (required)" all work).
+- Values can use any Markdown: lists, tables, bold. Use `###` or smaller for sub-headings inside a field.
+- **Source material and domain knowledge** must be last: everything after its heading goes into the source
+  material box, including `##` headings, so whole documents can be pasted there.
+- Any other `##` section (for example "Risks") is added to the source material, so nothing is lost.
+- Only the fields in the file are changed. The page lists what it filled and any required field still missing;
+  when nothing is missing it offers **Start generation**, after you've reviewed the form.
+
+This is separate from uploading a baseline: the intake file supplies new context; a baseline is an existing
+specification to update. Both can be used together.
 
 ## Updating an existing specification
 
@@ -126,8 +150,11 @@ when a required fact is completely missing, and to settle edge cases itself usin
 source material. After 3 auto-answer rounds on one phase, a **Resolve automatically** button lets the skill
 settle the remaining points. Auto-answer is never available for an architect's own data: editing any field turns it off.
 
+To test filling the form from a file, upload `claims-intake.md`: it holds the same sample as one intake file
+and fills the form identically, so auto-answer is still offered.
+
 The button reads `sample.js`, which is generated from the
-two Markdown files: after editing either of them, run `node scripts/build-sample.js`.
+two Markdown files (as is `claims-intake.md`): after editing either of them, run `node scripts/build-sample.js`.
 
 ## Updating the skill
 

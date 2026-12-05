@@ -40,12 +40,21 @@
     <!-- Intake form (Phase 0 input) -->
     <section id="intakeView" class="card">
       <h2>Architect context</h2>
-      <p class="hint">Fields marked <span class="req">*</span> are required before generation can start. Paste or attach as much source material as you can — the skill will only use what you provide.</p>
+      <p class="hint">Fields marked <span class="req">*</span> are required before generation can start. Paste as much source material as you can — the skill will only use what you provide.</p>
       <div id="sampleBar" class="sample-bar" hidden>
         <span>Want to try the page first? Fill the form with a fictional example.</span>
         <button id="loadSampleBtn" class="btn" type="button">Load sample data</button>
       </div>
       <div id="sampleMsg" class="alert alert-info" hidden></div>
+      <fieldset class="baseline">
+        <legend>Fill the form from a Markdown file (optional)</legend>
+        <p class="hint">Instead of typing, upload a Markdown file with one <code>##</code> heading per field: L3 domain name, Parent L4 domain, Scope boundary, Business drivers, Stakeholders, Additional conventions, Document control, and Source material and domain knowledge (last). The form is filled from the file so you can review it, then click <strong>Start generation</strong>. Download the template to start.</p>
+        <div class="baseline-row">
+          <input id="intakeInput" type="file" accept=".md,.markdown,.txt">
+          <button id="templateBtn" class="btn btn-ghost" type="button">Download template</button>
+        </div>
+        <div id="importInfo" class="baseline-info" hidden></div>
+      </fieldset>
       <fieldset class="baseline">
         <legend>Start from an existing specification (optional)</legend>
         <p class="hint">Upload an existing L3 architecture specification in Markdown to update it instead of starting from scratch. Each phase starts from the matching section of this baseline and updates it with your input and matching MCP tools, keeps existing IDs, and records every change in a change log (Appendix D). With a baseline attached, only the L3 domain and parent L4 domain are required.</p>
@@ -83,10 +92,6 @@
           <span class="hint">The L2 business capabilities in this L3 domain, application inventory, integrations, data entities, NFR baselines, roadmap, principles…</span>
           <textarea name="sources" rows="10"></textarea>
         </label>
-        <label class="file">Attach text files (.txt, .md, .csv, .json, .mmd)
-          <input id="fileInput" type="file" multiple accept=".txt,.md,.csv,.json,.mmd,.tsv,.yaml,.yml,.xml">
-        </label>
-        <ul id="fileList" class="filelist"></ul>
         <label>Additional conventions
           <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, Wells Fargo Capability Model (WFCM) naming conventions, Markdown output, current application data and data classification from Knowledge OS (when its MCP tool is available), and NFRs from a matching enterprise NFR standards MCP tool (when available). Add anything else here, for example naming standards.</span>
           <input name="frameworks" placeholder="e.g. application IDs from the APM inventory">
@@ -188,6 +193,7 @@
 
 <script src="skill/skill.js"></script>
 <script src="samples/claims-management/sample.js"></script>
+<script src="js/intake-template.js"></script>
 <script src="js/phases.js"></script>
 <script src="js/app.js"></script>
 </body>

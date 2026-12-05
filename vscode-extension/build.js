@@ -27,6 +27,7 @@ for (const rel of [
   "js/phases.js",
   "skill/skill.js",
   "samples/claims-management/sample.js",
+  "js/intake-template.js",
 ]) copy(path.join(root, rel), path.join(web, rel));
 
 // Bundled libraries (replace the public CDNs).

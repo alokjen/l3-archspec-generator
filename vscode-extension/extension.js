@@ -141,6 +141,35 @@ function errorCode(e) {
   return "error";
 }
 
+const DEFAULT_TOOL_TIMEOUT_SECONDS = 120;
+function toolTimeoutMs() {
+  const n = Number(vscode.workspace.getConfiguration("l3spec").get("tools.timeoutSeconds"));
+  return (Number.isFinite(n) && n >= 5 ? n : DEFAULT_TOOL_TIMEOUT_SECONDS) * 1000;
+}
+
+// What the model is told when a tool fails or times out: fall back to the architect's input, otherwise ask.
+function fallbackNote(name, why) {
+  return "Tool error: " + name + " " + why + ". Do not call " + name + " again in this step. Fall back to the architect's input " +
+    "for the data this tool would have provided, and note in the section that " + name + " was unavailable so the architect's input was used. " +
+    "Where the architect's input does not provide that data, do not assume it: reply with STATUS: NEEDS_INPUT and ask the architect for it.";
+}
+
+// Runs one MCP tool with a time limit. On timeout the call is cancelled and a timeout error is thrown.
+async function invokeWithTimeout(name, input, parentToken) {
+  const ms = toolTimeoutMs();
+  const child = new vscode.CancellationTokenSource();
+  const sub = parentToken.onCancellationRequested(() => child.cancel());
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => { child.cancel(); const e = new Error("did not respond within " + Math.round(ms / 1000) + " seconds"); e.timedOut = true; reject(e); }, ms);
+  });
+  try {
+    return await Promise.race([vscode.lm.invokeTool(name, { input, toolInvocationToken: undefined }, child.token), timeout]);
+  } finally {
+    clearTimeout(timer); sub.dispose(); child.dispose();
+  }
+}
+
 function maxToolRounds() {
   const n = Number(vscode.workspace.getConfiguration("l3spec").get("tools.maxRounds"));
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : MAX_TOOL_ROUNDS;
@@ -159,6 +188,7 @@ async function runModel(context, msg, pending) {
     // The page sets useTools=false for auto-answers on the fictional sample, so no real system is queried for it.
     const tools = msg.useTools === false ? [] : selectTools();
     const offered = new Set(tools.map((t) => t.name));
+    const failed = new Map();   // tools that errored or timed out in this step are not called again
     const chatTools = tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
     const rounds = maxToolRounds();
     const activity = [];   // shown in the page while generating
@@ -198,19 +228,23 @@ async function runModel(context, msg, pending) {
         post({ type: "sampleDelta", id: msg.id, text: activity.join("\n"), delta: "" });
         log("Tool call " + call.name + " input=" + truncate(JSON.stringify(call.input), 2000));
         try {
-          if (!offered.has(call.name)) throw new Error("Tool " + call.name + " is not available to the L3 Spec Generator.");
-          const result = await vscode.lm.invokeTool(call.name, { input: call.input, toolInvocationToken: undefined }, cts.token);
+          if (!offered.has(call.name)) throw new Error("is not available to the L3 Spec Generator");
+          if (failed.has(call.name)) { const e = new Error("was skipped because it " + failed.get(call.name) + " earlier in this step"); e.skipped = true; throw e; }
+          const result = await invokeWithTimeout(call.name, call.input, cts.token);
           log("Tool result " + call.name + ": " + truncate(resultText(result), 4000));
           activity[activity.length - 1] = "Queried " + call.name + ".";
           toolsUsed.push(call.name);
           results.push(new vscode.LanguageModelToolResultPart(call.callId, result.content));
         } catch (err) {
-          if (err instanceof vscode.CancellationError) throw err;
-          const why = (err && err.message) || String(err);
-          log("Tool error " + call.name + ": " + why);
-          activity[activity.length - 1] = "Could not query " + call.name + ": " + why;
-          toolsUsed.push(call.name + " (failed)");
-          results.push(new vscode.LanguageModelToolResultPart(call.callId, [new vscode.LanguageModelTextPart("Tool error: " + why)]));
+          if (cts.token.isCancellationRequested) throw new vscode.CancellationError();
+          const timedOut = !!(err && err.timedOut);
+          const skipped = !!(err && err.skipped);
+          const why = timedOut || skipped ? err.message : "returned an error (" + ((err && err.message) || String(err)) + ")";
+          if (!failed.has(call.name)) failed.set(call.name, timedOut ? "timed out" : "returned an error");
+          log("Tool " + (timedOut ? "timeout " : skipped ? "skipped " : "error ") + call.name + ": " + why);
+          activity[activity.length - 1] = call.name + " " + why + ". Using the architect's input instead.";
+          if (!skipped) toolsUsed.push(call.name + (timedOut ? " (timed out)" : " (failed)"));
+          results.push(new vscode.LanguageModelToolResultPart(call.callId, [new vscode.LanguageModelTextPart(fallbackNote(call.name, why))]));
         }
       }
       messages.push(vscode.LanguageModelChatMessage.User(results));

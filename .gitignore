@@ -1,0 +1,4 @@
+node_modules/
+vscode-extension/media/vendor/
+vscode-extension/media/web/
+.DS_Store

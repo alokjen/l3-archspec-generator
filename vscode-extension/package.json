@@ -2,7 +2,7 @@
   "name": "l3-archspec-generator",
   "displayName": "L3 Architecture Spec Generator",
   "description": "Generates L3 domain architecture specifications with the l3-domain-architecture-spec skill, using Claude models through GitHub Copilot.",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "publisher": "local-enterprise-architecture",
   "license": "UNLICENSED",
   "private": true,
@@ -52,7 +52,13 @@
             "type": "string"
           },
           "default": [],
-          "description": "Optional: only offer MCP tools whose names match one of these regular expressions (for example \"^mcp_bam_\" or \"nfr\"). Leave empty to offer all MCP tools."
+          "description": "Optional: only offer MCP tools whose names match one of these regular expressions (for example \"knowledge\" or \"nfr\"). Leave empty to offer all MCP tools."
+        },
+        "l3spec.tools.timeoutSeconds": {
+          "type": "number",
+          "default": 120,
+          "minimum": 5,
+          "description": "Seconds to wait for an MCP tool to respond. If a tool errors or doesn't respond in time, the model falls back to the architect's input and asks for anything that's missing."
         },
         "l3spec.tools.maxRounds": {
           "type": "number",

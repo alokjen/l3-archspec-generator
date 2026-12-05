@@ -10,6 +10,7 @@ and **Download .md** all work as on the hosted version.
 - It runs on its own. The page and the `l3-domain-architecture-spec` skill are bundled inside the VSIX, so it
   doesn't need the project folder, `SKILL.md` or your claude.ai account. To change the skill, rebuild the VSIX
   (see the end of this file) and reinstall it.
+- Filling the form from a Markdown file (with **Download template**) works here too.
 - Updating an existing specification works here too: upload a Markdown spec under **Start from an existing
   specification**.
 
@@ -23,7 +24,7 @@ and **Download .md** all work as on the hosted version.
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.3.0 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.3.3 once it's installed.
 
 ## Use
 
@@ -53,6 +54,10 @@ cites the tool as the source in the specification.
   how many there are.
 - If a tool you expect is missing, start its server first: run **MCP: List Servers** and start it.
 - VS Code may ask you to approve a tool call before it runs, depending on your tool approval settings.
+- If a tool returns an error or doesn't respond within 2 minutes, the call is cancelled and the model falls back
+  to your input for that data. The specification notes that the tool was unavailable. If your input doesn't
+  cover the data, the phase pauses and asks you for it. A tool that failed isn't called again in the same step,
+  and the phase lists it as "(failed)" or "(timed out)".
 - When you test with the fictional sample, auto-answers never call tools. The phases themselves still query
   Knowledge OS and the NFR standards first, and real data would take precedence over the fictional sample, so
   set `l3spec.tools.enabled` to `false` for a clean sample run and turn it back on for real specifications.
@@ -63,6 +68,7 @@ Settings:
 |---|---|---|
 | `l3spec.tools.enabled` | `true` | Set to `false` to stop the model from using tools. |
 | `l3spec.tools.allow` | `[]` | Optional list of regular expressions; only matching MCP tools are offered (for example `knowledge` and `nfr`). Empty offers all MCP tools. |
+| `l3spec.tools.timeoutSeconds` | `120` | Seconds to wait for an MCP tool before falling back to your input. |
 | `l3spec.tools.maxRounds` | `8` | Maximum rounds of tool calls in one generation step before the model must finish its reply. |
 
 The tools run with the access your MCP servers already have. If a server has tools that change data,
