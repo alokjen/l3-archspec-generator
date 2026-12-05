@@ -31,6 +31,8 @@ These standards are mandatory for every specification. They are fixed, not chose
 
 Facts obtained from an MCP tool count as supplied material. Record the source in the relevant table (for example "Source: Knowledge OS" or the name of the NFR standard).
 
+**When an MCP tool fails.** If an MCP tool returns an error, or does not respond within 2 minutes, treat it as unavailable for this step and do not retry it. Fall back to the architect's input for the data the tool would have provided, and note in the section that the tool was unavailable so the architect's input was used (for example "Source: architect (Knowledge OS unavailable)"). Where the architect's input does not provide that data, pause and ask the architect. Never fill the gap with assumptions. In update mode, a baseline value may be offered in the question as the proposed answer, but is not used until the architect confirms it.
+
 ## Domain hierarchy
 
 The organisation structures its products in three levels:

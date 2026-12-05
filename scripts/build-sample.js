@@ -2,7 +2,8 @@
 // Regenerates samples/claims-management/sample.js from the sample's Markdown files,
 // so the page's "Load sample data" button always matches them.
 // Usage: node scripts/build-sample.js
-// Run this whenever form-values.md or claims-source-material.md changes.
+// Run this whenever form-values.md, claims-source-material.md or templates/l3-intake-template.md changes.
+// Also writes samples/claims-management/claims-intake.md and js/intake-template.js.
 const fs = require("fs");
 const path = require("path");
 
@@ -54,6 +55,28 @@ const sample = {
         fields: { version: "2.0" } }   // form values that change when the sample baseline is used
     : null,
 };
+// The same sample as an intake file, for testing "Fill the form from a Markdown file".
+const root = path.join(__dirname, "..");
+const SECTIONS = [
+  ["L3 domain name", "domainName"], ["Parent L4 domain", "parentL4"], ["Scope boundary", "scope"],
+  ["Business drivers", "drivers"], ["Stakeholders", "stakeholders"], ["Additional conventions", "frameworks"],
+];
+const intakeMd = ["# L3 Architecture Context: " + fields.domainName + " (fictional sample)", ""]
+  .concat(...SECTIONS.map(([h, k]) => ["## " + h, "", fields[k], ""]))
+  .concat(["## Document control", "", "- Version: " + fields.version, "- Author: " + fields.author,
+    "- Status: " + fields.status, "- Reviewers: " + fields.reviewers, "",
+    "## Source material and domain knowledge", "", fields.sources, ""])
+  .join("\n");
+fs.writeFileSync(path.join(dir, "claims-intake.md"), intakeMd);
+console.log("Wrote samples/claims-management/claims-intake.md");
+
+// The blank intake template, offered for download on the page.
+const template = fs.readFileSync(path.join(root, "templates", "l3-intake-template.md"), "utf8");
+fs.writeFileSync(path.join(root, "js", "intake-template.js"),
+  "// GENERATED from templates/l3-intake-template.md by scripts/build-sample.js. Do not edit by hand.\n" +
+  "window.L3_INTAKE_TEMPLATE = " + JSON.stringify(template) + ";\n");
+console.log("Wrote js/intake-template.js");
+
 const out = path.join(dir, "sample.js");
 fs.writeFileSync(
   out,
