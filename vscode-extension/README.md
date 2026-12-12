@@ -28,7 +28,7 @@ and **Download .md** all work as on the hosted version.
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.6.0 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.6.1 once it's installed.
 
 ## Use
 
@@ -42,11 +42,11 @@ The header shows which Copilot model is in use. To change it, run **L3 Spec Gene
 
 **Download .md** opens a Save dialog and writes the specification to the folder you choose.
 
-## MCP tools (Knowledge OS, enterprise NFR standards and others)
+## MCP tools (Knowledge OS, AppInfo, enterprise NFR standards and others)
 
 The model automatically finds the MCP tools registered in VS Code and runs them when the skill needs
-them. Knowledge OS is the first source for current-state application data and data classification, and the
-enterprise NFR standards are the first source for NFRs; your input fills anything they don't cover. The skill
+them. Knowledge OS is the first source for current-state application data and data classification, Knowledge OS or
+AppInfo for application IDs (Application ID, else Dist (MF) ID), and the enterprise NFR standards for NFRs; your input fills anything they don't cover. The skill
 cites the tool as the source in the specification.
 
 - Only tools from MCP servers are offered to the model. VS Code's built-in tools (which can edit files or
@@ -71,7 +71,7 @@ Settings:
 | Setting | Default | Purpose |
 |---|---|---|
 | `l3spec.tools.enabled` | `true` | Set to `false` to stop the model from using tools. |
-| `l3spec.tools.allow` | `[]` | Optional list of regular expressions; only matching MCP tools are offered (for example `knowledge` and `nfr`). Empty offers all MCP tools. |
+| `l3spec.tools.allow` | `[]` | Optional list of regular expressions; only matching MCP tools are offered (for example `knowledge`, `appinfo` and `nfr`). Empty offers all MCP tools. |
 | `l3spec.tools.timeoutSeconds` | `120` | Seconds to wait for an MCP tool before falling back to your input. |
 | `l3spec.tools.maxRounds` | `8` | Maximum rounds of tool calls in one generation step before the model must finish its reply. |
 

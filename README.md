@@ -54,7 +54,7 @@ l3-archspec-generator/
 For networks that can't reach claude.ai, `vscode-extension/` packages the same page as a VS Code extension.
 It opens the page in a VS Code tab and sends model requests to Claude models through GitHub Copilot
 (VS Code's Language Model API). The libraries are bundled, so nothing loads from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.6.0, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.6.1, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
 the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -92,6 +92,9 @@ don't enter them on the form (the **Additional conventions** field is only for a
 - **WFCM naming conventions** for L2 capabilities. No WFCM IDs are asked for, shown or invented at any level;
   L2 capabilities use plain IDs (CAP-01, CAP-02, … unless the architect supplies their own).
 - **Markdown** as the document format, with Markdown tables and Mermaid diagrams.
+- **Application IDs from Knowledge OS or AppInfo first**: each application is looked up by Application ID, Dist (MF)
+  ID, mainframe_id or application_name, and its Application ID (or, failing that, its Dist (MF) ID) is used.
+  Otherwise the architect's ID, then the baseline's, then APP01, APP02… in inventory order (never reused).
 - **Knowledge OS first** for current-state application data and data classification (Phase 3) when its MCP tool
   is available; otherwise the architect's input.
 - **Enterprise NFR standards first** for NFRs (Phase 6) when a matching MCP tool is available; otherwise the
