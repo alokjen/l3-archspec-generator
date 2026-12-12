@@ -9,6 +9,10 @@ const CDN_TO_VENDOR = [
   [/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/marked\/[^"']+\/marked\.min\.js/, "vendor/marked.min.js"],
   [/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/dompurify\/[^"']+\/purify\.min\.js/, "vendor/purify.min.js"],
   [/https:\/\/cdn\.jsdelivr\.net\/npm\/mermaid@[^"']+\/dist\/mermaid\.min\.js/, "vendor/mermaid.min.js"],
+  // Loaded on demand to read PowerPoint and PDF baselines.
+  [/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/jszip\/[^"']+\/jszip\.min\.js/, "vendor/jszip.min.js"],
+  [/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/[^"']+\/pdf\.worker\.min\.js/, "vendor/pdf.worker.min.js"],
+  [/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/[^"']+\/pdf\.min\.js/, "vendor/pdf.min.js"],
 ];
 
 function safeJson(value) {

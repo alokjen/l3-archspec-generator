@@ -112,15 +112,18 @@
   function renderBaseline() {
     const info = $("baselineInfo");
     $("intakeForm").classList.toggle("has-baseline", !!state.baseline);
-    if (!state.baseline) { info.hidden = true; info.innerHTML = ""; return; }
+    if (!state.baseline) { info.hidden = true; info.innerHTML = ""; renderBaselineTools(); return; }
     info.hidden = false;
     const filled = state.baseline.filled || [], missing = state.baseline.missing || [];
-    info.innerHTML = "<span><strong>Updating:</strong> " + esc(state.baseline.name) + " (" + state.baseline.text.length.toLocaleString() + " characters)" +
+    const conv = state.baseline.converted;
+    info.innerHTML = "<span><strong>Updating:</strong> " + esc(state.baseline.name) + " (" + (conv ? esc(conv.kind + ", " + conv.count) + ", converted to " : "") + state.baseline.text.length.toLocaleString() + " characters" + (conv ? " of text" : "") + ")" +
+      (conv && conv.warnings.length ? "<br>Note: " + esc(conv.warnings.join("; ")) + "." : "") +
       (filled.length ? "<br>Filled in from the baseline: " + esc(filled.join(" and ")) + "." : "") +
       (missing.length ? "<br>Not found in the baseline, please enter: " + esc(missing.join(" and ")) + "." : "") + "</span>";
     const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; b.textContent = "Remove";
-    b.onclick = () => { state.baseline = null; save(); renderBaseline(); updateAutoToggle(); };
+    b.onclick = () => { state.baseline = null; baselineImages = []; save(); renderBaseline(); updateAutoToggle(); };
     info.appendChild(b);
+    renderBaselineTools();
   }
   // Find the L3 and parent L4 domain names in a baseline specification.
   function clean(v) { return (v || "").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim(); }
@@ -136,13 +139,20 @@
       /within the ([^.,;\n()]+?) L4 domain/i,                                    // ... within the X L4 domain
       /parent L4(?: domain)?[,:]?\s+([A-Z][^.,;\n()]+?)(?:[.,;\n(]|$)/,          // parent L4 domain X
     ]);
-    const tableL3 = pick([/^\|\s*\**\s*L3\s+domain(?:\s+name)?\s*\**\s*\|\s*([^|\n]+?)\s*\|/im]);
+    const tableL3 = pick([
+      /^\|\s*\**\s*L3\s+domain(?:\s+name)?\s*\**\s*\|\s*([^|\n]+?)\s*\|/im,   // | L3 domain | X |
+      /L3\s+domain(?:\s+name)?\**\s*[:\u2013\u2014-]\s*\**\s*([^\n|]+)/i,          // L3 domain: X
+    ]);
     const h1 = (text.match(/^#\s+(.+)$/m) || [])[1];
-    const l3 = tableL3 || (h1 ? clean(h1.split(/\s+[\u2014\u2013-]\s+/)[0]) : "");
+    let fromTitle = h1 ? clean(h1.split(/\s+[\u2014\u2013-]\s+|:\s+|\s+L3\b/i)[0]) : "";
+    // A generic title ("L3 Architecture Specification") is not a domain name: leave it for the architect.
+    if (/^l[34]\b|\b(architecture|specification|spec)\b/i.test(fromTitle)) fromTitle = "";
+    const l3 = tableL3 || fromTitle;
     return { l3: l3.length < 100 ? l3 : "", l4 };
   }
-  function setBaseline(name, text) {
-    state.baseline = { name, text, filled: [], missing: [] };
+  function setBaseline(name, text, converted, images) {
+    baselineImages = images || [];
+    state.baseline = { name, text, converted: converted || null, filled: [], missing: [], imageIds: baselineImages.map((x) => x.id), imageReads: {}, coverage: null, additions: {}, draft: null };
     // Pre-fill the L3 and parent L4 domain names from the baseline, without overwriting what the architect typed.
     const f = $("intakeForm");
     const found = extractDomains(text);
@@ -159,13 +169,17 @@
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
+    const info = $("baselineInfo");
+    info.hidden = false; info.textContent = "Reading " + file.name + "…";
     try {
-      const text = await file.text();
-      if (!text.trim()) throw new Error("empty");
-      setBaseline(file.name, text);
+      const r = window.L3_EXTRACT ? await window.L3_EXTRACT.toText(file) : { text: await file.text(), converted: null };
+      if (!r.text.trim()) throw new Error("The file is empty.");
+      setBaseline(file.name, r.text, r.converted, r.images);
     } catch (err) {
+      renderBaseline();
       const box = $("intakeError"); box.hidden = false;
-      box.textContent = "Could not read " + file.name + ". Upload a Markdown (.md) or text file.";
+      const why = (err && err.message) || "";
+      box.textContent = "Could not read " + file.name + ". " + why + (/upload/i.test(why) ? "" : " Upload a Markdown, text, PowerPoint (.pptx) or PDF file.");
     }
   });
 
@@ -280,6 +294,344 @@
     saveText("l3-intake-template.md", window.L3_INTAKE_TEMPLATE, (m) => { const info = $("importInfo"); info.hidden = false; info.textContent = m; });
   };
 
+  // ---------- Baseline: diagrams read from images, coverage analysis, baseline draft ----------
+  // Pictures collected from the uploaded file (kept in memory only: they are too large to save).
+  let baselineImages = [];
+  let baselineBusy = false;
+
+  const COVERAGE_AREAS = [
+    { id: "doc", area: "Document control and domains", phase: "Intake", detail: "L3 domain, parent L4 domain, version, date, author or owner, status, reviewers" },
+    { id: "scope", area: "Scope boundary", phase: "Intake", detail: "in scope and out of scope" },
+    { id: "drivers", area: "Business drivers and horizon", phase: "Intake", detail: "drivers, strategic objectives, measurable targets, target-state horizon" },
+    { id: "stake", area: "Stakeholders", phase: "Intake", detail: "domain owner, business sponsor, key consumers" },
+    { id: "curcap", area: "Current L2 capabilities", phase: "Phase 1", detail: "capabilities, descriptions, owners, maturity or pain points" },
+    { id: "tgtcap", area: "Target capabilities and change types", phase: "Phase 2", detail: "target capabilities and a change type (Retained, Enhanced, New, Consolidated, Retired) for each" },
+    { id: "curapp", area: "Current applications", phase: "Phase 3", detail: "applications, supported capabilities, owner, platform and hosting, build type, lifecycle status, data classification, known issues", tool: "When the Knowledge OS MCP tool is available (VS Code), it is queried first for application data and data classification, so you may not need to enter these." },
+    { id: "tgtapp", area: "Target applications and TIME dispositions", phase: "Phase 4", detail: "target applications and a TIME disposition (Tolerate, Invest, Migrate, Eliminate) for each current application" },
+    { id: "integ", area: "Integrations", phase: "Phases 3–4", detail: "current and target integrations, their type and data exchanged" },
+    { id: "roadmap", area: "Transition roadmap", phase: "Phase 4", detail: "transition phases with start and end dates" },
+    { id: "data", area: "Data strategy: entities, ownership, systems of record", phase: "Phase 5", detail: "data entities, systems of record, ownership and stewardship, classification, retention, data quality, governance" },
+    { id: "reporting", area: "Reporting and analytics (regulatory / non-regulatory, ADS)", phase: "Phase 5", detail: "reporting and analytics use cases, regulatory or non-regulatory, use of ADS data products" },
+    { id: "nfr", area: "Non-functional requirements", phase: "Phase 6", detail: "NFRs with measurable targets, what they apply to, verification", tool: "When an enterprise NFR standards MCP tool is available (VS Code), it is queried first for NFRs." },
+  ];
+  const COV_LABEL = { found: "Found", partial: "Partial", vague: "Vague", missing: "Not found" };
+
+  function live() { return mode === "live" && !!sample; }
+  function imageReads() { return (state.baseline && state.baseline.imageReads) || {}; }
+  function pendingImages() {
+    const reads = imageReads();
+    return (state.baseline ? (state.baseline.imageIds || []) : []).filter((id) => !reads[id]);
+  }
+  // The baseline text as the model sees it: each [IMAGE …] marker replaced by what reading that image produced.
+  function baselineText() {
+    if (!state.baseline) return "";
+    const reads = imageReads();
+    return state.baseline.text.replace(/\[IMAGE (IMG-\d+) ([^\];]*)(?:; alt text: ([^\]]*))?\]/g, (m, id, where) => {
+      const r = reads[id];
+      if (!r) return "[Diagram only: image " + where + " was not read" + (baselineImages.length ? "" : " (upload the file again to read it)") + "]";
+      if (r.status === "diagram") return "[DIAGRAM " + where + ": read from an image, verify" + (r.note ? "; " + r.note : "") + "]\n" + r.content;
+      if (r.status === "not_diagram") return "[Image " + where + ": not a diagram" + (r.note ? " (" + r.note + ")" : "") + "]";
+      return "[Diagram only: image " + where + " could not be read" + (r.note ? " (" + r.note + ")" : "") + "]";
+    });
+  }
+  async function imagesSupported() {
+    if (!live()) return false;
+    try { return !!(typeof sample.limits === "function" && (await sample.limits()).images); } catch (e) { return false; }
+  }
+  const READ_IMAGE_PROMPT = [
+    "You are transcribing one image from an existing enterprise architecture specification so it can be reused as text.",
+    "Look at the image. Reply in EXACTLY this format:",
+    "STATUS: DIAGRAM or TABLE or NOT_A_DIAGRAM or UNREADABLE",
+    "NOTE: <one line: what the image shows, and any labels you could not read>",
+    "===CONTENT===",
+    "<for DIAGRAM: one fenced ```mermaid block (flowchart LR or TB) of the boxes and arrows; for TABLE: a Markdown table; otherwise leave empty>",
+    "",
+    "Rules: transcribe only what is visible. Never add boxes, arrows, labels or text that are not in the image, and never correct or complete them.",
+    "Keep box and arrow labels exactly as written. An arrow without a label stays unlabelled. Text you cannot read becomes [unreadable].",
+    "Use quoted node labels, e.g. A[\"Claims Portal\"], and simple node IDs (N1, N2, ...). Groups or swimlanes become subgraphs.",
+    "If the image is a photo, logo, screenshot of text, or decoration, use NOT_A_DIAGRAM. If it is too small, blurry or dense to transcribe reliably, use UNREADABLE and say why.",
+  ].join("\n");
+  function parseImageRead(text) {
+    const st = (text.match(/STATUS:\s*\**\s*(DIAGRAM|TABLE|NOT_A_DIAGRAM|UNREADABLE)/i) || [])[1];
+    const note = ((text.match(/NOTE:\s*(.*)/i) || [])[1] || "").trim().slice(0, 300);
+    const ci = text.indexOf("===CONTENT===");
+    const content = ci >= 0 ? text.slice(ci + 13).trim() : "";
+    if (!st) return { status: "unreadable", note: "the model's reply could not be understood" };
+    const s = st.toUpperCase();
+    if ((s === "DIAGRAM" || s === "TABLE") && content) return { status: "diagram", note, content };
+    return { status: s === "NOT_A_DIAGRAM" ? "not_diagram" : "unreadable", note };
+  }
+  // Reads every picture not read yet. Runs before the analysis, the draft and generation.
+  async function readDiagramImages(report) {
+    const todo = pendingImages();
+    if (!todo.length) return;
+    const reads = state.baseline.imageReads = state.baseline.imageReads || {};
+    if (!baselineImages.length) return;                // images lost (page reloaded): they stay "not read"
+    if (!(await imagesSupported())) {
+      todo.forEach((id) => { reads[id] = { status: "failed", note: "this connection can't send images to the model" }; });
+      save(); return;
+    }
+    for (let k = 0; k < todo.length; k++) {
+      const img = baselineImages.find((x) => x.id === todo[k]);
+      if (!img) continue;
+      report("Reading diagram " + (k + 1) + " of " + todo.length + " (" + img.where + ") from its image…");
+      try {
+        const res = await sample(READ_IMAGE_PROMPT + (img.alt ? "\nThe image's alt text (for context only): " + img.alt : ""), { images: [img.blob], modelTier: "default", cache: false, hostTools: false });
+        reads[img.id] = parseImageRead(res.text || "");
+      } catch (e) {
+        if (e && e.code === "rate_limited") { report("Rate limited while reading images. Try again in a minute."); throw e; }
+        reads[img.id] = { status: "failed", note: (e && e.code === "images_unsupported") ? "this model or VS Code version can't take images" : ((e && e.message) || "the request failed").slice(0, 160) };
+      }
+      save();
+    }
+  }
+  function diagramSummary() {
+    const b = state.baseline, d = (b.converted && b.converted.diagrams) || {};
+    const parts = [];
+    if (d.shapes) parts.push(d.shapes + " rebuilt from PowerPoint shapes");
+    if (d.smartart) parts.push(d.smartart + " SmartArt rebuilt from its structure");
+    if (d.charts) parts.push(d.charts + " chart" + (d.charts === 1 ? "" : "s") + " converted to " + (d.charts === 1 ? "a table" : "tables"));
+    if (d.mermaid) parts.push(d.mermaid + " Mermaid diagram" + (d.mermaid === 1 ? "" : "s") + " kept as is");
+    const ids = b.imageIds || [], reads = imageReads();
+    if (ids.length) {
+      const c = { diagram: 0, not_diagram: 0, bad: 0, pending: 0 };
+      ids.forEach((id) => { const r = reads[id]; if (!r) c.pending++; else if (r.status === "diagram") c.diagram++; else if (r.status === "not_diagram") c.not_diagram++; else c.bad++; });
+      if (c.diagram) parts.push(c.diagram + " read from " + (c.diagram === 1 ? "an image" : "images") + " (verify)");
+      if (c.not_diagram) parts.push(c.not_diagram + " image" + (c.not_diagram === 1 ? "" : "s") + " not a diagram");
+      if (c.bad) parts.push(c.bad + " image" + (c.bad === 1 ? "" : "s") + " couldn't be read (Diagram only)");
+      if (c.pending) parts.push(c.pending + " picture" + (c.pending === 1 ? "" : "s") + (baselineImages.length ? " to read from the image when you analyze, draft or start generation" : " not read: upload the file again to read " + (c.pending === 1 ? "it" : "them")));
+    }
+    if (d.linked) parts.push(d.linked + " linked image" + (d.linked === 1 ? "" : "s") + " not available");
+    if (d.unreadable) parts.push(d.unreadable + " chart" + (d.unreadable === 1 ? "" : "s") + " or object" + (d.unreadable === 1 ? "" : "s") + " not readable");
+    return parts.join("; ");
+  }
+
+  // ---- Coverage analysis ----
+  function extractJson(text) {
+    const t = text.replace(/^[\s\S]*?```(?:json)?\s*\n(?=\{)/, "").replace(/\n```[\s\S]*$/, "");
+    const a = t.indexOf("{"), b = t.lastIndexOf("}");
+    if (a < 0 || b <= a) throw new Error("The analysis did not return JSON.");
+    return JSON.parse(t.slice(a, b + 1));
+  }
+  function coveragePrompt() {
+    return [
+      "You are analysing an existing L3 domain architecture specification that an enterprise architect uploaded as a baseline, for the skill below.",
+      "<skill>\n" + SKILL + "\n</skill>",
+      "Task: report what the baseline actually contains for each area below, so the architect can see its coverage before generating. Do NOT generate any specification content, do NOT infer or complete anything, and do not use outside knowledge.",
+      "Status per area: found (everything the area needs is stated), partial (some of it is stated), vague (stated only approximately or qualitatively, e.g. \"high availability\" or \"most claims\"), missing (nothing stated).",
+      "Content marked [DIAGRAM …] was rebuilt from the document's diagrams and counts as found; say so in diagram_note (for one read from an image, add that it needs verifying). Content in [Diagram only …] or [Image …] markers was not readable: mention it in diagram_note and treat what it may contain as missing.",
+      "Areas (id: name — what it needs):",
+      COVERAGE_AREAS.map((a) => "- " + a.id + ": " + a.area + " — " + a.detail).join("\n"),
+      "Reply with ONLY a JSON object, no prose: {\"areas\":[{\"id\":\"<area id>\",\"status\":\"found|partial|vague|missing\",\"where\":\"<slides, pages or headings, or —>\",\"found\":[\"<short factual item, with counts where useful>\"],\"gaps\":[\"<what is missing or vague, specifically>\"],\"diagram_note\":\"<optional>\"}]}",
+      "Include every area id exactly once. Keep each item under 25 words and at most 5 items per list.",
+      "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\">\n" + baselineText() + "\n</baseline_specification>",
+    ].join("\n\n");
+  }
+  function normaliseCoverage(obj) {
+    const byId = {};
+    ((obj && obj.areas) || []).forEach((a) => { if (a && a.id) byId[a.id] = a; });
+    return COVERAGE_AREAS.map((def) => {
+      const a = byId[def.id];
+      if (!a) return { id: def.id, status: "missing", where: "—", found: [], gaps: ["Not reported by the analysis: re-analyze, or the phases will ask"] };
+      const list = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 8);
+      return { id: def.id, status: COV_LABEL[a.status] ? a.status : "partial", where: String(a.where || "—").slice(0, 80), found: list(a.found), gaps: list(a.gaps), diagram_note: a.diagram_note ? String(a.diagram_note).slice(0, 300) : "" };
+    });
+  }
+  async function analyzeBaseline() {
+    if (!state.baseline || baselineBusy || !live()) return;
+    baselineBusy = true; renderBaseline();
+    const status = $("baselineStatus");
+    const report = (t) => { status.hidden = false; status.querySelector("span").textContent = t; };
+    try {
+      await readDiagramImages(report);
+      report("Analyzing the baseline… one model call, reading only what the document states (no MCP tools are called).");
+      const res = await sample(coveragePrompt(), { modelTier: "complex", cache: false, hostTools: false });
+      state.baseline.coverage = normaliseCoverage(extractJson(res.text || ""));
+      state.baseline.coverageAt = new Date().toLocaleString();
+      state.baseline.additions = state.baseline.additions || {};
+      status.hidden = true;
+    } catch (e) {
+      report("The analysis did not complete: " + ((e && e.message) || e) + (e && e.code === "rate_limited" ? " Please wait a minute." : "") + " Click Analyze baseline to try again.");
+    } finally { baselineBusy = false; save(); renderBaseline(); }
+  }
+  function renderCoverage() {
+    const box = $("coverage");
+    const cov = state.baseline && state.baseline.coverage;
+    box.hidden = !cov;
+    if (!cov) return;
+    const adds = state.baseline.additions || {};
+    $("covWhen").textContent = state.baseline.coverageAt || "";
+    const counts = { found: 0, partial: 0, vague: 0, missing: 0 };
+    cov.forEach((a) => { counts[a.status]++; });
+    const added = COVERAGE_AREAS.filter((d) => meaningful(adds[d.id])).length;
+    $("covSummary").innerHTML = Object.keys(counts).map((k) => '<span class="chip st-' + k + '">' + COV_LABEL[k] + ": " + counts[k] + "</span>").join("") +
+      '<span class="chip st-added">Your additions: ' + added + "</span>";
+    const gapsOnly = $("covGapsOnly").checked;
+    const rows = $("covRows");
+    const open = new Set(Array.from(rows.querySelectorAll("details[open]")).map((d) => d.dataset.id));
+    rows.innerHTML = cov.filter((a) => !gapsOnly || a.gaps.length || a.status !== "found").map((a) => {
+      const def = COVERAGE_AREAS.find((d) => d.id === a.id);
+      return '<details class="cov-row" data-id="' + a.id + '"' + (open.has(a.id) ? " open" : "") + "><summary>" +
+        '<span class="area">' + esc(def.area) + "<small>" + esc(def.phase) + "</small></span>" +
+        '<span class="chip st-' + a.status + '">' + COV_LABEL[a.status] + "</span>" +
+        '<span class="where">' + esc(a.where) + "</span>" +
+        '<span class="added">' + (meaningful(adds[a.id]) ? "✓ Added" : "") + "</span></summary>" +
+        '<div class="cov-body"><div><h4>Found in the baseline</h4>' +
+          (a.found.length ? "<ul>" + a.found.map((f) => "<li>" + esc(f) + "</li>").join("") + "</ul>" : '<p class="hint">Nothing in the readable content.</p>') +
+          (a.gaps.length ? '<h4>Missing or vague</h4><ul class="gaps">' + a.gaps.map((g) => "<li>" + esc(g) + "</li>").join("") + "</ul>" : "") +
+          (a.diagram_note ? '<div class="diag-note">' + esc(a.diagram_note) + "</div>" : "") +
+          (def.tool ? '<div class="tools-note">' + esc(def.tool) + "</div>" : "") +
+        '</div><div><label class="add">Add what\'s missing (optional)<textarea rows="4" data-add="' + a.id + '"></textarea></label>' +
+          '<p class="hint">Not required. If you leave it empty, you\'re asked about the gaps in ' + esc(def.phase) + ".</p></div></div></details>";
+    }).join("");
+    rows.querySelectorAll("[data-add]").forEach((t) => {
+      t.value = adds[t.dataset.add] || "";
+      t.addEventListener("input", () => {
+        state.baseline.additions = state.baseline.additions || {};
+        state.baseline.additions[t.dataset.add] = t.value;
+        t.closest(".cov-row").querySelector(".added").textContent = meaningful(t.value) ? "✓ Added" : "";
+        const n = COVERAGE_AREAS.filter((d) => meaningful(state.baseline.additions[d.id])).length;
+        const chip = $("covSummary").querySelector(".st-added"); if (chip) chip.textContent = "Your additions: " + n;
+        save(); updateAutoToggle();
+      });
+    });
+  }
+  // The architect's additions, labelled by area, for the phase prompts.
+  function additionsBlock() {
+    const adds = (state.baseline && state.baseline.additions) || {};
+    return COVERAGE_AREAS.filter((d) => meaningful(adds[d.id]))
+      .map((d) => "### Architect additions: " + d.area + " (for " + d.phase + ")\n" + adds[d.id].trim()).join("\n\n");
+  }
+  function coverageTable() {
+    const cov = state.baseline && state.baseline.coverage;
+    if (!cov) return "";
+    const adds = state.baseline.additions || {};
+    return "| Area | Status | Where | Found | Missing or vague | Architect added |\n|---|---|---|---|---|---|\n" + cov.map((a) => {
+      const def = COVERAGE_AREAS.find((d) => d.id === a.id);
+      const c = (l) => l.join("; ").replace(/\|/g, "/") || "—";
+      return "| " + def.area + " | " + COV_LABEL[a.status] + " | " + a.where.replace(/\|/g, "/") + " | " + c(a.found) + " | " + c(a.gaps.concat(a.diagram_note ? [a.diagram_note] : [])) + " | " + (meaningful(adds[a.id]) ? "Yes" : "No") + " |";
+    }).join("\n");
+  }
+
+  // ---- Baseline draft: one call per section, only from the baseline ----
+  const DRAFT_SECTIONS = [
+    { id: "s2", title: "Current State Business Capability Map", heading: "## 2. Current State Business Capability Map", phase: 1 },
+    { id: "s3", title: "Target State Business Capability Map", heading: "## 3. Target State Business Capability Map", phase: 2 },
+    { id: "s4", title: "Current State Application Landscape", heading: "## 4. Current State Application Landscape", phase: 3 },
+    { id: "s5", title: "Target State Application Landscape", heading: "## 5. Target State Application Landscape", phase: 4 },
+    { id: "s6", title: "Domain Data Strategy", heading: "## 6. Domain Data Strategy", phase: 5 },
+    { id: "s7", title: "Non-Functional Requirements", heading: "## 7. Non-Functional Requirements", phase: 6 },
+    { id: "s1", title: "Executive Summary (from what was found)", heading: "## 1. Executive Summary", phase: 7 },
+    { id: "app", title: "Appendices A–B: glossary and gaps", heading: "## Appendix A: Glossary", phase: 8 },
+  ];
+  const DRAFT_RULES = [
+    "BASELINE DRAFT MODE. You are writing one section of a draft that shows what an existing specification already contains, in this skill's structure. It is not the validated specification.",
+    "- Use ONLY the content of <baseline_specification>. Do not ask questions, do not propose anything, do not use MCP tools or outside knowledge, and never infer, complete or correct facts.",
+    "- Keep the skill's section headings, table columns and conventions. Keep the baseline's IDs; where it gives none, assign them as the skill says (CAP-01…, and APP01… in document order).",
+    "- Mark every gap in place, never leaving a cell empty: [Not in baseline: <what is missing>]. Keep approximate or qualitative content as written and flag it: [Vague: <why>].",
+    "- Keep non-standard values as stated and flag them, e.g. a disposition 'Replace' stays 'Replace [Vague: not a TIME disposition]'.",
+    "- Content from a [DIAGRAM …] block: use it and mark its source once where used, e.g. [From diagram: slide 8, converted from PowerPoint shapes] or [From diagram: page 3, read from an image: verify]. Reproduce such diagrams as Mermaid without adding or removing nodes, edges or labels.",
+    "- Content in [Diagram only …] or [Image …] markers was not readable: write [Diagram only: <where and what it seems to be, from its surrounding text only>].",
+    "- Draw the skill's other diagrams only where the baseline's content fully supports them; otherwise write [Not drawn: <why>]. Mermaid must be valid and must never contain these bracket markers.",
+    "- Reply with only the Markdown for this section, starting with its heading. No preamble.",
+  ].join("\n");
+  function draftPrompt(sec, done) {
+    const extra = {
+      s1: "Write the Executive Summary (about one page) ONLY from the draft sections in <draft_sections>, limited to what was found. End with a paragraph headed **What this draft cannot yet say.** that states the most important gaps and counts the [Not in baseline], [Vague] and [Diagram only] markers across the draft.",
+      app: "Write '## Appendix A: Glossary' (terms and acronyms that appear in the baseline, defined only as the baseline defines them; otherwise [Not in baseline: definition]) and '## Appendix B: Gaps and Vague Items' (a table: Section | Missing | Vague | Diagram only | From a diagram (verify) | Supplied in (phase), counting the markers in <draft_sections>, with a total row; then list the diagrams that were and were not converted). Do not write Appendix C.",
+    }[sec.id] || "Write section " + sec.heading.replace(/^## /, "") + " as the skill's Phase " + sec.phase + " defines it, from the baseline only.";
+    return [
+      "<skill>\n" + SKILL + "\n</skill>",
+      DRAFT_RULES,
+      "Domain: L3 domain \"" + (state.intake.domainName || "[Not in baseline]") + "\", parent L4 domain \"" + (state.intake.parentL4 || "[Not in baseline]") + "\".",
+      "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\">\n" + baselineText() + "\n</baseline_specification>",
+      done.length ? "<draft_sections>\n" + done.join("\n\n") + "\n</draft_sections>" : "",
+      "Now write: " + sec.title + ". " + extra,
+    ].filter(Boolean).join("\n\n");
+  }
+  function draftMarkdown() {
+    const d = state.baseline && state.baseline.draft;
+    if (!d) return "";
+    const i = state.intake;
+    const src = state.baseline.name + (state.baseline.converted && state.baseline.converted.count ? " (" + state.baseline.converted.count + ")" : "");
+    const dc = "## Document Control\n\n| Field | Value |\n|---|---|\n" +
+      [["L3 domain", i.domainName || "[Not in baseline]"], ["Parent L4 domain", i.parentL4 || "[Not in baseline]"], ["Baseline document", src],
+        ["Status", "Baseline draft: not validated, not for approval"], ["Date", (d.at || localDate()) + " (date of this draft)"]]
+        .map(([k, v]) => "| " + k + " | " + String(v).replace(/\|/g, "/") + " |").join("\n");
+    const head = "# " + (i.domainName || "Domain") + " — L3 Domain Architecture Specification (baseline draft)\n\n" +
+      "> **Baseline draft: not validated, not for approval.** Generated only from " + src + ". Gaps are marked [Not in baseline: …], unclear content [Vague: …], " +
+      "content converted from the baseline's diagrams [From diagram: …], and diagrams that couldn't be read [Diagram only: …]. Nothing was inferred, and no MCP tools were used.";
+    const order = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "app"];
+    const body = order.map((id) => d.sections[id] || (DRAFT_SECTIONS.find((s) => s.id === id).heading + "\n\n_Not generated._"));
+    return [head, dc].concat(body, ["## Appendix C: Validation Results\n\nNot run. This is a baseline draft: the skill's validation checks run in the full generation, after every section is approved."]).join("\n\n");
+  }
+  async function generateDraft() {
+    if (!state.baseline || baselineBusy || !live()) return;
+    baselineBusy = true;
+    state.baseline.draft = { sections: {}, status: {}, at: localDate() };
+    state.viewing = "draft"; save(); render();
+    try {
+      await readDiagramImages((t) => { $("draftMsg").textContent = t; });
+      const done = [];
+      for (const sec of DRAFT_SECTIONS) {
+        state.baseline.draft.status[sec.id] = "running"; renderDraftSteps();
+        $("draftMsg").textContent = "Generating " + sec.title + "…";
+        const res = await sample(draftPrompt(sec, done), { modelTier: "complex", cache: false, hostTools: false });
+        let md = (res.text || "").trim().replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, "$1");
+        if (!/^##\s/.test(md)) md = sec.heading + "\n\n" + md;
+        state.baseline.draft.sections[sec.id] = md;
+        state.baseline.draft.status[sec.id] = "done";
+        done.push(md); save(); renderDraftSteps();
+      }
+      $("draftMsg").textContent = "Draft ready: " + DRAFT_SECTIONS.length + " calls, one per section.";
+    } catch (e) {
+      const sec = DRAFT_SECTIONS.find((s) => state.baseline.draft.status[s.id] === "running");
+      if (sec) state.baseline.draft.status[sec.id] = "failed";
+      $("draftMsg").textContent = "The draft did not complete: " + ((e && e.message) || e) + (e && e.code === "rate_limited" ? " Please wait a minute." : "") + " Click Regenerate to try again.";
+    } finally { baselineBusy = false; save(); renderDraft(); renderBaseline(); }
+  }
+  function gapCount(md) { return (md.match(/\[(Not in baseline|Vague|Diagram only|Not drawn)\b/g) || []).length; }
+  function renderDraftSteps() {
+    const d = state.baseline && state.baseline.draft;
+    $("draftSteps").innerHTML = DRAFT_SECTIONS.map((s, k) => {
+      const st = (d && d.status[s.id]) || "waiting";
+      const label = st === "running" ? "Generating…" : st === "failed" ? "Failed" : st === "done" ? (gapCount(d.sections[s.id] || "") ? gapCount(d.sections[s.id]) + " gaps marked" : "Done") : "Waiting";
+      return '<li class="' + st + '"><span class="ds-num">' + (k + 1) + '</span><span class="ds-title">' + esc(s.title) + '</span><span class="ds-state">' + label + "</span></li>";
+    }).join("");
+  }
+  function markGaps(html) {   // highlight markers outside code blocks
+    return html.split(/(<pre[\s\S]*?<\/pre>)/).map((part) => part.startsWith("<pre") ? part :
+      part.replace(/\[(Not in baseline|Vague|Diagram only|Not drawn|From diagram)(:[^\]]*)?\]/g, (m, kind) =>
+        '<span class="gm gm-' + { "Not in baseline": "missing", "Vague": "vague", "Diagram only": "diagram", "Not drawn": "diagram", "From diagram": "fromdiag" }[kind] + '">' + m.slice(1, -1) + "</span>")).join("");
+  }
+  async function renderDraft() {
+    const d = state.baseline && state.baseline.draft;
+    if (!d) { $("draftBody").innerHTML = ""; return; }
+    $("draftTitle").textContent = "Draft from " + state.baseline.name;
+    renderDraftSteps();
+    const complete = DRAFT_SECTIONS.every((s) => d.status[s.id] === "done");
+    $("draftActions").hidden = baselineBusy;
+    $("draftBody").hidden = baselineBusy && !complete;
+    if (!baselineBusy) await renderMd($("draftBody"), draftMarkdown(), markGaps);
+  }
+
+  function renderBaselineTools() {
+    const b = state.baseline;
+    const tools = $("baselineTools");
+    tools.hidden = !b;
+    if (!b) { $("coverage").hidden = true; return; }
+    const canRun = live();
+    $("analyzeBtn").disabled = baselineBusy || !canRun;
+    $("draftBtn").disabled = baselineBusy || !canRun;
+    $("analyzeBtn").textContent = b.coverage ? "Re-analyze baseline" : "Analyze baseline";
+    $("viewDraftBtn").hidden = !b.draft;
+    $("baselineToolsNote").textContent = canRun ? "" : "Analyze and draft need a Claude connection (not available in copy/paste mode).";
+    const ds = diagramSummary();
+    $("diagSummary").hidden = !ds;
+    $("diagSummary").textContent = ds ? "Diagrams: " + ds + "." : "";
+    renderCoverage();
+  }
+
   // ---------- Sample data ----------
   const SAMPLE = window.L3_SAMPLE;
   let sampleArmed = false;
@@ -354,6 +706,13 @@
     state = freshState(); state.intake = o; state.files = files; state.baseline = baseline; state.started = true;
     state.autoAnswer = $("autoAnswerChk").checked && isUnmodifiedSample(o);
     state.viewing = 0; save();
+    if (state.baseline && pendingImages().length && baselineImages.length && live()) {
+      baselineBusy = true; state.phases[0].status = "generating"; render();
+      $("streamBox").hidden = false; $("streamText").textContent = "";
+      readDiagramImages((t) => { $("streamLabel").textContent = t; })
+        .catch(() => {}).finally(() => { baselineBusy = false; startPhase(0); });
+      return;
+    }
     startPhase(0);
   });
 
@@ -369,6 +728,8 @@
     L.push("### Document metadata\n" + meta.join("\n"));
     L.push("### Output format\nMarkdown document with tables and embedded Mermaid diagrams, assembled by the tool.");
     add("Source material and domain knowledge", i.sources);
+    const extraAdds = additionsBlock();
+    if (extraAdds) L.push("### Architect additions to the baseline, by area (these take precedence over the baseline)\n\n" + extraAdds);
     state.files.forEach((f) => { if (meaningful(f.text)) L.push("### Attached file: " + f.name + "\n```\n" + f.text + "\n```"); });
     return L.join("\n\n");
   }
@@ -402,7 +763,7 @@
       "Put diagrams in ```mermaid fenced blocks that follow the skill's diagram conventions and are syntactically valid.",
       "If tools are available to you (for example MCP tools for Knowledge OS or the enterprise NFR standards), use them as the skill requires: where the skill makes a tool the first source (Knowledge OS for current-state application data and data classification, the enterprise NFR standards for NFRs), use the tool first; otherwise use tools to look up what the architect has not supplied. Cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect. If a tool returns an error or does not respond within 2 minutes, do not call it again in this step: fall back to the architect's input for that data and note in the section that the tool was unavailable; where the architect's input does not provide the data, reply with STATUS: NEEDS_INPUT and ask for it rather than assuming.",
       extra,
-      state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently." + (p.id === 8 ? " SECTION must also contain '## Appendix D: Change Log' (table: Section | Change (Added / Updated / Removed) | Description | Source), covering every change from the baseline across all approved sections." : "") : "",
+      state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently. The baseline may be incomplete" + (state.baseline.converted ? ", and here it was converted to text from a " + state.baseline.converted.kind + ": layout, diagrams, images and charts were not read" : "") + ". Use only what it actually states. Where it is missing, vague, ambiguous or contradictory for anything this phase needs, or where something is only referenced in a diagram, ask the architect (NEEDS_INPUT); never infer from slide or page titles alone, layout, or content you cannot see. [DIAGRAM …] blocks were rebuilt from the baseline's diagrams: use them as baseline content, cite the slide or page, and ask the architect to confirm anything read from an image or any unlabelled connection before relying on it. [Diagram only …] means a diagram could not be read. Draw this specification's own diagrams from its tables, not by copying the baseline's." + (p.id === 8 ? " SECTION must also contain '## Appendix D: Change Log' (table: Section | Change (Added / Updated / Removed) | Description | Source), covering every change from the baseline across all approved sections." : "") : "",
       state.autoAnswer ? "TEST RUN with fictional sample data: use NEEDS_INPUT only when a fact the section requires is completely missing. For edge cases, timing nuances, cross-references between sections and wording choices, choose the simplest reading consistent with the source material and earlier answers, state it in the section as a confirmed decision, and do not ask about it." : "",
       "</tool_protocol>",
     ].join("\n");
@@ -415,7 +776,8 @@
       "<skill>\n" + SKILL + "\n</skill>",
       phaseRules(p),
       "<architect_context>\n" + contextBlock() + "\n</architect_context>",
-      state.baseline ? "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\">\n" + state.baseline.text + "\n</baseline_specification>" : "",
+      state.baseline ? "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\"" + (state.baseline.converted ? " format=\"" + state.baseline.converted.kind + " converted to text\"" : "") + ">\n" + baselineText() + "\n</baseline_specification>" : "",
+      state.baseline && state.baseline.coverage && i === 0 ? "<baseline_coverage analyzed=\"" + (state.baseline.coverageAt || "") + "\">\nThe architect already reviewed this analysis of the baseline's coverage. In the intake summary, show it as the Baseline coverage table (updated for the architect's additions) instead of analysing the baseline again.\n\n" + coverageTable() + "\n</baseline_coverage>" : "",
       "<approved_sections>\n" + approvedBlock(i) + "\n</approved_sections>",
       "Begin " + p.title + " now.",
     ].join("\n\n");
@@ -615,6 +977,8 @@
     $("intakeView").hidden = !(v === null || v === "intake");
     $("phaseView").hidden = !(typeof v === "number");
     $("docView").hidden = v !== "doc";
+    $("draftView").hidden = v !== "draft";
+    if (v === "draft") renderDraft();
     if (typeof v === "number") renderPhase(v);
     if (v === "doc") renderDoc();
   }
@@ -745,10 +1109,11 @@
   function initMermaid() {
     if (window.mermaid && !mermaidReady) { window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" }); mermaidReady = true; }
   }
-  async function renderMd(el, md) {
+  async function renderMd(el, md, transform) {
     if (!window.marked) { el.innerHTML = "<pre></pre>"; el.firstChild.textContent = md; return; }
     let html = window.marked.parse(md, { gfm: true });
     if (window.DOMPurify) html = window.DOMPurify.sanitize(html);
+    if (transform) html = transform(html);
     el.innerHTML = html;
     initMermaid();
     const blocks = el.querySelectorAll("pre > code.language-mermaid");
@@ -770,6 +1135,22 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   // ---------- Wiring ----------
+  $("analyzeBtn").onclick = analyzeBaseline;
+  $("draftBtn").onclick = generateDraft;
+  $("viewDraftBtn").onclick = () => { state.viewing = "draft"; save(); render(); };
+  $("covGapsOnly").onchange = renderCoverage;
+  $("covExpand").onclick = () => $("covRows").querySelectorAll("details").forEach((d) => { d.open = true; });
+  $("draftBack").onclick = () => { state.viewing = "intake"; save(); render(); };
+  $("draftAgain").onclick = generateDraft;
+  $("draftOnlyGaps").onchange = (e) => $("draftBody").classList.toggle("dim-found", e.target.checked);
+  $("draftCopy").onclick = async () => {
+    try { await navigator.clipboard.writeText(draftMarkdown()); $("draftMsg").textContent = "Markdown copied to clipboard."; }
+    catch (e) { $("draftMsg").textContent = "Clipboard is blocked here — use Download instead."; }
+  };
+  $("draftDownload").onclick = () => {
+    const name = (state.intake.domainName || "domain").toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-l3-baseline-draft.md";
+    saveText(name, draftMarkdown(), (m) => { $("draftMsg").textContent = m; });
+  };
   $("sendReplyBtn").onclick = sendReply;
   $("approveBtn").onclick = approve;
   let resetArmed = false;

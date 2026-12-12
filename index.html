@@ -8,6 +8,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<!-- Loaded only when a PowerPoint or PDF baseline is uploaded (js/doc-extract.js). -->
+<meta name="l3-lib-jszip" content="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js">
+<meta name="l3-lib-pdfjs" content="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">
+<meta name="l3-lib-pdfjs-worker" content="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js">
 </head>
 <body>
 <header class="topbar">
@@ -57,12 +61,45 @@
       </fieldset>
       <fieldset class="baseline">
         <legend>Start from an existing specification (optional)</legend>
-        <p class="hint">Upload an existing L3 architecture specification in Markdown to update it instead of starting from scratch. Each phase starts from the matching section of this baseline and updates it with your input and matching MCP tools, keeps existing IDs, and records every change in a change log (Appendix D). With a baseline attached, only the L3 domain and parent L4 domain are required.</p>
+        <p class="hint">Upload an existing L3 architecture specification to update it instead of starting from scratch: Markdown, PowerPoint (.pptx) or PDF. It's converted to text in your browser, and its diagrams are converted to Mermaid where they can be read. Click <strong>Analyze baseline</strong> to see what it covers and add what's missing, or <strong>Generate draft from baseline</strong> to see it as an L3 specification with every gap marked. Neither is required: the phases ask about anything still missing.</p>
+        <details class="diag-how"><summary>How diagrams in an existing specification are converted</summary>
+          <table>
+            <tr><th>Diagram in the document</th><th>How it's converted</th><th>Reliability</th></tr>
+            <tr><td>Mermaid block in a Markdown file</td><td>Kept as is</td><td>Exact</td></tr>
+            <tr><td>PowerPoint boxes and connectors</td><td>Rebuilt from the shapes: box text becomes nodes, connectors become arrows, with labels from the connector or the nearest text box on it</td><td>High</td></tr>
+            <tr><td>PowerPoint SmartArt</td><td>Rebuilt from SmartArt's own structure (items, order, hierarchy)</td><td>High</td></tr>
+            <tr><td>PowerPoint chart</td><td>Its data becomes a table</td><td>Exact data</td></tr>
+            <tr><td>Picture of a diagram (in a deck or embedded in Markdown), or a PDF page with drawings</td><td>The image is sent to the model, which transcribes only the boxes, arrows and labels it can read. This happens when you analyze, draft or start generation.</td><td>Medium: always marked "verify"</td></tr>
+            <tr><td>Small, blurry or dense images; EMF/WMF pictures; images linked from Markdown</td><td>Not converted: marked "Diagram only"</td><td>—</td></tr>
+          </table>
+          <p class="hint">A converted diagram never gains boxes, arrows or labels that aren't in the original, and an unlabelled arrow stays unlabelled. The phases ask you to confirm anything read from an image. The final specification's diagrams are drawn from its approved tables.</p>
+        </details>
         <div class="baseline-row">
-          <input id="baselineInput" type="file" accept=".md,.markdown,.txt">
+          <input id="baselineInput" type="file" accept=".md,.markdown,.txt,.pptx,.pdf">
           <button id="sampleBaselineBtn" class="btn btn-ghost" type="button" hidden>Use sample baseline</button>
         </div>
         <div id="baselineInfo" class="baseline-info" hidden></div>
+        <div id="baselineTools" class="baseline-tools" hidden>
+          <p id="diagSummary" class="hint" hidden></p>
+          <div class="baseline-row">
+            <button id="analyzeBtn" class="btn btn-primary" type="button">Analyze baseline</button>
+            <button id="draftBtn" class="btn" type="button">Generate draft from baseline</button>
+            <button id="viewDraftBtn" class="btn btn-ghost" type="button" hidden>View draft</button>
+            <span id="baselineToolsNote" class="hint"></span>
+          </div>
+          <div id="baselineStatus" class="stream" hidden><div class="spinner"></div><span></span></div>
+          <div id="coverage" hidden>
+            <div class="cov-head">
+              <div>
+                <h3>Baseline coverage</h3>
+                <p class="hint">What the model found in the baseline (analyzed <span id="covWhen"></span>). Add what's missing in any area: your additions take precedence over the baseline, and MCP tools still come first where the skill requires them. Anything still missing is asked about in its phase.</p>
+              </div>
+            </div>
+            <div class="cov-summary" id="covSummary"></div>
+            <div class="cov-filter"><label><input type="checkbox" id="covGapsOnly"> Show only areas with gaps</label><button class="linkish" id="covExpand" type="button">Expand all</button></div>
+            <div id="covRows"></div>
+          </div>
+        </div>
       </fieldset>
       <label id="autoAnswerWrap" class="auto-toggle" hidden>
         <input type="checkbox" id="autoAnswerChk" checked>
@@ -177,6 +214,23 @@
     </section>
 
     <!-- Final document view -->
+    <section id="draftView" class="card" hidden>
+      <div class="phase-head">
+        <div><p class="eyebrow">Baseline draft</p><h2 id="draftTitle">Draft from the baseline</h2>
+        <p class="hint">Built one section at a time, only from what the uploaded document states. Nothing is asked, inferred or looked up, and nothing is approved: this shows what the current document contains.</p></div>
+        <span class="badge" style="background:var(--s-input)">Not validated</span>
+      </div>
+      <ol class="draft-steps" id="draftSteps"></ol>
+      <p class="hint" id="draftMsg"></p>
+      <div id="draftActions" class="draft-actions">
+        <div class="legend-inline"><span class="gm gm-missing">Not in baseline</span><span class="gm gm-vague">Vague</span><span class="gm gm-fromdiag">From diagram</span><span class="gm gm-diagram">Diagram only / not drawn</span>
+          <label><input type="checkbox" id="draftOnlyGaps"> Highlight gaps only</label></div>
+        <div class="actions"><button class="btn" id="draftBack" type="button">Back to the form</button><button class="btn" id="draftAgain" type="button">Regenerate</button><button class="btn" id="draftCopy" type="button">Copy Markdown</button><button class="btn btn-primary" id="draftDownload" type="button">Download .md</button></div>
+      </div>
+      <div id="draftBody" class="md doc draft-doc"></div>
+      <p class="hint">To turn this into the validated specification, add what's missing under <strong>Baseline coverage</strong> (or answer when the phases ask) and click <strong>Start generation</strong>.</p>
+    </section>
+
     <section id="docView" class="card" hidden>
       <div class="phase-head">
         <div><p class="eyebrow">Deliverable</p><h2>L3 Domain Architecture Specification</h2></div>
@@ -194,6 +248,7 @@
 <script src="skill/skill.js"></script>
 <script src="samples/claims-management/sample.js"></script>
 <script src="js/intake-template.js"></script>
+<script src="js/doc-extract.js"></script>
 <script src="js/phases.js"></script>
 <script src="js/app.js"></script>
 </body>

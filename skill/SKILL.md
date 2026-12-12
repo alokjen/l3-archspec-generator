@@ -45,9 +45,19 @@ Always use these level names. Capability maps, capability-to-application mapping
 
 ## Updating an existing specification
 
-If the architect supplies an existing L3 architecture specification (Markdown) as a baseline, update it instead of starting from scratch:
+If the architect supplies an existing L3 architecture specification as a baseline (Markdown, or a PowerPoint deck or PDF converted to text), update it instead of starting from scratch:
 
 - Treat the baseline as supplied material. Read it fully at intake and summarise its version, date and sections. Do not ask for anything the baseline already answers.
+- **The baseline may be incomplete or imprecise.** It may not follow this skill's structure and may lack sections, tables or values this skill needs. A deck or PDF converted to text has lost its layout, and its diagrams, images and charts were not read.
+  - Collect only what the baseline actually states. Never infer facts from slide or page titles alone, from layout, or from diagrams, images or charts that were not read, and never fill gaps with plausible content.
+  - At intake, add a **Baseline coverage** table to the intake summary: Section | Found in the baseline | Missing or vague. Use it to show the architect what the baseline provides before the phases start.
+  - In each phase, ask the architect about anything the baseline leaves missing, vague, ambiguous or contradictory, or only refers to in a diagram, unless the architect's input or an MCP tool covers it. A value that is only approximate or qualitative (for example "high availability" or "most claims") counts as vague.
+- **Diagrams in the baseline.** A baseline may contain its diagrams in text form: Mermaid blocks, `[DIAGRAM …]` blocks rebuilt from the document's own structure (PowerPoint shapes and connectors, SmartArt, chart data), and diagrams transcribed from images (marked "read from an image, verify").
+  - Use them as baseline content and cite the slide, page or heading they came from. Never add nodes, connections or labels a diagram does not show; an unlabelled connection stays unlabelled.
+  - Before relying on anything read from an image, or on an unlabelled connection, ask the architect to confirm it.
+  - A diagram marked as not readable ("Diagram only") gives no facts: ask about what it may contain.
+  - Draw this specification's own diagrams from its approved tables, following the Diagram conventions, rather than copying the baseline's.
+- **Baseline coverage.** If a coverage analysis of the baseline is supplied (what each area contains, and what is missing or vague), show it as the intake's Baseline coverage table instead of analysing the baseline again. The architect's additions, supplied by area, take precedence over the baseline for that area.
 - Work through the phases as usual. In each phase, start from the baseline's corresponding section: carry forward what is still valid, and update it with the architect's new input and with data from matching MCP tools.
 - Precedence: where this skill makes an MCP tool the first source (Knowledge OS for current-state application data and data classification, the enterprise NFR standards for NFRs), the tool's data takes precedence. Otherwise the architect's new input takes precedence over the baseline. The baseline fills anything neither covers.
 - Keep the baseline's identifiers (capability, application, NFR and use case IDs) for items that carry forward. Give new items new IDs that do not reuse retired ones.
@@ -55,6 +65,15 @@ If the architect supplies an existing L3 architecture specification (Markdown) a
 - Bring the baseline into this skill's output structure and current standards (for example TIME dispositions, and capability IDs with no WFCM IDs) where it differs, and record the restructuring in the change log.
 - Document Control: use the version the architect gives; otherwise propose the next version after the baseline's and ask for confirmation.
 - Add Appendix D: Change Log, a table: Section | Change (Added / Updated / Removed) | Description | Source (architect, MCP tool name, or standards alignment).
+
+### Baseline draft (on request)
+
+If the architect asks for a draft of what the baseline already contains, rather than the validated specification:
+
+- Write every section in this skill's structure using only the baseline. Ask nothing, propose nothing, use no MCP tools, and never infer, complete or correct facts.
+- Mark every gap in place: `[Not in baseline: …]` for missing content, `[Vague: …]` for approximate or non-standard content (for example a disposition that is not TIME), `[From diagram: …]` for content taken from a diagram, `[Diagram only: …]` for diagrams that could not be read, and `[Not drawn: …]` for a diagram the content cannot support.
+- Write the Executive Summary last, limited to what was found, and end it with what the draft cannot yet say. Add an appendix that counts the gaps by section. Do not run the Phase 8 validation.
+- Label the draft "Baseline draft: not validated, not for approval". It is a view of the existing document, not a deliverable.
 
 ## Workflow
 

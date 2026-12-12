@@ -5,18 +5,21 @@ The page, the form, the phase-by-phase generation, the progress tracker, **Load 
 and **Download .md** all work as on the hosted version.
 
 - No request goes to claude.ai. Model calls go through VS Code's Language Model API to GitHub Copilot.
-- No public CDN is used. The Markdown, sanitising and Mermaid libraries are bundled.
+- No public CDN is used. The Markdown, sanitising, Mermaid, PowerPoint (JSZip) and PDF (pdf.js) libraries are bundled.
 - Your work is saved inside VS Code and survives closing the tab or restarting VS Code.
 - It runs on its own. The page and the `l3-domain-architecture-spec` skill are bundled inside the VSIX, so it
   doesn't need the project folder, `SKILL.md` or your claude.ai account. To change the skill, rebuild the VSIX
   (see the end of this file) and reinstall it.
 - Filling the form from a Markdown file (with **Download template**) works here too.
-- Updating an existing specification works here too: upload a Markdown spec under **Start from an existing
-  specification**.
+- Updating an existing specification works here too: upload a Markdown, PowerPoint (.pptx) or PDF spec under
+  **Start from an existing specification**. Decks and PDFs are converted to text inside VS Code with bundled
+  libraries; nothing is sent anywhere except to the model.
 
 ## Requirements
 
-- VS Code 1.95 or later (1.102 or later to use MCP servers).
+- VS Code 1.106 or later (needed to send images of diagrams to the model).
+- To read diagrams from images, a Copilot model that accepts images (Copilot's Claude models do), allowed by your
+  Copilot policy. If images can't be sent, those diagrams are marked "Diagram only" and everything else still works.
 - GitHub Copilot Chat installed and signed in.
 - A Claude model enabled in your Copilot plan (your Copilot administrator controls this policy).
 
@@ -24,7 +27,7 @@ and **Download .md** all work as on the hosted version.
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.3.3 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.5.0 once it's installed.
 
 ## Use
 

@@ -130,7 +130,8 @@ async function handleMessage(context, msg, pending) {
 }
 
 function errorCode(e) {
-  if (e && e.code === "no_model" || e && e.code === "no_claude") return e.code;
+  if (e && (e.code === "no_model" || e.code === "no_claude" || e.code === "images_unsupported")) return e.code;
+  if (e && /image|vision|multimodal/i.test(String(e.message || "")) && /support|allow|invalid|enabled/i.test(String(e.message || ""))) return "images_unsupported";
   if (e instanceof vscode.LanguageModelError) {
     // Not "not_granted": that would switch the page to copy/paste mode. Show the error with Retry instead.
     if (e.code === vscode.LanguageModelError.NoPermissions().code) return "permission_denied";
@@ -185,6 +186,18 @@ async function runModel(context, msg, pending) {
     const messages = input.map((m) => (m.role === "assistant"
       ? vscode.LanguageModelChatMessage.Assistant(String(m.content))
       : vscode.LanguageModelChatMessage.User(String(m.content))));
+    // Images (diagrams read from an existing specification) go with the last user message.
+    if (msg.images && msg.images.length) {
+      if (!vscode.LanguageModelDataPart || typeof vscode.LanguageModelDataPart.image !== "function") {
+        const e = new Error("This version of VS Code can't send images to models. Update VS Code to 1.106 or later to read diagrams from images.");
+        e.code = "images_unsupported"; throw e;
+      }
+      const last = messages.length - 1;
+      const parts = [new vscode.LanguageModelTextPart(String(input[last].content))]
+        .concat(msg.images.map((im) => vscode.LanguageModelDataPart.image(new Uint8Array(Buffer.from(im.data, "base64")), im.mime || "image/png")));
+      messages[last] = vscode.LanguageModelChatMessage.User(parts);
+      log("Sending " + msg.images.length + " image(s) to " + model.id);
+    }
     // The page sets useTools=false for auto-answers on the fictional sample, so no real system is queried for it.
     const tools = msg.useTools === false ? [] : selectTools();
     const offered = new Set(tools.map((t) => t.name));

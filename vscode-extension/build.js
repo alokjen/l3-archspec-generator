@@ -28,6 +28,7 @@ for (const rel of [
   "skill/skill.js",
   "samples/claims-management/sample.js",
   "js/intake-template.js",
+  "js/doc-extract.js",
 ]) copy(path.join(root, rel), path.join(web, rel));
 
 // Bundled libraries (replace the public CDNs).
@@ -35,6 +36,9 @@ const libs = {
   "marked.min.js": "node_modules/marked/marked.min.js",
   "purify.min.js": "node_modules/dompurify/dist/purify.min.js",
   "mermaid.min.js": "node_modules/mermaid/dist/mermaid.min.js",
+  "jszip.min.js": "node_modules/jszip/dist/jszip.min.js",
+  "pdf.min.js": "node_modules/pdfjs-dist/build/pdf.min.js",
+  "pdf.worker.min.js": "node_modules/pdfjs-dist/build/pdf.worker.min.js",
 };
 for (const [name, rel] of Object.entries(libs)) {
   const src = path.join(ext, rel);
