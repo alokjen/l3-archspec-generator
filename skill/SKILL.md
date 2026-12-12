@@ -27,6 +27,14 @@ These standards are mandatory for every specification. They are fixed, not chose
   - Give each L2 capability a capability ID: use the IDs the architect supplies, otherwise assign CAP-01, CAP-02 and so on, without asking.
 - **Document format: Markdown.** Deliver the specification as a single Markdown (.md) document that follows the Output structure, with Markdown tables and Mermaid diagrams in fenced `mermaid` code blocks.
 - **Application data classification: Knowledge OS, then the architect.** Take each application's data classification from Knowledge OS when a Knowledge OS MCP tool is available, and cite it as the source. Otherwise take it from the architect's input. If neither provides it, ask the architect. Never assume a classification.
+- **Application IDs: Knowledge OS, then the AppInfo spreadsheet.** Every application gets an App ID, used identically in every table, diagram and narrative:
+  1. **Knowledge OS.** When a Knowledge OS MCP tool is available, look the application up there and use its application ID. Cite Knowledge OS.
+  2. **AppInfo spreadsheet.** AppInfo is a spreadsheet, not an MCP tool. When the architect has supplied it (for example through an AppInfo lookup tool, or as rows from its "AppInfo" sheet), search all four of its columns for the application: distributed_id, mainframe_id, Dist (MF) ID and application_name. From the matching row, use the value in **mainframe_id** or **Dist (MF) ID**, whichever has one; if both have values and they differ, use **Dist (MF) ID**. distributed_id only helps find the row; it is never the App ID. Cite AppInfo and the column used.
+     - If the matching row has neither a mainframe_id nor a Dist (MF) ID, the application has no official application ID: ask the architect to provide it. Do not number it yourself.
+     - If several rows match, ask the architect which one is meant; never pick one.
+  3. **Not found.** If Knowledge OS or AppInfo was searched, the application is in neither, and the architect's input gives no ID for it, ask the architect whether it has an official application ID. If it has none, number it as in step 5.
+  4. **The architect's ID**, then, when updating an existing specification, **the baseline's ID**.
+  5. **APP01, APP02 and so on**, in the order the applications appear in the current-state inventory, when neither Knowledge OS nor AppInfo is available and no other ID is given (no need to ask), or when the architect confirms an application has no official ID. New target applications without an official ID continue the same sequence. Never reuse a number, even for a retired application.
 - **NFR standards: enterprise NFR standards through MCP tools first.** Before drafting the NFRs, check whether an available MCP tool returns enterprise NFR standards that match this domain and its applications. If one does, take the NFRs and their targets from it and cite the standard and tool as the source. Where it has nothing for an NFR, use the architect's input; if neither has it, ask the architect. Where the architect's input differs from the standard, use the standard's value and list the differences for the architect. If no matching MCP tool is found, take the NFRs from the architect's input. Never assume a target.
 
 Facts obtained from an MCP tool count as supplied material. Record the source in the relevant table (for example "Source: Knowledge OS" or the name of the NFR standard).
@@ -60,7 +68,7 @@ If the architect supplies an existing L3 architecture specification as a baselin
 - **Baseline coverage.** If a coverage analysis of the baseline is supplied (what each area contains, and what is missing or vague), show it as the intake's Baseline coverage table instead of analysing the baseline again. The architect's additions, supplied by area, take precedence over the baseline for that area.
 - Work through the phases as usual. In each phase, start from the baseline's corresponding section: carry forward what is still valid, and update it with the architect's new input and with data from matching MCP tools.
 - Precedence: where this skill makes an MCP tool the first source (Knowledge OS for current-state application data and data classification, the enterprise NFR standards for NFRs), the tool's data takes precedence. Otherwise the architect's new input takes precedence over the baseline. The baseline fills anything neither covers.
-- Keep the baseline's identifiers (capability, application, NFR and use case IDs) for items that carry forward. Give new items new IDs that do not reuse retired ones.
+- Keep the baseline's identifiers (capability, application, NFR and use case IDs) for items that carry forward. Give new items new IDs that do not reuse retired ones. Exception: where Knowledge OS or the AppInfo spreadsheet gives an official application ID for an application, it replaces the baseline's local ID; record the change in the change log.
 - Never drop baseline content silently. Record anything that no longer applies (for example a retired application) as removed. If it is unclear whether an item still applies, ask.
 - Bring the baseline into this skill's output structure and current standards (for example TIME dispositions, and capability IDs with no WFCM IDs) where it differs, and record the restructuring in the change log.
 - Document Control: use the version the architect gives; otherwise propose the next version after the baseline's and ask for confirmation.
@@ -72,6 +80,7 @@ If the architect asks for a draft of what the baseline already contains, rather 
 
 - Write every section in this skill's structure using only the baseline. Ask nothing, propose nothing, use no MCP tools, and never infer, complete or correct facts.
 - Mark every gap in place: `[Not in baseline: …]` for missing content, `[Vague: …]` for approximate or non-standard content (for example a disposition that is not TIME), `[From diagram: …]` for content taken from a diagram, `[Diagram only: …]` for diagrams that could not be read, and `[Not drawn: …]` for a diagram the content cannot support.
+- Application IDs: do not number applications yourself. If the architect's AppInfo spreadsheet is available, look each application up in it and use the official ID the Application IDs standard gives, marked `[From AppInfo: …]` (keeping the baseline's ID in a note if it differs). Where several rows match, show them as `[Vague: …]`. Where AppInfo has no official ID or no match, keep the baseline's ID if it gives one, otherwise write `[Not in baseline: application ID]`. This is the only lookup the draft makes.
 - Write the Executive Summary last, limited to what was found, and end it with what the draft cannot yet say. Add an appendix that counts the gaps by section. Do not run the Phase 8 validation.
 - Label the draft "Baseline draft: not validated, not for approval". It is a view of the existing document, not a deliverable.
 
@@ -127,7 +136,7 @@ Needed: application inventory with the capabilities each supports, plus key attr
 - If a Knowledge OS tool is available, source all current-state application data from it: the application inventory, supported capabilities, owners, technology / platform, hosting, build type, lifecycle status, data classification, known issues and integrations. Cite Knowledge OS as the source under the table. Where Knowledge OS returns nothing for an item, use the architect's input for that item; if neither has it, ask. Where the architect's input differs from Knowledge OS, use the Knowledge OS value and list the differences in the observations.
 - If no Knowledge OS tool is available, use the architect's input.
 
-- Produce a table: App ID | Application | Supported capabilities | Owner | Platform / Hosting | Build type | Lifecycle status | Data classification (source) | Known issues.
+- Produce a table: App ID | Application | Supported capabilities | Owner | Platform / Hosting | Build type | Lifecycle status | Data classification (source) | Known issues. Determine each App ID as the Application IDs standard says, and state under the table where the IDs came from (Knowledge OS, AppInfo, the architect, the baseline, or assigned).
 - Take each application's data classification from Knowledge OS if its tool is available, otherwise from the architect (see Enterprise architecture standards). Show the source in the column.
 - Produce a Mermaid capability-to-application mapping diagram.
 - Produce a Mermaid integration / context diagram if integration information is provided. If it is not, ask whether it should be included.
@@ -206,6 +215,7 @@ Run every check below and report the results to the architect as a short validat
 - Every current capability appears in the target state with a change type.
 - Every target capability is supported by at least one target application, or flagged as a gap.
 - Every current application has a disposition. Every target application maps to at least one target capability.
+- Every application's App ID follows the Application IDs standard: an official ID from Knowledge OS or the AppInfo spreadsheet (mainframe_id or Dist (MF) ID) where one was found, its source stated, applications without an official ID asked about rather than numbered, and no APPnn number reused.
 - Capability IDs, application IDs and names are identical across tables, diagrams and narrative.
 - Every data entity's system of record appears in the target application landscape.
 - Every NFR references existing applications or capabilities and has a measurable target.

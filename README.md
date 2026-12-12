@@ -19,6 +19,7 @@ l3-archspec-generator/
 ├── templates/l3-intake-template.md  Blank Markdown file for filling the form from a file
 ├── js/intake-template.js   The template for the page's Download template button (generated)
 ├── js/doc-extract.js       Converts PowerPoint and PDF baselines to text in the browser
+├── js/appinfo.js           Reads the AppInfo spreadsheet and provides the model's appinfo_lookup tool
 ├── samples/claims-management/  Test input: form values, source material, test notes, baseline-spec-v1.0.md
 │                           (an out-of-date spec for testing update mode) and sample.js (generated)
 └── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot
@@ -54,7 +55,7 @@ l3-archspec-generator/
 For networks that can't reach claude.ai, `vscode-extension/` packages the same page as a VS Code extension.
 It opens the page in a VS Code tab and sends model requests to Claude models through GitHub Copilot
 (VS Code's Language Model API). The libraries are bundled, so nothing loads from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.6.0, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.7.2, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
 the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -92,6 +93,9 @@ don't enter them on the form (the **Additional conventions** field is only for a
 - **WFCM naming conventions** for L2 capabilities. No WFCM IDs are asked for, shown or invented at any level;
   L2 capabilities use plain IDs (CAP-01, CAP-02, … unless the architect supplies their own).
 - **Markdown** as the document format, with Markdown tables and Mermaid diagrams.
+- **Application IDs from Knowledge OS, then the AppInfo spreadsheet** (see "AppInfo spreadsheet" below). Otherwise
+  the architect's ID, then the baseline's, then APP01, APP02… in inventory order (never reused). An application
+  found in neither source is asked about first.
 - **Knowledge OS first** for current-state application data and data classification (Phase 3) when its MCP tool
   is available; otherwise the architect's input.
 - **Enterprise NFR standards first** for NFRs (Phase 6) when a matching MCP tool is available; otherwise the
@@ -103,6 +107,25 @@ If an MCP tool returns an error or doesn't respond within 2 minutes, the archite
 specification notes that the tool was unavailable. If the architect hasn't provided that data, the phase pauses and asks.
 
 MCP tools are only available in the VS Code extension. On the hosted page, the architect's input is used.
+
+## AppInfo spreadsheet
+
+Under **AppInfo spreadsheet (optional)**, the first section on the form, upload your AppInfo export (.xlsx, or .csv) to look up official
+application IDs:
+
+- Only the sheet named **AppInfo** is used (other sheets are ignored), with a single header row. It must have the
+  columns `distributed_id`, `mainframe_id`, `Dist (MF) ID` and `application_name`; other columns aren't used.
+- It's read on your machine with the JSZip library the page already uses (no spreadsheet library is added) and kept
+  in memory for this session only: upload it each session. **Try a lookup** runs the same search the model uses.
+- While generating, the model searches it with an `appinfo_lookup` tool, by name or by any ID, and only the rows a
+  search returns are sent to the model. Knowledge OS (MCP) is searched first.
+- The search covers all four columns: an exact match on `distributed_id`, `mainframe_id` or `Dist (MF) ID`, or a
+  name match on `application_name`.
+- **The App ID** is the row's `mainframe_id` or `Dist (MF) ID`, whichever has a value; `Dist (MF) ID` when both have
+  values and differ. `distributed_id` only helps find the row.
+- A row with neither `mainframe_id` nor `Dist (MF) ID` has no official application ID: you're asked for it. Several
+  matching rows also prompt a question. The source of every App ID is stated under the application table.
+- The lookup needs a Claude connection (hosted page or VS Code); it isn't available in copy/paste mode.
 
 ## Filling the form from a Markdown file
 
@@ -152,7 +175,9 @@ Under **Start from an existing specification**, upload an existing L3 specificat
   about anything still missing.
 - **Generate draft from baseline** (optional, one model call per section) shows the existing document as an L3
   specification without asking anything: gaps are marked Not in baseline, Vague, From diagram or Diagram only, the
-  Executive Summary is limited to what was found, and Appendix B counts the gaps. You can highlight just the gaps,
+  Executive Summary is limited to what was found, and Appendix B counts the gaps. If the AppInfo spreadsheet is
+  uploaded, application IDs are looked up in it (marked From AppInfo); otherwise, or when not found, missing IDs
+  show as "Not in baseline: application ID". Applications are never numbered APP01 in the draft. You can highlight just the gaps,
   copy it or download it. It is labelled "Baseline draft: not validated, not for approval".
 - **An existing specification is rarely complete.** The skill takes only what the baseline actually states, and in
   each phase asks you about anything missing, vague, contradictory or only shown in a diagram it couldn't read.

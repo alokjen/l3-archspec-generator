@@ -28,7 +28,7 @@ and **Download .md** all work as on the hosted version.
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.6.0 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.7.2 once it's installed.
 
 ## Use
 
@@ -45,11 +45,15 @@ The header shows which Copilot model is in use. To change it, run **L3 Spec Gene
 ## MCP tools (Knowledge OS, enterprise NFR standards and others)
 
 The model automatically finds the MCP tools registered in VS Code and runs them when the skill needs
-them. Knowledge OS is the first source for current-state application data and data classification, and the
-enterprise NFR standards are the first source for NFRs; your input fills anything they don't cover. The skill
+them. Knowledge OS is the first source for current-state application data, data classification and application IDs,
+and the enterprise NFR standards are the first source for NFRs; your input fills anything they don't cover. The skill
 cites the tool as the source in the specification.
 
-- Only tools from MCP servers are offered to the model. VS Code's built-in tools (which can edit files or
+AppInfo isn't an MCP tool: upload the AppInfo spreadsheet on the form, and the page gives the model an
+`appinfo_lookup` tool that searches it (see the main README). That tool is offered whenever a spreadsheet is
+loaded, even with `l3spec.tools.enabled` set to `false`.
+
+- Only tools from MCP servers (plus the page's own AppInfo lookup) are offered to the model. VS Code's built-in tools (which can edit files or
   run terminal commands) are not, and a request for any tool that wasn't offered is refused.
 - While a phase is generating, the page shows each tool being queried. Afterwards, the phase lists the
   tools it used.

@@ -53,6 +53,20 @@
       </div>
       <div id="sampleMsg" class="alert alert-info" hidden></div>
       <fieldset class="baseline">
+        <legend>AppInfo spreadsheet (optional)</legend>
+        <p class="hint">Upload this first: your AppInfo export (.xlsx or .csv), to look up official application IDs. Only its "AppInfo" sheet is used. It's read on your machine and kept in memory for this session only, so upload it each session. While generating, the model searches it with a lookup tool, and only the rows a search returns are sent. Knowledge OS (MCP) is still searched first.</p>
+        <div class="baseline-row">
+          <input id="appinfoInput" type="file" accept=".xlsx,.xlsm,.csv">
+        </div>
+        <div id="appinfoInfo" class="baseline-info col" hidden></div>
+        <div id="appinfoTry" class="appinfo-try" hidden>
+          <h3>Try a lookup</h3>
+          <p class="hint">The same search the model uses, across all four columns: an exact match on distributed_id, mainframe_id or Dist (MF) ID, or a name match on application_name.</p>
+          <div class="baseline-row"><input id="appinfoQ" placeholder="Application name, distributed_id, mainframe_id or Dist (MF) ID"><button id="appinfoGo" class="btn" type="button">Search</button></div>
+          <div id="appinfoResults"></div>
+        </div>
+      </fieldset>
+      <fieldset class="baseline">
         <legend>Fill the form from a Markdown file (optional)</legend>
         <p class="hint">Instead of typing, upload a Markdown file with one <code>##</code> heading per field: L3 domain name, Parent L4 domain, Scope boundary, Business drivers, Stakeholders, Additional conventions, Document control, and Source material and domain knowledge (last). The form is filled from the file so you can review it, then click <strong>Start generation</strong>. Download the template to start.</p>
         <div class="baseline-row">
@@ -133,7 +147,7 @@
           <textarea name="sources" rows="10"></textarea>
         </label>
         <label>Additional conventions
-          <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, Wells Fargo Capability Model (WFCM) naming conventions, Markdown output, current application data and data classification from Knowledge OS (when its MCP tool is available), and NFRs from a matching enterprise NFR standards MCP tool (when available). Add anything else here, for example naming standards.</span>
+          <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, Wells Fargo Capability Model (WFCM) naming conventions, Markdown output, current application data and data classification from Knowledge OS, application IDs from Knowledge OS or the AppInfo spreadsheet (when uploaded), and NFRs from a matching enterprise NFR standards MCP tool (when available). Add anything else here, for example naming standards.</span>
           <input name="frameworks" placeholder="e.g. application IDs from the APM inventory">
         </label>
         <fieldset>
@@ -220,13 +234,13 @@
     <section id="draftView" class="card" hidden>
       <div class="phase-head">
         <div><p class="eyebrow">Baseline draft</p><h2 id="draftTitle">Draft from the baseline</h2>
-        <p class="hint">Built one section at a time, only from what the uploaded document states. Nothing is asked, inferred or looked up, and nothing is approved: this shows what the current document contains.</p></div>
+        <p class="hint">Built one section at a time, only from what the uploaded document states. Nothing is asked or inferred, and nothing is approved: this shows what the current document contains. The one lookup is application IDs in your AppInfo spreadsheet, when uploaded (marked From AppInfo).</p></div>
         <span class="badge" style="background:var(--s-input)">Not validated</span>
       </div>
       <ol class="draft-steps" id="draftSteps"></ol>
       <p class="hint" id="draftMsg"></p>
       <div id="draftActions" class="draft-actions">
-        <div class="legend-inline"><span class="gm gm-missing">Not in baseline</span><span class="gm gm-vague">Vague</span><span class="gm gm-fromdiag">From diagram</span><span class="gm gm-diagram">Diagram only / not drawn</span>
+        <div class="legend-inline"><span class="gm gm-missing">Not in baseline</span><span class="gm gm-vague">Vague</span><span class="gm gm-fromdiag">From diagram</span><span class="gm gm-appinfo">From AppInfo</span><span class="gm gm-diagram">Diagram only / not drawn</span>
           <label><input type="checkbox" id="draftOnlyGaps"> Highlight gaps only</label></div>
         <div class="actions"><button class="btn" id="draftBack" type="button">Back to the form</button><button class="btn" id="draftAgain" type="button">Regenerate</button><button class="btn" id="draftCopy" type="button">Copy Markdown</button><button class="btn btn-primary" id="draftDownload" type="button">Download .md</button></div>
       </div>
@@ -252,6 +266,7 @@
 <script src="samples/claims-management/sample.js"></script>
 <script src="js/intake-template.js"></script>
 <script src="js/doc-extract.js"></script>
+<script src="js/appinfo.js"></script>
 <script src="js/phases.js"></script>
 <script src="js/app.js"></script>
 </body>
