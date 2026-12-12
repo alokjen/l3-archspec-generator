@@ -18,6 +18,7 @@ l3-archspec-generator/
 ├── scripts/build-sample.js Regenerates sample.js, claims-intake.md and js/intake-template.js
 ├── templates/l3-intake-template.md  Blank Markdown file for filling the form from a file
 ├── js/intake-template.js   The template for the page's Download template button (generated)
+├── js/doc-extract.js       Converts PowerPoint and PDF baselines to text in the browser
 ├── samples/claims-management/  Test input: form values, source material, test notes, baseline-spec-v1.0.md
 │                           (an out-of-date spec for testing update mode) and sample.js (generated)
 └── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot
@@ -53,7 +54,7 @@ l3-archspec-generator/
 For networks that can't reach claude.ai, `vscode-extension/` packages the same page as a VS Code extension.
 It opens the page in a VS Code tab and sends model requests to Claude models through GitHub Copilot
 (VS Code's Language Model API). The libraries are bundled, so nothing loads from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.3.3) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.5.0, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
 the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -123,8 +124,35 @@ specification to update. Both can be used together.
 
 ## Updating an existing specification
 
-Under **Start from an existing specification**, upload an existing L3 specification in Markdown. The page then
-runs in update mode:
+Under **Start from an existing specification**, upload an existing L3 specification in Markdown, PowerPoint
+(.pptx) or PDF. The page then runs in update mode:
+
+- **PowerPoint and PDF** are converted to text in the browser (nothing is uploaded anywhere). From a deck it reads
+  slide titles and text, tables and speaker notes; from a PDF, its text layer. A PDF with no text at all (a scan) is
+  refused. Older `.ppt` files must be saved as `.pptx` first.
+- **Diagrams are converted to Mermaid** where they can be read (see "How diagrams in an existing specification are
+  converted" on the form):
+  - Mermaid blocks in Markdown are kept as they are.
+  - PowerPoint boxes and connectors are rebuilt from the shapes; SmartArt from its own structure; charts become tables.
+  - Pictures of diagrams (in decks or embedded in Markdown) and PDF pages with drawings are sent to the model as
+    images, which transcribes only what it can read. This happens when you analyze, draft or start generation, and the
+    result is marked "read from an image, verify". It needs a Claude connection that takes images: the hosted page,
+    or the VS Code extension on VS Code 1.106 or later.
+  - Small, blurry or dense images, EMF/WMF pictures and images linked from Markdown aren't converted: they're marked
+    "Diagram only". The pictures are kept in memory only, so after reloading the page, upload the file again to read them.
+  - A converted diagram never gains boxes, arrows or labels. The phases ask you to confirm anything read from an image,
+    and the final specification draws its own diagrams from its approved tables.
+- **Analyze baseline** (optional, one model call, no MCP tools) shows a **Baseline coverage** panel: 13 areas, from
+  document control to NFRs, each marked Found, Partial, Vague or Not found, with where it was found, what's missing,
+  and a box to add what's missing. Your additions are sent labelled by area and take precedence over the baseline;
+  the intake phase shows this coverage instead of analysing again. Gaps never block generation: the phases ask
+  about anything still missing.
+- **Generate draft from baseline** (optional, one model call per section) shows the existing document as an L3
+  specification without asking anything: gaps are marked Not in baseline, Vague, From diagram or Diagram only, the
+  Executive Summary is limited to what was found, and Appendix B counts the gaps. You can highlight just the gaps,
+  copy it or download it. It is labelled "Baseline draft: not validated, not for approval".
+- **An existing specification is rarely complete.** The skill takes only what the baseline actually states, and in
+  each phase asks you about anything missing, vague, contradictory or only shown in a diagram it couldn't read.
 
 - Only the L3 domain and parent L4 domain are required. Both are pre-filled from the baseline: from its Document
   Control table, a "Parent L4 domain:" line, its title or prose such as "within the … L4 domain". The page says

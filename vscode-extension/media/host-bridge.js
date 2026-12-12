@@ -25,9 +25,22 @@
     }
   });
 
-  function sample(input, opts) {
+  // Images (Blob[]) are sent to the extension as base64, which attaches them to the last user message.
+  async function encodeImages(blobs) {
+    const out = [];
+    for (const b of blobs || []) {
+      const bytes = new Uint8Array(await b.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      out.push({ mime: b.type || "image/png", data: btoa(bin) });
+    }
+    return out;
+  }
+
+  async function sample(input, opts) {
     opts = opts || {};
     const id = ++seq;
+    const images = opts.images && opts.images.length ? await encodeImages(opts.images) : [];
     return new Promise((resolve, reject) => {
       waiting.set(id, { resolve, reject, onText: opts.onText });
       if (opts.signal) {
@@ -38,9 +51,13 @@
           const err = new Error("Request cancelled."); err.code = "aborted"; reject(err);
         });
       }
-      vscodeApi.postMessage({ type: "sample", id, input, useTools: opts.hostTools !== false });
+      vscodeApi.postMessage({ type: "sample", id, input, images, useTools: opts.hostTools !== false });
     });
   }
+
+  // Images are attached through VS Code's Language Model API (VS Code 1.106 or later). Whether the chosen model
+  // accepts them is only known when it is asked; a refusal comes back as an error with code images_unsupported.
+  sample.limits = async () => ({ images: true });
 
   const downloads = {
     save({ filename, data }) {
