@@ -531,7 +531,8 @@
   const DRAFT_RULES = [
     "BASELINE DRAFT MODE. You are writing one section of a draft that shows what an existing specification already contains, in this skill's structure. It is not the validated specification.",
     "- Use ONLY the content of <baseline_specification>. Do not ask questions, do not propose anything, do not use MCP tools or outside knowledge, and never infer, complete or correct facts.",
-    "- Keep the skill's section headings, table columns and conventions. Keep the baseline's IDs; where it gives none, assign them as the skill says (CAP-01…, and APP01… in document order).",
+    "- Keep the skill's section headings, table columns and conventions. Keep the baseline's capability, NFR and use case IDs; where it gives no capability IDs, assign CAP-01, CAP-02… as the skill says.",
+    "- Application IDs: never number applications yourself (no APP01). If the appinfo_lookup tool is available (the architect's AppInfo spreadsheet), look up every application by name or by any ID the baseline gives. One match with an app_id: use that app_id, marked once in the cell as [From AppInfo: <app_id_from>], and if the baseline gave a different ID add (baseline: <its ID>). Several matches: keep the baseline's ID if any, else write [Vague: several AppInfo matches: <app_id application_name, …>]. Not found, or app_id is null: keep the baseline's ID if it gives one, else write [Not in baseline: application ID]. Without the tool: keep the baseline's ID if any, else write [Not in baseline: application ID].",
     "- Mark every gap in place, never leaving a cell empty: [Not in baseline: <what is missing>]. Keep approximate or qualitative content as written and flag it: [Vague: <why>].",
     "- Keep non-standard values as stated and flag them, e.g. a disposition 'Replace' stays 'Replace [Vague: not a TIME disposition]'.",
     "- Content from a [DIAGRAM …] block: use it and mark its source once where used, e.g. [From diagram: slide 8, converted from PowerPoint shapes] or [From diagram: page 3, read from an image: verify]. Reproduce such diagrams as Mermaid without adding or removing nodes, edges or labels.",
@@ -542,7 +543,7 @@
   function draftPrompt(sec, done) {
     const extra = {
       s1: "Write the Executive Summary (about one page) ONLY from the draft sections in <draft_sections>, limited to what was found. End with a paragraph headed **What this draft cannot yet say.** that states the most important gaps and counts the [Not in baseline], [Vague] and [Diagram only] markers across the draft.",
-      app: "Write '## Appendix A: Glossary' (terms and acronyms that appear in the baseline, defined only as the baseline defines them; otherwise [Not in baseline: definition]) and '## Appendix B: Gaps and Vague Items' (a table: Section | Missing | Vague | Diagram only | From a diagram (verify) | Supplied in (phase), counting the markers in <draft_sections>, with a total row; then list the diagrams that were and were not converted). Do not write Appendix C.",
+      app: "Write '## Appendix A: Glossary' (terms and acronyms that appear in the baseline, defined only as the baseline defines them; otherwise [Not in baseline: definition]) and '## Appendix B: Gaps and Vague Items' (a table: Section | Missing | Vague | Diagram only | From a diagram (verify) | From AppInfo | Supplied in (phase), counting the markers in <draft_sections>, with a total row; then list the diagrams that were and were not converted, and the applications still without an application ID). Do not write Appendix C.",
     }[sec.id] || "Write section " + sec.heading.replace(/^## /, "") + " as the skill's Phase " + sec.phase + " defines it, from the baseline only.";
     return [
       "<skill>\n" + SKILL + "\n</skill>",
@@ -564,7 +565,8 @@
         .map(([k, v]) => "| " + k + " | " + String(v).replace(/\|/g, "/") + " |").join("\n");
     const head = "# " + (i.domainName || "Domain") + " — L3 Domain Architecture Specification (baseline draft)\n\n" +
       "> **Baseline draft: not validated, not for approval.** Generated only from " + src + ". Gaps are marked [Not in baseline: …], unclear content [Vague: …], " +
-      "content converted from the baseline's diagrams [From diagram: …], and diagrams that couldn't be read [Diagram only: …]. Nothing was inferred, and no MCP tools were used.";
+      "content converted from the baseline's diagrams [From diagram: …], and diagrams that couldn't be read [Diagram only: …]. Nothing was inferred, and no MCP tools were used." +
+      (d.appinfoUsed ? " Application IDs were looked up in the architect's AppInfo spreadsheet and are marked [From AppInfo: …]." : "");
     const order = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "app"];
     const body = order.map((id) => d.sections[id] || (DRAFT_SECTIONS.find((s) => s.id === id).heading + "\n\n_Not generated._"));
     return [head, dc].concat(body, ["## Appendix C: Validation Results\n\nNot run. This is a baseline draft: the skill's validation checks run in the full generation, after every section is approved."]).join("\n\n");
@@ -580,7 +582,9 @@
       for (const sec of DRAFT_SECTIONS) {
         state.baseline.draft.status[sec.id] = "running"; renderDraftSteps();
         $("draftMsg").textContent = "Generating " + sec.title + "…";
-        const res = await sample(draftPrompt(sec, done), { modelTier: "complex", cache: false, hostTools: false });
+        // MCP tools stay off for the draft; the AppInfo lookup (the architect's own spreadsheet) is offered for application IDs.
+        const tools = AI && AI.info() ? [AI.tool(() => { state.baseline.draft.appinfoUsed = true; })] : null;
+        const res = await sample(draftPrompt(sec, done), Object.assign(tools ? { tools } : { cache: false }, { modelTier: "complex", hostTools: false }));
         let md = (res.text || "").trim().replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, "$1");
         if (!/^##\s/.test(md)) md = sec.heading + "\n\n" + md;
         state.baseline.draft.sections[sec.id] = md;
@@ -605,8 +609,8 @@
   }
   function markGaps(html) {   // highlight markers outside code blocks
     return html.split(/(<pre[\s\S]*?<\/pre>)/).map((part) => part.startsWith("<pre") ? part :
-      part.replace(/\[(Not in baseline|Vague|Diagram only|Not drawn|From diagram)(:[^\]]*)?\]/g, (m, kind) =>
-        '<span class="gm gm-' + { "Not in baseline": "missing", "Vague": "vague", "Diagram only": "diagram", "Not drawn": "diagram", "From diagram": "fromdiag" }[kind] + '">' + m.slice(1, -1) + "</span>")).join("");
+      part.replace(/\[(Not in baseline|Vague|Diagram only|Not drawn|From diagram|From AppInfo)(:[^\]]*)?\]/g, (m, kind) =>
+        '<span class="gm gm-' + { "Not in baseline": "missing", "Vague": "vague", "Diagram only": "diagram", "Not drawn": "diagram", "From diagram": "fromdiag", "From AppInfo": "appinfo" }[kind] + '">' + m.slice(1, -1) + "</span>")).join("");
   }
   async function renderDraft() {
     const d = state.baseline && state.baseline.draft;

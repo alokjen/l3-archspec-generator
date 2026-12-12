@@ -191,3 +191,4 @@ legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
 .appinfo-try .ask { color: #6d48a6; font-weight: 600; }
 .baseline-info.ai-error { background: var(--stop-bg); border-color: var(--stop-line); }
 .appinfo-top > span { flex: 1; min-width: 240px; }
+.gm-appinfo { background: #eaf6ef; color: #23704a; border: 1px solid #a9d8bd; }

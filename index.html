@@ -234,13 +234,13 @@
     <section id="draftView" class="card" hidden>
       <div class="phase-head">
         <div><p class="eyebrow">Baseline draft</p><h2 id="draftTitle">Draft from the baseline</h2>
-        <p class="hint">Built one section at a time, only from what the uploaded document states. Nothing is asked, inferred or looked up, and nothing is approved: this shows what the current document contains.</p></div>
+        <p class="hint">Built one section at a time, only from what the uploaded document states. Nothing is asked or inferred, and nothing is approved: this shows what the current document contains. The one lookup is application IDs in your AppInfo spreadsheet, when uploaded (marked From AppInfo).</p></div>
         <span class="badge" style="background:var(--s-input)">Not validated</span>
       </div>
       <ol class="draft-steps" id="draftSteps"></ol>
       <p class="hint" id="draftMsg"></p>
       <div id="draftActions" class="draft-actions">
-        <div class="legend-inline"><span class="gm gm-missing">Not in baseline</span><span class="gm gm-vague">Vague</span><span class="gm gm-fromdiag">From diagram</span><span class="gm gm-diagram">Diagram only / not drawn</span>
+        <div class="legend-inline"><span class="gm gm-missing">Not in baseline</span><span class="gm gm-vague">Vague</span><span class="gm gm-fromdiag">From diagram</span><span class="gm gm-appinfo">From AppInfo</span><span class="gm gm-diagram">Diagram only / not drawn</span>
           <label><input type="checkbox" id="draftOnlyGaps"> Highlight gaps only</label></div>
         <div class="actions"><button class="btn" id="draftBack" type="button">Back to the form</button><button class="btn" id="draftAgain" type="button">Regenerate</button><button class="btn" id="draftCopy" type="button">Copy Markdown</button><button class="btn btn-primary" id="draftDownload" type="button">Download .md</button></div>
       </div>

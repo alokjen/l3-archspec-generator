@@ -55,7 +55,7 @@ l3-archspec-generator/
 For networks that can't reach claude.ai, `vscode-extension/` packages the same page as a VS Code extension.
 It opens the page in a VS Code tab and sends model requests to Claude models through GitHub Copilot
 (VS Code's Language Model API). The libraries are bundled, so nothing loads from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.7.1, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.7.2, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
 the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -175,7 +175,9 @@ Under **Start from an existing specification**, upload an existing L3 specificat
   about anything still missing.
 - **Generate draft from baseline** (optional, one model call per section) shows the existing document as an L3
   specification without asking anything: gaps are marked Not in baseline, Vague, From diagram or Diagram only, the
-  Executive Summary is limited to what was found, and Appendix B counts the gaps. You can highlight just the gaps,
+  Executive Summary is limited to what was found, and Appendix B counts the gaps. If the AppInfo spreadsheet is
+  uploaded, application IDs are looked up in it (marked From AppInfo); otherwise, or when not found, missing IDs
+  show as "Not in baseline: application ID". Applications are never numbered APP01 in the draft. You can highlight just the gaps,
   copy it or download it. It is labelled "Baseline draft: not validated, not for approval".
 - **An existing specification is rarely complete.** The skill takes only what the baseline actually states, and in
   each phase asks you about anything missing, vague, contradictory or only shown in a diagram it couldn't read.

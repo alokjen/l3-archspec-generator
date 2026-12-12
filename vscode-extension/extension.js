@@ -218,8 +218,9 @@ async function runModel(context, msg, pending) {
     }
     // The page sets useTools=false for auto-answers on the fictional sample, so no real system is queried for it.
     const tools = msg.useTools === false ? [] : selectTools();
-    // Tools the page provides (not MCP): offered whenever the page sends them, even with l3spec.tools.enabled off.
-    const pageTools = msg.useTools === false ? [] : (msg.pageTools || []).filter((t) => t && t.name);
+    // Tools the page provides (not MCP): offered whenever the page sends them, even with l3spec.tools.enabled off or
+    // MCP tools excluded for this request (the baseline draft sends the AppInfo lookup with MCP tools off).
+    const pageTools = (msg.pageTools || []).filter((t) => t && t.name);
     const pageToolNames = new Map(pageTools.map((t) => [t.name, t.label || t.name]));
     const offered = new Set(tools.map((t) => t.name).concat(pageTools.map((t) => t.name)));
     const failed = new Map();   // tools that errored or timed out in this step are not called again
