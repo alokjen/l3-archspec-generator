@@ -175,3 +175,19 @@ legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
 .draft-doc { border: 1px solid var(--line); border-radius: 6px; padding: 4px 20px 16px; margin-top: 12px; }
 .draft-doc blockquote { margin: 12px 0; padding: 8px 14px; background: var(--stop-bg); border-left: 4px solid var(--stop-line); border-radius: 4px; }
 .dim-found p, .dim-found td, .dim-found li { color: #b0b6c2; }
+
+/* AppInfo spreadsheet */
+.baseline-info.col { display: block; }
+.appinfo-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.appinfo-cols { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
+.appinfo-cols .ok { background: #eaf6ef; color: #23704a; border: 1px solid #a9d8bd; border-radius: 10px; padding: 1px 8px; font-weight: 600; }
+.appinfo-try { border-top: 1px solid var(--line); margin-top: 12px; }
+.appinfo-try input { flex: 1; min-width: 220px; margin: 0; }
+.appinfo-try table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13px; }
+.appinfo-try th, .appinfo-try td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+.appinfo-try th { background: #f2f4f8; }
+.appinfo-try .hit { background: #fff3c4; font-weight: 600; }
+.appinfo-try .chosen { color: #23704a; font-weight: 600; }
+.appinfo-try .ask { color: #6d48a6; font-weight: 600; }
+.baseline-info.ai-error { background: var(--stop-bg); border-color: var(--stop-line); }
+.appinfo-top > span { flex: 1; min-width: 240px; }

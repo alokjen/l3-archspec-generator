@@ -18,6 +18,12 @@
     } else if (m.type === "sampleError") {
       waiting.delete(m.id);
       const err = new Error(m.message || "The model request failed."); err.code = m.code || "error"; w.reject(err);
+    } else if (m.type === "pageToolCall") {
+      // The model called a tool the page provided: run it here and send the result back.
+      const tool = (w.tools || {})[m.name];
+      Promise.resolve().then(() => { if (!tool) throw new Error("Unknown page tool " + m.name); return tool.execute(m.input || {}); })
+        .then((result) => vscodeApi.postMessage({ type: "pageToolResult", callId: m.callId, ok: true, result }))
+        .catch((e) => vscodeApi.postMessage({ type: "pageToolResult", callId: m.callId, ok: false, error: (e && e.message) || String(e) }));
     } else if (m.type === "saveDone") {
       waiting.delete(m.id);
       if (m.ok) w.resolve({ path: m.path });
@@ -42,7 +48,9 @@
     const id = ++seq;
     const images = opts.images && opts.images.length ? await encodeImages(opts.images) : [];
     return new Promise((resolve, reject) => {
-      waiting.set(id, { resolve, reject, onText: opts.onText });
+      const tools = {};
+      (opts.tools || []).forEach((t) => { tools[t.name] = t; });
+      waiting.set(id, { resolve, reject, onText: opts.onText, tools });
       if (opts.signal) {
         opts.signal.addEventListener("abort", () => {
           if (!waiting.has(id)) return;
@@ -51,7 +59,8 @@
           const err = new Error("Request cancelled."); err.code = "aborted"; reject(err);
         });
       }
-      vscodeApi.postMessage({ type: "sample", id, input, images, useTools: opts.hostTools !== false });
+      const pageTools = (opts.tools || []).map((t) => ({ name: t.name, label: t.label || t.name, description: t.description, inputSchema: t.inputSchema }));
+      vscodeApi.postMessage({ type: "sample", id, input, images, pageTools, useTools: opts.hostTools !== false });
     });
   }
 

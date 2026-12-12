@@ -54,6 +54,7 @@
     const c = $("connStatus");
     c.className = "conn " + (sample ? "conn-ok" : "conn-manual");
     c.textContent = sample ? (window.L3_CONNECTED_LABEL || "Connected to Claude") : "Manual mode (copy / paste)";
+    if (AI && AI.info()) renderAppinfo();
     render();
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -306,7 +307,7 @@
     { id: "stake", area: "Stakeholders", phase: "Intake", detail: "domain owner, business sponsor, key consumers" },
     { id: "curcap", area: "Current L2 capabilities", phase: "Phase 1", detail: "capabilities, descriptions, owners, maturity or pain points" },
     { id: "tgtcap", area: "Target capabilities and change types", phase: "Phase 2", detail: "target capabilities and a change type (Retained, Enhanced, New, Consolidated, Retired) for each" },
-    { id: "curapp", area: "Current applications", phase: "Phase 3", detail: "applications and their application IDs, supported capabilities, owner, platform and hosting, build type, lifecycle status, data classification, known issues", tool: "When the Knowledge OS or AppInfo MCP tools are available (VS Code), they are queried first for application IDs (Application ID or Dist (MF) ID), application data and data classification, so you may not need to enter these." },
+    { id: "curapp", area: "Current applications", phase: "Phase 3", detail: "applications and their application IDs, supported capabilities, owner, platform and hosting, build type, lifecycle status, data classification, known issues", tool: "When the Knowledge OS MCP tool is available (VS Code), it is queried first for application data, data classification and application IDs; an uploaded AppInfo spreadsheet is searched next for application IDs. You may not need to enter these." },
     { id: "tgtapp", area: "Target applications and TIME dispositions", phase: "Phase 4", detail: "target applications and a TIME disposition (Tolerate, Invest, Migrate, Eliminate) for each current application" },
     { id: "integ", area: "Integrations", phase: "Phases 3–4", detail: "current and target integrations, their type and data exchanged" },
     { id: "roadmap", area: "Transition roadmap", phase: "Phase 4", detail: "transition phases with start and end dates" },
@@ -635,6 +636,53 @@
     renderCoverage();
   }
 
+  // ---------- AppInfo spreadsheet (session only) ----------
+  const AI = window.L3_APPINFO;
+  function renderAppinfo() {
+    const info = AI && AI.info();
+    const box = $("appinfoInfo");
+    box.classList.remove("ai-error");
+    box.hidden = !info; $("appinfoTry").hidden = !info;
+    if (!info) { box.innerHTML = ""; $("appinfoResults").innerHTML = ""; return; }
+    box.innerHTML = '<div class="appinfo-top"><span><strong>AppInfo loaded:</strong> ' + esc(info.name) +
+      (info.sheet ? " · sheet <strong>" + esc(info.sheet) + "</strong>" + (info.otherSheets.length ? " (other sheets ignored: " + esc(info.otherSheets.join(", ")) + ")" : "") : "") +
+      " · <strong>" + info.rows.toLocaleString() + "</strong> applications</span></div>" +
+      '<div class="appinfo-cols"><span class="ok">✓ distributed_id</span><span class="ok">✓ mainframe_id</span><span class="ok">✓ Dist (MF) ID</span><span class="ok">✓ application_name</span>' +
+      (info.extraColumns ? '<span class="hint" style="margin:0">' + info.extraColumns + " other columns not used</span>" : "") + "</div>" +
+      '<p class="hint" style="margin:6px 0 0">App ID used: <strong>mainframe_id</strong> or <strong>Dist (MF) ID</strong>, whichever has a value; <strong>Dist (MF) ID</strong> when they differ. If neither has a value, the application has no official ID and you\'re asked for it. In memory for this session only.' +
+      (live() ? "" : " The model can only search it when connected to Claude (not in copy/paste mode).") + "</p>";
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; b.textContent = "Remove";
+    b.onclick = () => { AI.clear(); $("appinfoQ").value = ""; renderAppinfo(); };
+    box.querySelector(".appinfo-top").appendChild(b);
+  }
+  function appinfoSearch() {
+    const r = AI.lookup($("appinfoQ").value), out = $("appinfoResults");
+    if (r.error) { out.innerHTML = '<p class="hint">' + esc(r.error) + "</p>"; return; }
+    if (!r.total_matches) { out.innerHTML = '<p class="hint">No match. The model would ask whether the application has an official ID; if not, it is numbered APP01, APP02…</p>'; return; }
+    const cols = [["distributed_id", "distributed_id"], ["mainframe_id", "mainframe_id"], ["dist_mf_id", "Dist (MF) ID"], ["application_name", "application_name"]];
+    out.innerHTML = '<p class="hint">' + r.total_matches + " match" + (r.total_matches === 1 ? "" : "es") + (r.total_matches > 1 ? ": the model would ask you which one." : ".") +
+      (r.more_not_shown ? " Showing the first " + r.matches.length + "." : "") + "</p><table><thead><tr>" + cols.map(([, l]) => "<th>" + esc(l) + "</th>").join("") + "<th>App ID used</th></tr></thead><tbody>" +
+      r.matches.map((m) => "<tr>" + cols.map(([f, l]) => '<td class="' + (m.matched_on === l ? "hit" : "") + '">' + esc(m[f] || "—") + "</td>").join("") +
+        "<td>" + (m.app_id ? '<span class="chosen">' + esc(m.app_id) + '</span> <span class="hint">(' + esc(m.app_id_from) + (m.note ? "; " + esc(m.note) : "") + ")</span>"
+          : '<span class="ask">No official application ID: the model asks you for it</span>') + "</td></tr>").join("") + "</tbody></table>";
+  }
+  if (AI) {
+    $("appinfoInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0]; e.target.value = "";
+      if (!file) return;
+      const box = $("appinfoInfo"); box.hidden = false; box.textContent = "Reading " + file.name + "…";
+      try { await AI.load(file); renderAppinfo(); }
+      catch (err) { AI.clear(); renderAppinfo(); box.hidden = false; box.classList.add("ai-error"); box.textContent = "Couldn't use " + file.name + ": " + ((err && err.message) || err); }
+    });
+    $("appinfoGo").onclick = appinfoSearch;
+    $("appinfoQ").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); appinfoSearch(); } });
+  }
+  // The lookup tool for a phase, when a spreadsheet is loaded and the model can call tools.
+  function phaseTools(ph) {
+    if (!AI || !AI.info() || !live()) return null;
+    return [AI.tool((query, r) => { ph.toolsUsed = (ph.toolsUsed || []).concat(["AppInfo lookup"]); })];
+  }
+
   // ---------- Sample data ----------
   const SAMPLE = window.L3_SAMPLE;
   let sampleArmed = false;
@@ -764,9 +812,10 @@
       "Use NEEDS_INPUT whenever information this phase requires is missing, ambiguous or contradictory, or when a proposal needs the architect's confirmation. Include any draft that the supplied facts support and leave gaps visible; if the context contains nothing relevant to this phase, leave SECTION empty and ask.",
       "Use READY_FOR_REVIEW only when no open questions remain apart from items the architect explicitly deferred, which must appear as [TBC: <what is needed> — owner: <name if given>].",
       "Put diagrams in ```mermaid fenced blocks that follow the skill's diagram conventions and are syntactically valid.",
-      "If tools are available to you (for example MCP tools for Knowledge OS, AppInfo or the enterprise NFR standards), use them as the skill requires: where the skill makes a tool the first source (Knowledge OS for current-state application data and data classification, Knowledge OS or AppInfo for application IDs, the enterprise NFR standards for NFRs), use the tool first; otherwise use tools to look up what the architect has not supplied. Cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect. If a tool returns an error or does not respond within 2 minutes, do not call it again in this step: fall back to the architect's input for that data and note in the section that the tool was unavailable; where the architect's input does not provide the data, reply with STATUS: NEEDS_INPUT and ask for it rather than assuming.",
+      "If tools are available to you (for example MCP tools for Knowledge OS, AppInfo or the enterprise NFR standards), use them as the skill requires: where the skill makes a tool the first source (Knowledge OS for current-state application data and data classification, Knowledge OS and then the AppInfo lookup for application IDs, the enterprise NFR standards for NFRs), use the tool first; otherwise use tools to look up what the architect has not supplied. Cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect. If a tool returns an error or does not respond within 2 minutes, do not call it again in this step: fall back to the architect's input for that data and note in the section that the tool was unavailable; where the architect's input does not provide the data, reply with STATUS: NEEDS_INPUT and ask for it rather than assuming.",
       extra,
       state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently. The baseline may be incomplete" + (state.baseline.converted ? ", and here it was converted to text from a " + state.baseline.converted.kind + ": layout, diagrams, images and charts were not read" : "") + ". Use only what it actually states. Where it is missing, vague, ambiguous or contradictory for anything this phase needs, or where something is only referenced in a diagram, ask the architect (NEEDS_INPUT); never infer from slide or page titles alone, layout, or content you cannot see. [DIAGRAM …] blocks were rebuilt from the baseline's diagrams: use them as baseline content, cite the slide or page, and ask the architect to confirm anything read from an image or any unlabelled connection before relying on it. [Diagram only …] means a diagram could not be read. Draw this specification's own diagrams from its tables, not by copying the baseline's." + (p.id === 8 ? " SECTION must also contain '## Appendix D: Change Log' (table: Section | Change (Added / Updated / Removed) | Description | Source), covering every change from the baseline across all approved sections." : "") : "",
+      AI && AI.info() && live() ? "APPINFO: the architect uploaded their AppInfo spreadsheet (" + AI.info().rows.toLocaleString() + " applications). Use the appinfo_lookup tool for every application whose App ID you need and that Knowledge OS did not provide, by name or by any ID you have, following the skill's Application IDs standard. It returns app_id already chosen by the rule; when app_id is null the application has no official ID, so ask the architect for it; when several rows match, ask which one is meant." : "",
       state.autoAnswer ? "TEST RUN with fictional sample data: use NEEDS_INPUT only when a fact the section requires is completely missing. For edge cases, timing nuances, cross-references between sections and wording choices, choose the simplest reading consistent with the source material and earlier answers, state it in the section as a confirmed decision, and do not ask about it." : "",
       "</tool_protocol>",
     ].join("\n");
@@ -823,11 +872,12 @@
     $("streamText").textContent = "";
     abortCtl = new AbortController();
     try {
-      const res = await sample(messagesFor(i), {
-        modelTier: "complex", cache: false, signal: abortCtl.signal,
+      const tools = phaseTools(ph);
+      const res = await sample(messagesFor(i), Object.assign(tools ? { tools } : { cache: false }, {
+        modelTier: "complex", signal: abortCtl.signal,
         onText: ({ text }) => { $("streamText").textContent = text; const pre = $("streamText"); pre.scrollTop = pre.scrollHeight; },
-      });
-      if (res.toolsUsed && res.toolsUsed.length) ph.toolsUsed = (ph.toolsUsed || []).concat(res.toolsUsed);
+      }));
+      if (res.toolsUsed && res.toolsUsed.length) ph.toolsUsed = (ph.toolsUsed || []).concat(res.toolsUsed.filter((n) => n !== "AppInfo lookup"));
       accept(i, res.text);
     } catch (err) {
       busy = false;
@@ -1160,7 +1210,7 @@
   $("resetBtn").onclick = () => {
     if (!resetArmed) { resetArmed = true; $("resetBtn").textContent = "Click again to confirm"; setTimeout(() => { resetArmed = false; $("resetBtn").textContent = "Start over"; }, 3000); return; }
     if (abortCtl) abortCtl.abort();
-    state = freshState(); busy = false; save(); $("intakeForm").reset(); $("importInfo").hidden = true; fillForm(); renderBaseline(); updateAutoToggle(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
+    state = freshState(); busy = false; save(); $("intakeForm").reset(); $("importInfo").hidden = true; if (AI) { AI.clear(); renderAppinfo(); } fillForm(); renderBaseline(); updateAutoToggle(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
   };
 
   if (!SKILL) {

@@ -104,6 +104,20 @@
           </div>
         </div>
       </fieldset>
+      <fieldset class="baseline">
+        <legend>AppInfo spreadsheet (optional)</legend>
+        <p class="hint">Upload your AppInfo export (.xlsx or .csv) to look up official application IDs. Only its "AppInfo" sheet is used. It's read on your machine and kept in memory for this session only, so upload it each session. While generating, the model searches it with a lookup tool, and only the rows a search returns are sent. Knowledge OS (MCP) is still searched first.</p>
+        <div class="baseline-row">
+          <input id="appinfoInput" type="file" accept=".xlsx,.xlsm,.csv">
+        </div>
+        <div id="appinfoInfo" class="baseline-info col" hidden></div>
+        <div id="appinfoTry" class="appinfo-try" hidden>
+          <h3>Try a lookup</h3>
+          <p class="hint">The same search the model uses, across all four columns: an exact match on distributed_id, mainframe_id or Dist (MF) ID, or a name match on application_name.</p>
+          <div class="baseline-row"><input id="appinfoQ" placeholder="Application name, distributed_id, mainframe_id or Dist (MF) ID"><button id="appinfoGo" class="btn" type="button">Search</button></div>
+          <div id="appinfoResults"></div>
+        </div>
+      </fieldset>
       <label id="autoAnswerWrap" class="auto-toggle" hidden>
         <input type="checkbox" id="autoAnswerChk" checked>
         <span><strong>Auto-answer the skill's questions</strong> (sample testing only). When a phase pauses, Claude answers as the fictional domain owner with specific values, never TBC, and the phase continues. Only available while the sample is loaded unchanged.</span>
@@ -133,7 +147,7 @@
           <textarea name="sources" rows="10"></textarea>
         </label>
         <label>Additional conventions
-          <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, Wells Fargo Capability Model (WFCM) naming conventions, Markdown output, current application data and data classification from Knowledge OS, application IDs from Knowledge OS or AppInfo (when their MCP tools are available), and NFRs from a matching enterprise NFR standards MCP tool (when available). Add anything else here, for example naming standards.</span>
+          <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, Wells Fargo Capability Model (WFCM) naming conventions, Markdown output, current application data and data classification from Knowledge OS, application IDs from Knowledge OS or the AppInfo spreadsheet (when uploaded), and NFRs from a matching enterprise NFR standards MCP tool (when available). Add anything else here, for example naming standards.</span>
           <input name="frameworks" placeholder="e.g. application IDs from the APM inventory">
         </label>
         <fieldset>
@@ -252,6 +266,7 @@
 <script src="samples/claims-management/sample.js"></script>
 <script src="js/intake-template.js"></script>
 <script src="js/doc-extract.js"></script>
+<script src="js/appinfo.js"></script>
 <script src="js/phases.js"></script>
 <script src="js/app.js"></script>
 </body>

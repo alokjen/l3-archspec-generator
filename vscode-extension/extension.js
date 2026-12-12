@@ -121,10 +121,28 @@ async function openPanel(context) {
 
 function post(msg) { if (panel) panel.webview.postMessage(msg); }
 
+// Tools that run in the page (for example the AppInfo spreadsheet lookup): the model's call is sent to the
+// webview, which answers with the result. Waiting calls, by id.
+const pageCalls = new Map();
+function callPageTool(requestId, call, token) {
+  const callId = requestId + ":" + call.callId;
+  const ms = toolTimeoutMs();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pageCalls.delete(callId); const e = new Error("did not respond within " + Math.round(ms / 1000) + " seconds"); e.timedOut = true; reject(e); }, ms);
+    const sub = token.onCancellationRequested(() => { clearTimeout(timer); pageCalls.delete(callId); reject(new vscode.CancellationError()); });
+    pageCalls.set(callId, (m) => {
+      clearTimeout(timer); sub.dispose(); pageCalls.delete(callId);
+      if (m.ok) resolve(m.result); else reject(new Error(m.error || "the page tool failed"));
+    });
+    post({ type: "pageToolCall", id: requestId, callId, name: call.name, input: call.input });
+  });
+}
+
 async function handleMessage(context, msg, pending) {
   if (!msg || !msg.type) return;
   if (msg.type === "sample") return runModel(context, msg, pending);
   if (msg.type === "abort") { const c = pending.get(msg.id); if (c) c.cancel(); return; }
+  if (msg.type === "pageToolResult") { const done = pageCalls.get(msg.callId); if (done) done(msg); return; }
   if (msg.type === "store") { await context.globalState.update(STATE_KEY, msg.value); return; }
   if (msg.type === "save") return saveFile(msg);
 }
@@ -200,9 +218,13 @@ async function runModel(context, msg, pending) {
     }
     // The page sets useTools=false for auto-answers on the fictional sample, so no real system is queried for it.
     const tools = msg.useTools === false ? [] : selectTools();
-    const offered = new Set(tools.map((t) => t.name));
+    // Tools the page provides (not MCP): offered whenever the page sends them, even with l3spec.tools.enabled off.
+    const pageTools = msg.useTools === false ? [] : (msg.pageTools || []).filter((t) => t && t.name);
+    const pageToolNames = new Map(pageTools.map((t) => [t.name, t.label || t.name]));
+    const offered = new Set(tools.map((t) => t.name).concat(pageTools.map((t) => t.name)));
     const failed = new Map();   // tools that errored or timed out in this step are not called again
-    const chatTools = tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+    const chatTools = tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }))
+      .concat(pageTools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })));
     const rounds = maxToolRounds();
     const activity = [];   // shown in the page while generating
     let text = "";
@@ -243,6 +265,16 @@ async function runModel(context, msg, pending) {
         try {
           if (!offered.has(call.name)) throw new Error("is not available to the L3 Spec Generator");
           if (failed.has(call.name)) { const e = new Error("was skipped because it " + failed.get(call.name) + " earlier in this step"); e.skipped = true; throw e; }
+          if (pageToolNames.has(call.name)) {
+            const value = await callPageTool(msg.id, call, cts.token);
+            const json = JSON.stringify(value);
+            log("Page tool result " + call.name + ": " + truncate(json, 4000));
+            const label = pageToolNames.get(call.name);
+            activity[activity.length - 1] = label + ": " + truncate(JSON.stringify((call.input && call.input.query) || call.input), 80) + ".";
+            toolsUsed.push(label);
+            results.push(new vscode.LanguageModelToolResultPart(call.callId, [new vscode.LanguageModelTextPart(json)]));
+            continue;
+          }
           const result = await invokeWithTimeout(call.name, call.input, cts.token);
           log("Tool result " + call.name + ": " + truncate(resultText(result), 4000));
           activity[activity.length - 1] = "Queried " + call.name + ".";
