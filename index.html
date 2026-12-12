@@ -53,6 +53,20 @@
       </div>
       <div id="sampleMsg" class="alert alert-info" hidden></div>
       <fieldset class="baseline">
+        <legend>AppInfo spreadsheet (optional)</legend>
+        <p class="hint">Upload this first: your AppInfo export (.xlsx or .csv), to look up official application IDs. Only its "AppInfo" sheet is used. It's read on your machine and kept in memory for this session only, so upload it each session. While generating, the model searches it with a lookup tool, and only the rows a search returns are sent. Knowledge OS (MCP) is still searched first.</p>
+        <div class="baseline-row">
+          <input id="appinfoInput" type="file" accept=".xlsx,.xlsm,.csv">
+        </div>
+        <div id="appinfoInfo" class="baseline-info col" hidden></div>
+        <div id="appinfoTry" class="appinfo-try" hidden>
+          <h3>Try a lookup</h3>
+          <p class="hint">The same search the model uses, across all four columns: an exact match on distributed_id, mainframe_id or Dist (MF) ID, or a name match on application_name.</p>
+          <div class="baseline-row"><input id="appinfoQ" placeholder="Application name, distributed_id, mainframe_id or Dist (MF) ID"><button id="appinfoGo" class="btn" type="button">Search</button></div>
+          <div id="appinfoResults"></div>
+        </div>
+      </fieldset>
+      <fieldset class="baseline">
         <legend>Fill the form from a Markdown file (optional)</legend>
         <p class="hint">Instead of typing, upload a Markdown file with one <code>##</code> heading per field: L3 domain name, Parent L4 domain, Scope boundary, Business drivers, Stakeholders, Additional conventions, Document control, and Source material and domain knowledge (last). The form is filled from the file so you can review it, then click <strong>Start generation</strong>. Download the template to start.</p>
         <div class="baseline-row">
@@ -102,20 +116,6 @@
             <div class="cov-filter"><label><input type="checkbox" id="covGapsOnly"> Show only areas with gaps</label><button class="linkish" id="covExpand" type="button">Expand all</button></div>
             <div id="covRows"></div>
           </div>
-        </div>
-      </fieldset>
-      <fieldset class="baseline">
-        <legend>AppInfo spreadsheet (optional)</legend>
-        <p class="hint">Upload your AppInfo export (.xlsx or .csv) to look up official application IDs. Only its "AppInfo" sheet is used. It's read on your machine and kept in memory for this session only, so upload it each session. While generating, the model searches it with a lookup tool, and only the rows a search returns are sent. Knowledge OS (MCP) is still searched first.</p>
-        <div class="baseline-row">
-          <input id="appinfoInput" type="file" accept=".xlsx,.xlsm,.csv">
-        </div>
-        <div id="appinfoInfo" class="baseline-info col" hidden></div>
-        <div id="appinfoTry" class="appinfo-try" hidden>
-          <h3>Try a lookup</h3>
-          <p class="hint">The same search the model uses, across all four columns: an exact match on distributed_id, mainframe_id or Dist (MF) ID, or a name match on application_name.</p>
-          <div class="baseline-row"><input id="appinfoQ" placeholder="Application name, distributed_id, mainframe_id or Dist (MF) ID"><button id="appinfoGo" class="btn" type="button">Search</button></div>
-          <div id="appinfoResults"></div>
         </div>
       </fieldset>
       <label id="autoAnswerWrap" class="auto-toggle" hidden>
