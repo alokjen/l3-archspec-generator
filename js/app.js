@@ -376,7 +376,8 @@
       if (!img) continue;
       report("Reading diagram " + (k + 1) + " of " + todo.length + " (" + img.where + ") from its image…");
       try {
-        const res = await sample(READ_IMAGE_PROMPT + (img.alt ? "\nThe image's alt text (for context only): " + img.alt : ""), { images: [img.blob], modelTier: "default", cache: false, hostTools: false });
+        const hint = img.hint && img.hint.length ? "\nText found in the drawing file itself (exact spellings; use these, and only where you can see them in the image): " + img.hint.join(" | ") : "";
+        const res = await sample(READ_IMAGE_PROMPT + (img.alt ? "\nThe image's alt text (for context only): " + img.alt : "") + hint, { images: [img.blob], modelTier: "default", cache: false, hostTools: false });
         reads[img.id] = parseImageRead(res.text || "");
       } catch (e) {
         if (e && e.code === "rate_limited") { report("Rate limited while reading images. Try again in a minute."); throw e; }
@@ -402,7 +403,9 @@
       if (c.pending) parts.push(c.pending + " picture" + (c.pending === 1 ? "" : "s") + (baselineImages.length ? " to read from the image when you analyze, draft or start generation" : " not read: upload the file again to read " + (c.pending === 1 ? "it" : "them")));
     }
     if (d.linked) parts.push(d.linked + " linked image" + (d.linked === 1 ? "" : "s") + " not available");
-    if (d.unreadable) parts.push(d.unreadable + " chart" + (d.unreadable === 1 ? "" : "s") + " or object" + (d.unreadable === 1 ? "" : "s") + " not readable");
+    if (d.vectorDrawn) parts.push(d.vectorDrawn + " EMF/WMF drawing" + (d.vectorDrawn === 1 ? "" : "s") + " converted to " + (d.vectorDrawn === 1 ? "an image" : "images") + " for reading");
+    if (d.oleObjects) parts.push(d.oleObjects + " embedded object" + (d.oleObjects === 1 ? "" : "s") + " (for example Visio) read from " + (d.oleObjects === 1 ? "its" : "their") + " preview");
+    if (d.unreadable) parts.push(d.unreadable + " chart" + (d.unreadable === 1 ? "" : "s") + ", drawing" + (d.unreadable === 1 ? "" : "s") + " or object" + (d.unreadable === 1 ? "" : "s") + " not readable");
     return parts.join("; ");
   }
 

@@ -5,7 +5,8 @@ The page, the form, the phase-by-phase generation, the progress tracker, **Load 
 and **Download .md** all work as on the hosted version.
 
 - No request goes to claude.ai. Model calls go through VS Code's Language Model API to GitHub Copilot.
-- No public CDN is used. The Markdown, sanitising, Mermaid, PowerPoint (JSZip) and PDF (pdf.js) libraries are bundled.
+- No public CDN is used. The Markdown, sanitising, Mermaid, PowerPoint (JSZip), PDF (pdf.js) and EMF/WMF drawing
+  (rtf.js) libraries are bundled.
 - Your work is saved inside VS Code and survives closing the tab or restarting VS Code.
 - It runs on its own. The page and the `l3-domain-architecture-spec` skill are bundled inside the VSIX, so it
   doesn't need the project folder, `SKILL.md` or your claude.ai account. To change the skill, rebuild the VSIX
@@ -27,7 +28,7 @@ and **Download .md** all work as on the hosted version.
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.5.1 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.6.0 once it's installed.
 
 ## Use
 

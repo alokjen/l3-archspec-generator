@@ -12,6 +12,8 @@
 <meta name="l3-lib-jszip" content="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js">
 <meta name="l3-lib-pdfjs" content="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">
 <meta name="l3-lib-pdfjs-worker" content="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js">
+<meta name="l3-lib-emfjs" content="https://cdn.jsdelivr.net/npm/rtf.js@3.0.9/dist/EMFJS.bundle.min.js">
+<meta name="l3-lib-wmfjs" content="https://cdn.jsdelivr.net/npm/rtf.js@3.0.9/dist/WMFJS.bundle.min.js">
 </head>
 <body>
 <header class="topbar">
@@ -70,7 +72,8 @@
             <tr><td>PowerPoint SmartArt</td><td>Rebuilt from SmartArt's own structure (items, order, hierarchy)</td><td>High</td></tr>
             <tr><td>PowerPoint chart</td><td>Its data becomes a table</td><td>Exact data</td></tr>
             <tr><td>Picture of a diagram (in a deck or embedded in Markdown), or a PDF page with drawings</td><td>The image is sent to the model, which transcribes only the boxes, arrows and labels it can read. This happens when you analyze, draft or start generation.</td><td>Medium: always marked "verify"</td></tr>
-            <tr><td>Small, blurry or dense images; EMF/WMF pictures; images linked from Markdown</td><td>Not converted: marked "Diagram only"</td><td>—</td></tr>
+            <tr><td>EMF/WMF drawing (for example pasted from Visio or older Office), or an embedded object such as a Visio drawing</td><td>Drawn on your machine with a bundled library (an embedded object from the preview Office stores with it), then read like a picture. Its text labels are taken exactly from the file.</td><td>Medium: always marked "verify"</td></tr>
+            <tr><td>Small, blurry or dense images; drawings the library can't draw; images linked from Markdown</td><td>Not converted: marked "Diagram only"</td><td>—</td></tr>
           </table>
           <p class="hint">A converted diagram never gains boxes, arrows or labels that aren't in the original, and an unlabelled arrow stays unlabelled. The phases ask you to confirm anything read from an image. The final specification's diagrams are drawn from its approved tables.</p>
         </details>

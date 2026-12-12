@@ -54,7 +54,7 @@ l3-archspec-generator/
 For networks that can't reach claude.ai, `vscode-extension/` packages the same page as a VS Code extension.
 It opens the page in a VS Code tab and sends model requests to Claude models through GitHub Copilot
 (VS Code's Language Model API). The libraries are bundled, so nothing loads from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.5.1, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.6.0, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
 the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -138,8 +138,11 @@ Under **Start from an existing specification**, upload an existing L3 specificat
     images, which transcribes only what it can read. This happens when you analyze, draft or start generation, and the
     result is marked "read from an image, verify". It needs a Claude connection that takes images: the hosted page,
     or the VS Code extension on VS Code 1.106 or later.
-  - Small, blurry or dense images, EMF/WMF pictures and images linked from Markdown aren't converted: they're marked
-    "Diagram only". The pictures are kept in memory only, so after reloading the page, upload the file again to read them.
+  - EMF/WMF drawings (typical of diagrams pasted from Visio or older Office) and embedded objects such as Visio
+    drawings (from the preview PowerPoint stores with them) are drawn on your machine with a bundled library
+    (rtf.js, MIT licence), their text labels taken exactly from the file, and then read like pictures.
+  - Small, blurry or dense images, drawings the library can't draw, and images linked from Markdown aren't
+    converted: they're marked "Diagram only". The pictures are kept in memory only, so after reloading the page, upload the file again to read them.
   - A converted diagram never gains boxes, arrows or labels. The phases ask you to confirm anything read from an image,
     and the final specification draws its own diagrams from its approved tables.
 - **Analyze baseline** (optional, one model call, no MCP tools) shows a **Baseline coverage** panel: 13 areas, from
