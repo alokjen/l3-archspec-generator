@@ -389,7 +389,13 @@
       n++;
       if (/^data:image\//i.test(src)) {
         let blob = null;
-        try { blob = await (await fetch(src)).blob(); } catch (e) { blob = null; }
+        try {   // decoded here rather than with fetch(), which the VS Code extension's security policy blocks
+          const m2 = src.match(/^data:(image\/[a-z0-9.+-]+)(;base64)?,(.*)$/is);
+          const raw = m2[2] ? atob(m2[3].replace(/\s+/g, "")) : decodeURIComponent(m2[3]);
+          const bytes = new Uint8Array(raw.length);
+          for (let k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k);
+          blob = new Blob([bytes], { type: m2[1].toLowerCase() });
+        } catch (e) { blob = null; }
         outParts.push(await images.add(blob, "in the document (image " + n + ")", alt));
       } else {
         linked++;
