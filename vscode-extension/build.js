@@ -39,6 +39,8 @@ const libs = {
   "jszip.min.js": "node_modules/jszip/dist/jszip.min.js",
   "pdf.min.js": "node_modules/pdfjs-dist/build/pdf.min.js",
   "pdf.worker.min.js": "node_modules/pdfjs-dist/build/pdf.worker.min.js",
+  "EMFJS.bundle.min.js": "node_modules/rtf.js/dist/EMFJS.bundle.min.js",
+  "WMFJS.bundle.min.js": "node_modules/rtf.js/dist/WMFJS.bundle.min.js",
 };
 for (const [name, rel] of Object.entries(libs)) {
   const src = path.join(ext, rel);

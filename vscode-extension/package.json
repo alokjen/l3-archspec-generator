@@ -2,7 +2,7 @@
   "name": "l3-archspec-generator",
   "displayName": "L3 Architecture Spec Generator",
   "description": "Generates L3 domain architecture specifications with the l3-domain-architecture-spec skill, using Claude models through GitHub Copilot.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "local-enterprise-architecture",
   "license": "UNLICENSED",
   "private": true,
@@ -79,6 +79,7 @@
     "jszip": "^3.10.1",
     "marked": "12.0.2",
     "mermaid": "^11.4.0",
-    "pdfjs-dist": "^3.11.174"
+    "pdfjs-dist": "^3.11.174",
+    "rtf.js": "^3.0.9"
   }
 }

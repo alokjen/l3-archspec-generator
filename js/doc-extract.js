@@ -71,16 +71,172 @@
   function newImageQueue() {
     const list = [];
     let skippedSmall = 0, skippedOver = 0, unsupported = 0;
-    async function add(blob, where, alt) {
-      if (!blob || !/^image\/(png|jpe?g|gif|bmp|webp)$/i.test(blob.type)) { unsupported++; return "[Image " + where + ": format can't be read (for example EMF or WMF); Diagram only]"; }
+    const vector = { drawn: 0, failed: 0, previews: 0 };
+    async function add(blob, where, alt, hint) {
+      if (!blob || !/^image\/(png|jpe?g|gif|bmp|webp)$/i.test(blob.type)) { unsupported++; return "[Image " + where + ": format can't be read; Diagram only]"; }
       const size = await imageSize(blob);
       if (size && (size.w < MIN_IMAGE_SIDE || size.h < MIN_IMAGE_SIDE)) { skippedSmall++; return "[Small image " + where + ": icon or logo, not read]"; }
       if (list.length >= MAX_IMAGES) { skippedOver++; return "[Image " + where + ": not read (more than " + MAX_IMAGES + " images in this document); Diagram only]"; }
       const id = "IMG-" + (list.length + 1);
-      list.push({ id, where, alt: oneLine(alt || ""), blob: await scaleToPng(blob) });
+      list.push({ id, where, alt: oneLine(alt || ""), hint: (hint || []).slice(0, 80), blob: await scaleToPng(blob) });
       return "[IMAGE " + id + " " + where + (alt ? "; alt text: " + oneLine(alt) : "") + "]";
     }
-    return { list, add, stats: () => ({ skippedSmall, skippedOver, unsupported }) };
+    // A picture's bytes: EMF/WMF are drawn first; other formats are detected from their content, not the file name.
+    async function addBytes(u8, ext, where, alt) {
+      if (sniffMetafile(u8)) {
+        let r = null;
+        try { r = await metafileToPng(u8); } catch (e) { r = null; }
+        if (r && r.blob) { vector.drawn++; return add(r.blob, where + " (" + r.kind.toUpperCase() + " drawing)", alt, r.labels); }
+        vector.failed++;
+        const words = r && r.labels && r.labels.length ? "; text in it: " + r.labels.slice(0, 30).join(", ") : "";
+        return "[Image " + where + ": EMF/WMF drawing could not be drawn; Diagram only" + words + "]";
+      }
+      const magic = u8[0] === 0x89 && u8[1] === 0x50 ? "image/png" : u8[0] === 0xFF && u8[1] === 0xD8 ? "image/jpeg" : u8[0] === 0x47 && u8[1] === 0x49 ? "image/gif" : u8[0] === 0x42 && u8[1] === 0x4D ? "image/bmp" : "";
+      const mime = magic || { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", webp: "image/webp" }[(ext || "").toLowerCase()] || "application/octet-stream";
+      return add(new Blob([u8], { type: mime }), where, alt);
+    }
+    return { list, add, addBytes, vector, stats: () => ({ skippedSmall, skippedOver, unsupported }) };
+  }
+
+  // ---------- EMF / WMF pictures (common for diagrams pasted from Visio or older Office) ----------
+  // Browsers can't display these formats. They are drawn with the bundled EMFJS/WMFJS libraries (rtf.js, MIT),
+  // with two corrections: nested frames the library sizes wrongly are unwrapped, and EMF text, which the library
+  // doesn't draw, is added from the file's own text records. The exact labels are also returned, as a hint.
+  function sniffMetafile(u8) {
+    if (u8.length < 44) return "";
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    if (dv.getUint32(0, true) === 1 && dv.getUint32(40, true) === 0x464D4520) return "emf";      // " EMF" signature
+    if (dv.getUint32(0, true) === 0x9AC6CDD7) return "wmf";                                       // placeable WMF
+    const t = dv.getUint16(0, true);
+    if ((t === 1 || t === 2) && dv.getUint16(2, true) === 9) return "wmf";                          // standard WMF header
+    return "";
+  }
+  // Text records with their position, font height and alignment, in the same coordinates the library draws in.
+  // EMF: logical coordinates mapped through the window/viewport (the library draws shapes in device units).
+  function emfText(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const fonts = {}, out = [];
+    let off = 0, height = 0, align = 0, wox = 0, woy = 0, wex = 1, wey = 1, vox = 0, voy = 0, vex = 1, vey = 1, mapped = false;
+    while (off + 8 <= u8.length) {
+      const type = dv.getUint32(off, true), size = dv.getUint32(off + 4, true);
+      if (size < 8 || off + size > u8.length) break;
+      try {
+        if (type === 9) { wex = dv.getInt32(off + 8, true) || 1; wey = dv.getInt32(off + 12, true) || 1; mapped = true; }
+        else if (type === 10) { wox = dv.getInt32(off + 8, true); woy = dv.getInt32(off + 12, true); }
+        else if (type === 11) { vex = dv.getInt32(off + 8, true) || 1; vey = dv.getInt32(off + 12, true) || 1; mapped = true; }
+        else if (type === 12) { vox = dv.getInt32(off + 8, true); voy = dv.getInt32(off + 12, true); }
+        else if (type === 22) align = dv.getUint32(off + 8, true);
+        else if (type === 82) fonts[dv.getUint32(off + 8, true)] = Math.abs(dv.getInt32(off + 12, true));        // EXTCREATEFONTINDIRECTW
+        else if (type === 37) { const h = dv.getUint32(off + 8, true); if (fonts[h] !== undefined) height = fonts[h]; }  // SELECTOBJECT
+        else if (type === 84 || type === 83) {                                                                   // EXTTEXTOUTW / A
+          const t = off + 36, x = dv.getInt32(t, true), y = dv.getInt32(t + 4, true);
+          const n = dv.getUint32(t + 8, true), so = dv.getUint32(t + 12, true);
+          let str = "";
+          if (type === 84) for (let k = 0; k < n; k++) str += String.fromCharCode(dv.getUint16(off + so + k * 2, true));
+          else for (let k = 0; k < n; k++) str += String.fromCharCode(u8[off + so + k]);
+          str = str.replace(/[\u0000-\u001f]/g, "").trim();
+          const sx = mapped ? vex / wex : 1, sy = mapped ? vey / wey : 1;
+          if (str) out.push({ s: str, x: (x - wox) * sx + vox, y: (y - woy) * sy + voy, h: Math.abs((height || 12) * sy), align });
+        }
+      } catch (e) { /* malformed record: skip */ }
+      if (type === 14) break;      // EMR_EOF
+      off += size;
+    }
+    return out;
+  }
+  // WMF: logical coordinates, which is what the library draws in.
+  function wmfText(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let off = dv.getUint32(0, true) === 0x9AC6CDD7 ? 22 : 0;
+    off += dv.getUint16(off + 2, true) * 2;                    // skip the standard header (size in words)
+    const slots = [], out = [];
+    let height = 0, align = 0;
+    const CREATE = new Set([0x02FA, 0x02FB, 0x02FC, 0x00F7, 0x01F9, 0x0142, 0x06FF]);
+    const latin = (p, n) => { let s = ""; for (let k = 0; k < n; k++) s += String.fromCharCode(u8[p + k]); return s; };
+    while (off + 6 <= u8.length) {
+      const size = dv.getUint32(off, true) * 2, fn = dv.getUint16(off + 4, true), p = off + 6;
+      if (size < 6 || off + size > u8.length || fn === 0) break;
+      try {
+        if (CREATE.has(fn)) {
+          let slot = slots.indexOf(null); if (slot < 0) slot = slots.length;
+          slots[slot] = fn === 0x02FB ? { font: Math.abs(dv.getInt16(p, true)) } : {};
+        } else if (fn === 0x01F0) slots[dv.getUint16(p, true)] = null;
+        else if (fn === 0x012D) { const o = slots[dv.getUint16(p, true)]; if (o && o.font !== undefined) height = o.font; }
+        else if (fn === 0x012E) align = dv.getUint16(p, true);
+        else if (fn === 0x0521) {                                                    // TEXTOUT
+          const n = dv.getInt16(p, true), sp = p + 2, after = sp + n + (n % 2);
+          out.push({ s: latin(sp, n), y: dv.getInt16(after, true), x: dv.getInt16(after + 2, true), h: height || 12, align });
+        } else if (fn === 0x0A32) {                                                  // EXTTEXTOUT
+          const y = dv.getInt16(p, true), x = dv.getInt16(p + 2, true), n = dv.getInt16(p + 4, true), opts = dv.getUint16(p + 6, true);
+          const sp = p + 8 + (opts & 0x0006 ? 8 : 0);
+          out.push({ s: latin(sp, n), x, y, h: height || 12, align });
+        }
+      } catch (e) { /* malformed record: skip */ }
+      off += size;
+    }
+    return out.map((t) => Object.assign(t, { s: t.s.replace(/[\u0000-\u001f]/g, "").trim() })).filter((t) => t.s);
+  }
+  async function metafileToPng(u8) {
+    const kind = sniffMetafile(u8);
+    if (!kind) return null;
+    if (kind === "emf") await loadScript("l3-lib-emfjs", () => !!window.EMFJS);
+    else await loadScript("l3-lib-wmfjs", () => !!window.WMFJS);
+    const lib = kind === "emf" ? window.EMFJS : window.WMFJS;
+    try { lib.loggingEnabled(false); } catch (e) { /* older build */ }
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let w = 1000, h = 1000;
+    if (kind === "emf") { w = Math.max(1, dv.getInt32(16, true) - dv.getInt32(8, true)); h = Math.max(1, dv.getInt32(20, true) - dv.getInt32(12, true)); }
+    else if (dv.getUint32(0, true) === 0x9AC6CDD7) { w = Math.max(1, dv.getInt16(10, true) - dv.getInt16(6, true)); h = Math.max(1, dv.getInt16(12, true) - dv.getInt16(8, true)); }
+    const buf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+    const svg = new lib.Renderer(buf).render({ width: w + "px", height: h + "px", wExt: w, hExt: h, xExt: w, yExt: h, mapMode: 8 });
+    const NS = "http://www.w3.org/2000/svg";
+    // Unwrap nested <svg> frames into groups, so nothing is clipped by their (often wrong) sizes.
+    let nested;
+    while ((nested = svg.querySelector("svg svg"))) {
+      const g = document.createElementNS(NS, "g");
+      while (nested.firstChild) g.appendChild(nested.firstChild);
+      nested.replaceWith(g);
+    }
+    // Text: placed from the file's own records (the library leaves EMF text out and sizes WMF text unreliably).
+    const labels = [];
+    const texts = kind === "emf" ? emfText(u8) : wmfText(u8);
+    const minFont = 0.018 * Math.max(w, h);      // labels too small to read at the drawing's scale are enlarged
+    if (texts.length) {
+      svg.querySelectorAll("text").forEach((t) => t.remove());
+      texts.forEach((t) => {
+        const el = document.createElementNS(NS, "text");
+        const hz = t.align & 6, vt = t.align & 24;                   // TA_CENTER 6 / TA_RIGHT 2; TA_BASELINE 24 / TA_BOTTOM 8
+        el.setAttribute("x", t.x); el.setAttribute("y", t.y); el.setAttribute("font-size", Math.max(minFont, t.h));
+        el.setAttribute("text-anchor", hz === 6 ? "middle" : hz === 2 ? "end" : "start");
+        el.setAttribute("dominant-baseline", vt === 24 ? "alphabetic" : vt === 8 ? "text-after-edge" : "hanging");
+        el.setAttribute("font-family", "Arial, sans-serif"); el.setAttribute("fill", "#000");
+        el.textContent = t.s; svg.appendChild(el); labels.push(t.s);
+      });
+    } else {
+      svg.querySelectorAll("text").forEach((t) => { const s = oneLine(t.textContent); if (s) labels.push(s); });
+    }
+    // Size the picture to what was actually drawn.
+    const host = document.createElement("div");
+    host.style.cssText = "position:absolute;left:-10000px;top:0;visibility:hidden";
+    svg.removeAttribute("width"); svg.removeAttribute("height"); svg.removeAttribute("viewBox");
+    svg.setAttribute("xmlns", NS); svg.setAttribute("width", "4000"); svg.setAttribute("height", "4000");
+    host.appendChild(svg); document.body.appendChild(host);
+    let bb;
+    try { bb = svg.getBBox(); } finally { host.remove(); }
+    if (!bb || bb.width < 2 || bb.height < 2) return { blob: null, labels, kind };
+    const pad = Math.max(bb.width, bb.height) * 0.03;
+    svg.setAttribute("viewBox", [bb.x - pad, bb.y - pad, bb.width + 2 * pad, bb.height + 2 * pad].join(" "));
+    const k = MAX_IMAGE_SIDE / Math.max(bb.width + 2 * pad, bb.height + 2 * pad);
+    const pw = Math.max(1, Math.round((bb.width + 2 * pad) * k)), ph = Math.max(1, Math.round((bb.height + 2 * pad) * k));
+    svg.setAttribute("width", pw); svg.setAttribute("height", ph); svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }));
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("draw failed")); i.src = url; });
+      const c = document.createElement("canvas"); c.width = pw; c.height = ph;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, pw, ph); g.drawImage(img, 0, 0, pw, ph);
+      const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+      return { blob, labels, kind };
+    } finally { URL.revokeObjectURL(url); }
   }
 
   // ---------- PowerPoint ----------
@@ -285,19 +441,28 @@
             } else if (/chart/i.test(uri)) {
               const t = await chartTable(zip, slideRels, el).catch(() => null);
               if (t) { stats.charts++; body.push("", t, ""); } else { stats.other++; body.push("[Chart: data not readable; Diagram only]"); }
+            } else if (/\/ole$/i.test(uri) || desc(el, "oleObj").length) {
+              // Embedded object (for example a Visio drawing): read the preview picture Office stores with it.
+              const ole = desc(el, "oleObj")[0];
+              const prog = oneLine((ole && ole.getAttribute("progId")) || "object").replace(/\.\d+$/, "");
+              const blip = desc(el, "blip")[0];
+              const rel = blip && slideRels[rAttr(blip, "embed")];
+              const media = rel && !rel.external && zip.file(rel.target);
+              if (media) { images.vector.previews++; body.push(await images.addBytes(await media.async("uint8array"), (rel.target.match(/\.([a-z0-9]+)$/i) || [])[1], "on slide " + (n + 1) + " (preview of an embedded " + prog + " object)", "")); }
+              else { stats.other++; body.push("[Embedded " + prog + " object on slide " + (n + 1) + ": no preview picture; Diagram only]"); }
             } else { stats.other++; body.push("[Embedded object: not readable; Diagram only]"); }
           } else if (name === "pic") {
             const pr = desc(el, "cNvPr")[0];
             const blip = desc(el, "blip")[0];
             const rel = blip && slideRels[rAttr(blip, "embed")];
             const media = rel && !rel.external && zip.file(rel.target);
-            let blob = null;
-            if (media) {
-              const ext = (rel.target.match(/\.([a-z0-9]+)$/i) || [])[1] || "";
-              const mime = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", webp: "image/webp" }[ext.toLowerCase()] || "application/octet-stream";
-              blob = new Blob([await media.async("uint8array")], { type: mime });
-            }
-            body.push(await images.add(blob, "on slide " + (n + 1), pr && pr.getAttribute("descr")));
+            const alt = pr && pr.getAttribute("descr");
+            if (media) body.push(await images.addBytes(await media.async("uint8array"), (rel.target.match(/\.([a-z0-9]+)$/i) || [])[1], "on slide " + (n + 1), alt));
+            else body.push(await images.add(null, "on slide " + (n + 1), alt));
+          } else if (name === "AlternateContent") {
+            // Office wraps newer content in a choice with a fallback: read the choice, else the fallback.
+            const pick = kid(el, "Choice") || kid(el, "Fallback");
+            if (pick) await walk(pick);
           }
         }
       }
@@ -389,7 +554,13 @@
       n++;
       if (/^data:image\//i.test(src)) {
         let blob = null;
-        try { blob = await (await fetch(src)).blob(); } catch (e) { blob = null; }
+        try {   // decoded here rather than with fetch(), which the VS Code extension's security policy blocks
+          const m2 = src.match(/^data:(image\/[a-z0-9.+-]+)(;base64)?,(.*)$/is);
+          const raw = m2[2] ? atob(m2[3].replace(/\s+/g, "")) : decodeURIComponent(m2[3]);
+          const bytes = new Uint8Array(raw.length);
+          for (let k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k);
+          blob = new Blob([bytes], { type: m2[1].toLowerCase() });
+        } catch (e) { blob = null; }
         outParts.push(await images.add(blob, "in the document (image " + n + ")", alt));
       } else {
         linked++;
@@ -419,7 +590,8 @@
   }
   function finish(file, r, images) {
     const s = images.stats();
-    const d = Object.assign({ images: images.list.length, unreadable: (r.diagrams.unreadable || 0) + s.unsupported + s.skippedOver }, r.diagrams);
+    const d = Object.assign({ images: images.list.length, unreadable: (r.diagrams.unreadable || 0) + s.unsupported + s.skippedOver + images.vector.failed,
+      vectorDrawn: images.vector.drawn, oleObjects: images.vector.previews }, r.diagrams);
     const warnings = (r.warnings || []).slice();
     const base = file.name.replace(/\.[^.]+$/, "");
     if (/^(untitled|document\s*\d*|presentation\s*\d*|microsoft (word|powerpoint) - .*)$/i.test(r.title || "")) r.title = "";

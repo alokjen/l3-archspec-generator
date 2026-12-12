@@ -13,6 +13,9 @@ const CDN_TO_VENDOR = [
   [/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/jszip\/[^"']+\/jszip\.min\.js/, "vendor/jszip.min.js"],
   [/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/[^"']+\/pdf\.worker\.min\.js/, "vendor/pdf.worker.min.js"],
   [/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/[^"']+\/pdf\.min\.js/, "vendor/pdf.min.js"],
+  // Loaded on demand to draw EMF/WMF pictures from PowerPoint baselines.
+  [/https:\/\/cdn\.jsdelivr\.net\/npm\/rtf\.js@[^"']+\/dist\/EMFJS\.bundle\.min\.js/, "vendor/EMFJS.bundle.min.js"],
+  [/https:\/\/cdn\.jsdelivr\.net\/npm\/rtf\.js@[^"']+\/dist\/WMFJS\.bundle\.min\.js/, "vendor/WMFJS.bundle.min.js"],
 ];
 
 function safeJson(value) {
