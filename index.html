@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 <!-- Loaded only when a PowerPoint or PDF baseline is uploaded (js/doc-extract.js). -->
+<!-- JSZip is also used for Word, Excel and AppInfo files. -->
 <meta name="l3-lib-jszip" content="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js">
 <meta name="l3-lib-pdfjs" content="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">
 <meta name="l3-lib-pdfjs-worker" content="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js">
@@ -46,7 +47,7 @@
     <!-- Intake form (Phase 0 input) -->
     <section id="intakeView" class="card">
       <h2>Architect context</h2>
-      <p class="hint">Fields marked <span class="req">*</span> are required before generation can start. Paste as much source material as you can — the skill will only use what you provide.</p>
+      <p class="hint">Fields marked <span class="req">*</span> are required before generation can start. Upload what you already have instead of typing it — the skill will only use what you provide.</p>
       <div id="sampleBar" class="sample-bar" hidden>
         <span>Want to try the page first? Fill the form with a fictional example.</span>
         <button id="loadSampleBtn" class="btn" type="button">Load sample data</button>
@@ -67,17 +68,8 @@
         </div>
       </fieldset>
       <fieldset class="baseline">
-        <legend>Fill the form from a Markdown file (optional)</legend>
-        <p class="hint">Instead of typing, upload a Markdown file with one <code>##</code> heading per field: L3 domain name, Parent L4 domain, Scope boundary, Business drivers, Stakeholders, Additional conventions, Document control, and Source material and domain knowledge (last). The form is filled from the file so you can review it, then click <strong>Start generation</strong>. Download the template to start.</p>
-        <div class="baseline-row">
-          <input id="intakeInput" type="file" accept=".md,.markdown,.txt">
-          <button id="templateBtn" class="btn btn-ghost" type="button">Download template</button>
-        </div>
-        <div id="importInfo" class="baseline-info" hidden></div>
-      </fieldset>
-      <fieldset class="baseline">
         <legend>Start from an existing specification (optional)</legend>
-        <p class="hint">Upload an existing L3 architecture specification to update it instead of starting from scratch: Markdown, PowerPoint (.pptx) or PDF. It's converted to text in your browser, and its diagrams are converted to Mermaid where they can be read. Click <strong>Analyze baseline</strong> to see what it covers and add what's missing, or <strong>Generate draft from baseline</strong> to see it as an L3 specification with every gap marked. Neither is required: the phases ask about anything still missing.</p>
+        <p class="hint">Upload an existing L3 architecture specification to update it instead of starting from scratch: Markdown, PowerPoint (.pptx) or PDF. It's converted to text in your browser, and its diagrams are converted to Mermaid where they can be read. Click <strong>Analyze baseline</strong> to see what it covers and add what's missing, or <strong>Generate draft from baseline</strong> to see it as an L3 specification with every gap marked. Neither is required: the phases ask about anything still missing. For decks, Word documents and notes that aren't an L3 specification, use <strong>Source material and domain knowledge</strong> below.</p>
         <details class="diag-how"><summary>How diagrams in an existing specification are converted</summary>
           <table>
             <tr><th>Diagram in the document</th><th>How it's converted</th><th>Reliability</th></tr>
@@ -109,7 +101,7 @@
             <div class="cov-head">
               <div>
                 <h3>Baseline coverage</h3>
-                <p class="hint">What the model found in the baseline (analyzed <span id="covWhen"></span>). Add what's missing in any area: your additions take precedence over the baseline, and MCP tools still come first where the skill requires them. Anything still missing is asked about in its phase.</p>
+                <p class="hint">What the model found in the baseline (analyzed <span id="covWhen"></span>). Add what's missing in any area: your additions take precedence over the baseline, and MCP tools still come first where the skill requires them. Anything still missing is asked about in its phase. Use these boxes for what the baseline never covered; changes since the baseline go in <strong>Source material and domain knowledge</strong> below.</p>
               </div>
             </div>
             <div class="cov-summary" id="covSummary"></div>
@@ -118,34 +110,95 @@
           </div>
         </div>
       </fieldset>
+      <fieldset class="baseline">
+        <legend>Fill the form from a Markdown file (optional)</legend>
+        <p class="hint">Instead of typing, upload a Markdown file with one <code>##</code> heading per field: L3 domain name, Parent L4 domain, Scope boundary, Business drivers, Stakeholders, Additional conventions, Document control, and Source material and domain knowledge (last). The form is filled from the file so you can review it, then click <strong>Start generation</strong>. Download the template to start.</p>
+        <div class="baseline-row">
+          <input id="intakeInput" type="file" accept=".md,.markdown,.txt">
+          <button id="templateBtn" class="btn btn-ghost" type="button">Download template</button>
+        </div>
+        <div id="importInfo" class="baseline-info" hidden></div>
+      </fieldset>
       <label id="autoAnswerWrap" class="auto-toggle" hidden>
         <input type="checkbox" id="autoAnswerChk" checked>
         <span><strong>Auto-answer the skill's questions</strong> (sample testing only). When a phase pauses, Claude answers as the fictional domain owner with specific values, never TBC, and the phase continues. Only available while the sample is loaded unchanged.</span>
       </label>
       <form id="intakeForm" novalidate>
+        <div id="modeBanner" class="mode-banner" hidden></div>
         <div class="grid2">
           <label>L3 domain name <span class="req">*</span>
-            <span class="hint">The domain this specification covers.</span>
+            <span class="hint"><span class="h-new">The domain this specification covers.</span><span class="h-upd">From the existing specification. Correct it only if the domain was renamed.</span></span>
             <input name="domainName" placeholder="e.g. Claims Management">
           </label>
           <label>Parent L4 domain <span class="req">*</span>
-            <span class="hint">The L4 domain this L3 domain belongs to.</span>
+            <span class="hint"><span class="h-new">The L4 domain this L3 domain belongs to.</span><span class="h-upd">From the existing specification. Correct it only if the domain moved.</span></span>
             <input name="parentL4" placeholder="e.g. Policy &amp; Claims Operations">
           </label>
         </div>
         <label>Scope boundary (in scope / out of scope) <span class="req req-b">*</span>
+          <span class="hint"><span class="h-new">What this domain covers and what it doesn't. Name neighbouring L3 domains for anything out of scope, so the specification can reference them.</span><span class="h-upd">Filled from the existing specification when you analyze it. Edit only if the scope has changed; the change is recorded in the change log.</span></span>
+          <span class="base-tag" data-for="scope" hidden></span>
           <textarea name="scope" rows="3"></textarea>
         </label>
         <label>Business drivers, strategic objectives, target-state horizon <span class="req req-b">*</span>
+          <span class="hint"><span class="h-new">Why the domain is changing. Number each driver (D1, D2…) and give a measurable target and date where you have one, so capability and application changes can be linked to them. End with the target-state horizon, for example 2026–2028.</span><span class="h-upd">Filled from the existing specification when you analyze it. Add new drivers, change targets, and delete any driver that no longer applies (it's recorded as retired in the change log). Number new drivers (D1, D2…) with a measurable target and date.</span></span>
+          <span class="base-tag" data-for="drivers" hidden></span>
           <textarea name="drivers" rows="3"></textarea>
         </label>
         <label>Stakeholders (domain owner, sponsor, key consumers)
+          <span class="hint"><span class="h-new">Domain owner, business sponsor (name and role), and the main consumers of the domain's capabilities.</span><span class="h-upd">Filled from the existing specification when you analyze it. Update anyone who has changed.</span></span>
+          <span class="base-tag" data-for="stakeholders" hidden></span>
           <textarea name="stakeholders" rows="2"></textarea>
         </label>
-        <label>Source material and domain knowledge <span class="req req-b">*</span>
-          <span class="hint">The L2 business capabilities in this L3 domain, application inventory, integrations, data entities, NFR baselines, roadmap, principles…</span>
-          <textarea name="sources" rows="10"></textarea>
-        </label>
+        <fieldset class="baseline src-area">
+          <legend>Source material and domain knowledge (optional)</legend>
+          <p class="hint what"><span class="h-new"><strong>What belongs here:</strong> the L2 business capabilities in this L3 domain, application inventory, integrations, data entities, NFR baselines, roadmap, principles…</span><span class="h-upd"><strong>What belongs here when updating:</strong> only what's changed since the existing specification: new or changed capabilities, applications, integrations, data, NFRs, roadmap and decisions. Everything else is kept from the baseline. Gaps in the baseline (things it never covered) go in the Baseline coverage panel above.</span></p>
+          <p class="hint">Don't type what's already written down. Upload what you have, and the tool builds this section for you, showing where every line came from. You review it, then add only what's in your head. Anything still missing is asked about in its phase.</p>
+
+          <div class="step"><span class="stepn">1</span><div class="stepbody">
+            <h3><span class="h-new">Upload what you already have</span><span class="h-upd">Upload documents about what's changing</span></h3>
+            <p class="hint">Decks (.pptx), Word documents (.docx), PDFs, Confluence pages (exported as Word, PDF or HTML), Markdown, and spreadsheets of applications (.xlsx, .csv). Several files at once. They're read in your browser; diagrams are converted as for an existing specification. Documents are kept in memory only, so after reloading the page, upload them again to rebuild.</p>
+            <div class="baseline-row">
+              <input id="srcInput" type="file" multiple accept=".pptx,.ppsx,.potx,.docx,.doc,.pdf,.md,.markdown,.txt,.html,.htm,.mht,.mhtml,.xlsx,.xlsm,.csv">
+              <button id="srcSampleBtn" class="btn btn-ghost" type="button" hidden>Use sample documents</button>
+            </div>
+            <ul id="srcDocList" class="doclist" hidden></ul>
+            <div class="later"><span class="hint" style="margin:0">Sources to add when they're ready:</span> <span class="chip-off" title="Knowledge OS isn't ready for domain data yet">Knowledge OS · application data</span> <span class="chip-off" title="AppInfo needs enriching with domain data">AppInfo · domain data</span></div>
+          </div></div>
+
+          <div class="step"><span class="stepn">2</span><div class="stepbody">
+            <h3>Applications <span class="muted">(optional)</span></h3>
+            <p class="hint">Paste rows straight from Excel (with or without a header row), or upload a spreadsheet above. Columns are matched by their headers in any order; other columns are kept as details. Only the name is needed: the ID comes from AppInfo.</p>
+            <textarea id="srcPaste" rows="2" placeholder="Paste rows from Excel here: Application, Owner, Platform, Lifecycle…"></textarea>
+            <div class="baseline-row"><button id="srcPasteBtn" class="btn btn-ghost" type="button">Add pasted rows</button></div>
+            <div class="apps-wrap"><table class="apps" id="srcAppsTbl" hidden><thead></thead><tbody></tbody></table></div>
+            <p id="srcColNote" class="hint" hidden></p>
+            <p id="srcBaseOnly" class="hint" hidden></p>
+          </div></div>
+
+          <div class="step"><span class="stepn">3</span><div class="stepbody">
+            <h3>Build source material</h3>
+            <p class="hint">Reads every document (one model call each), sorts what it finds into topics and tags each line with where it came from, then one more call checks for conflicts and what's missing. It never adds anything that isn't in your documents, and where two documents disagree it shows both for you to choose. No MCP tools are called.</p>
+            <div class="baseline-row"><button id="srcBuildBtn" class="btn btn-primary" type="button" disabled>Build source material</button><span id="srcBuildNote" class="hint" style="margin:0"></span></div>
+            <div id="srcStatus" class="stream" hidden><div class="spinner"></div><span></span></div>
+            <div id="srcReview" hidden>
+              <div class="rev-head">
+                <div><strong>Review what was found</strong> <span class="muted" id="srcRevCount"></span></div>
+                <div class="rev-legend"><span class="tag tag-src">from a document</span><span class="tag tag-app">AppInfo</span><span class="tag tag-conf">conflict</span><span class="tag tag-gap">not found</span></div>
+              </div>
+              <p class="hint">Untick anything wrong, click any line to edit it, settle the conflicts, and answer the gap questions you can. Leave a gap blank and its phase asks you later.</p>
+              <div id="srcTopics"></div>
+              <div class="baseline-row" style="margin-top:12px"><button id="srcUseBtn" class="btn btn-primary" type="button">Add to the form</button><span class="hint" style="margin:0" id="srcUseNote"></span></div>
+            </div>
+          </div></div>
+
+          <div class="step"><span class="stepn">4</span><div class="stepbody">
+            <h3>Anything else you know</h3>
+            <p class="hint">The built material lands here with its sources. Edit it freely and add what only you know: decisions, intentions, context that isn't written down.</p>
+            <div id="srcOutlineBar" class="outline-bar"><span id="srcOutlineMsg"></span><button id="srcOutlineBtn" class="btn" type="button">Use an outline</button></div>
+            <textarea name="sources" rows="10" placeholder="Optional. Add only what your documents don't cover, for example decisions not yet written down."></textarea>
+          </div></div>
+        </fieldset>
         <label>Additional conventions
           <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, Wells Fargo Capability Model (WFCM) naming conventions, Markdown output, current application data and data classification from Knowledge OS, application IDs from Knowledge OS or the AppInfo spreadsheet (when uploaded), and NFRs from a matching enterprise NFR standards MCP tool (when available). Add anything else here, for example naming standards.</span>
           <input name="frameworks" placeholder="e.g. application IDs from the APM inventory">
@@ -153,13 +206,14 @@
         <fieldset>
           <legend>Document control</legend>
           <div class="grid4">
-            <label>Version <input name="version" placeholder="0.1"></label>
+            <label>Version <span class="base-tag" data-for="version" hidden></span><input name="version" placeholder="0.1"></label>
             <label>Author <input name="author"></label>
-            <label>Status <input name="status" placeholder="Draft"></label>
+            <label>Status <span class="base-tag" data-for="status" hidden></span><input name="status" placeholder="Draft"></label>
             <label>Reviewers <input name="reviewers"></label>
           </div>
         </fieldset>
         <div id="intakeError" class="alert alert-stop" hidden></div>
+        <div id="startWarn" class="start-warn" hidden></div>
         <div class="actions">
           <button class="btn btn-primary" type="submit">Start generation</button>
         </div>
@@ -267,6 +321,7 @@
 <script src="js/intake-template.js"></script>
 <script src="js/doc-extract.js"></script>
 <script src="js/appinfo.js"></script>
+<script src="js/sources.js"></script>
 <script src="js/phases.js"></script>
 <script src="js/app.js"></script>
 </body>

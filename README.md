@@ -20,6 +20,7 @@ l3-archspec-generator/
 ├── js/intake-template.js   The template for the page's Download template button (generated)
 ├── js/doc-extract.js       Converts PowerPoint and PDF baselines to text in the browser
 ├── js/appinfo.js           Reads the AppInfo spreadsheet and provides the model's appinfo_lookup tool
+├── js/sources.js           Builds Source material from uploaded documents (readers, review, outline)
 ├── samples/claims-management/  Test input: form values, source material, test notes, baseline-spec-v1.0.md
 │                           (an out-of-date spec for testing update mode) and sample.js (generated)
 └── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot
@@ -28,12 +29,12 @@ l3-archspec-generator/
 
 ## How it works
 
-1. **Architect context.** The architect fills in the L3 domain name (the domain being specified),
-   its parent L4 domain, scope, business drivers, stakeholders, source material and any additional
-   conventions. Optionally, an existing
-   specification can be uploaded as a baseline to update (see "Updating an existing specification").
-   Instead of typing, the architect can fill the form from a Markdown file (see "Filling the form from a Markdown file").
-2. **Input gate.** If the L3 domain name, parent L4 domain, scope, drivers or source material is missing,
+1. **Architect context.** The form, top to bottom: the AppInfo spreadsheet (optional), an existing
+   specification to update (optional, see "Updating an existing specification"), filling the form from a Markdown
+   file (optional), then the L3 domain name (the domain being specified), its parent L4 domain, scope, business
+   drivers, stakeholders, source material (optional, see "Building source material from your documents") and any
+   additional conventions.
+2. **Input gate.** If the L3 domain name, parent L4 domain, scope or drivers is missing,
    generation stops before anything is sent to Claude and lists exactly what is needed. With a baseline
    attached, only the L3 domain name and parent L4 domain are required.
 3. **Phase-by-phase generation.** For each phase (0 Intake → 8 Validation) the page sends
@@ -55,7 +56,7 @@ l3-archspec-generator/
 For networks that can't reach claude.ai, `vscode-extension/` packages the same page as a VS Code extension.
 It opens the page in a VS Code tab and sends model requests to Claude models through GitHub Copilot
 (VS Code's Language Model API). The libraries are bundled, so nothing loads from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.7.2, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.8.0, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
 the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -127,6 +128,38 @@ application IDs:
   matching rows also prompt a question. The source of every App ID is stated under the application table.
 - The lookup needs a Claude connection (hosted page or VS Code); it isn't available in copy/paste mode.
 
+## Building source material from your documents
+
+**Source material and domain knowledge** is optional, and you don't have to type it. In four steps:
+
+1. **Upload what you already have**: decks (.pptx), Word (.docx), PDFs, Markdown, Confluence pages exported as Word
+   (.doc, which is HTML) or HTML, and application spreadsheets (.xlsx, .csv). Several at once; everything is read in
+   the browser, and diagrams in decks, PDFs and Markdown are converted as for an existing specification. Documents
+   are kept in memory only, so after reloading the page, upload them again to rebuild. Older binary `.doc`, `.ppt`
+   and `.xls` files must be saved in the newer format first.
+2. **Applications**: paste rows from Excel (tab-separated, or comma-separated with quoted values), or upload a
+   spreadsheet. Columns are matched by their headers in any order (application, ID, owner, platform or hosting,
+   lifecycle or status); other columns are kept as details. Without a header row, columns are read in that order.
+   IDs come from the AppInfo spreadsheet when it's uploaded.
+3. **Build source material**: one model call per document (default model tier) lists what it states by topic, each
+   line tagged with its document and where in it; one more call (complex tier) finds conflicts between documents or
+   with the application list, and the most important facts no document covers. No MCP tools are called, and nothing
+   is added that isn't in a document. You review it: untick lines, edit them, choose between conflicting values (or
+   leave them for the phase to ask) and answer the gap questions you can. **Add to the form** puts it in the box as
+   Markdown, with sources kept, closed by a marker line; your own notes stay below it under "Added by the architect"
+   and are never overwritten when you add again.
+4. **Anything else you know**: type into the box, or click **Use an outline** for 11 headings (the same as the
+   Markdown template's). Empty headings are removed when generation starts.
+
+If you build but don't add the result to the form, or change the review after adding it, **Start generation** asks
+first. When updating an existing specification, lines are compared with it and marked New, Changed (with what the
+baseline said) or Same; only new and changed lines are added, gaps the baseline answers are shown as answered, and
+gaps it also lacks point to the Baseline coverage panel. The Applications table gets a "vs baseline" column, and
+baseline applications missing from your list are kept and asked about in Phase 4. The skill's "Source material built
+from the architect's documents" section defines how the phases read the tags and markers.
+
+Knowledge OS and an AppInfo spreadsheet enriched with domain data will be added as sources when they're ready.
+
 ## Filling the form from a Markdown file
 
 Under **Fill the form from a Markdown file**, upload a Markdown file instead of typing into the form. Click
@@ -182,9 +215,14 @@ Under **Start from an existing specification**, upload an existing L3 specificat
 - **An existing specification is rarely complete.** The skill takes only what the baseline actually states, and in
   each phase asks you about anything missing, vague, contradictory or only shown in a diagram it couldn't read.
 
-- Only the L3 domain and parent L4 domain are required. Both are pre-filled from the baseline: from its Document
-  Control table, a "Parent L4 domain:" line, its title or prose such as "within the … L4 domain". The page says
-  which fields it filled and asks for any it couldn't find; values you've typed are never overwritten.
+- Only the L3 domain and parent L4 domain are required. Both are pre-filled from the baseline when it's uploaded:
+  from its Document Control table, a "Parent L4 domain:" line, its title or prose such as "within the … L4 domain".
+  **Analyze baseline** also fills the scope, drivers, stakeholders, author and reviewers from it, proposes the next
+  major version and status Draft, and tags each "From the baseline" (or "Changed from the baseline" once edited).
+  Values you've typed are never overwritten. The field descriptions switch to update mode: change only what's
+  different. A baseline driver you delete from the drivers field is recorded as retired in the change log.
+- Use the Baseline coverage panel for what the baseline never covered, and Source material for what has changed
+  since it.
 - Each phase starts from the baseline's matching section and updates it. Precedence: MCP tools where the skill
   makes them the first source (Knowledge OS, enterprise NFR standards), then your new input, then the baseline.
 - Existing IDs are kept, nothing is dropped silently, and the Validation phase adds **Appendix D: Change Log**.
@@ -196,6 +234,10 @@ The skill's "Updating an existing specification" section defines these rules.
 `samples/claims-management/` holds a fictional Claims Management domain, including `baseline-spec-v1.0.md`, an out-of-date earlier version for testing update mode (**Use sample baseline**):
 `form-values.md` lists what to type into each field, plus test notes describing what the finished
 specification should contain. The sample is complete, so no phase should stop for missing input. `claims-source-material.md` is the source material; **Load sample data** puts it straight into the source material box.
+**Use sample documents** (in the Source material section) loads the same material split the way an architect's
+documents usually are: a Markdown write-up, a Confluence page exported as HTML and an application spreadsheet (.csv)
+with its columns in its own order. The spreadsheet gives a different extended-support date for ClaimCenter v8 on
+purpose, so the conflict check can be seen. `scripts/build-sample.js` generates them.
 
 The quickest way to test is the **Load sample data** button at the top of the form. It fills every
 field, including the source material box. While the sample is loaded unchanged, the form also shows **Auto-answer the skill's questions**

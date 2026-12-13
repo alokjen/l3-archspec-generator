@@ -71,8 +71,20 @@ If the architect supplies an existing L3 architecture specification as a baselin
 - Keep the baseline's identifiers (capability, application, NFR and use case IDs) for items that carry forward. Give new items new IDs that do not reuse retired ones. Exception: where Knowledge OS or the AppInfo spreadsheet gives an official application ID for an application, it replaces the baseline's local ID; record the change in the change log.
 - Never drop baseline content silently. Record anything that no longer applies (for example a retired application) as removed. If it is unclear whether an item still applies, ask.
 - Bring the baseline into this skill's output structure and current standards (for example TIME dispositions, and capability IDs with no WFCM IDs) where it differs, and record the restructuring in the change log.
+- **Form fields filled from the baseline.** The architect's scope, drivers, stakeholders and document control may have been pre-filled from the baseline and then edited. A baseline driver that is no longer in the drivers the architect supplied was deleted on purpose: record it as Retired in the change log, without asking.
 - Document Control: use the version the architect gives; otherwise propose the next version after the baseline's and ask for confirmation.
 - Add Appendix D: Change Log, a table: Section | Change (Added / Updated / Removed) | Description | Source (architect, MCP tool name, or standards alignment).
+
+### Source material built from the architect's documents
+
+The architect's source material may have been built by a tool from documents they uploaded (decks, Word documents, PDFs, Confluence pages, application spreadsheets), and reviewed by them before it was sent. It is architect input, with these conventions:
+
+- A line ending in `(source: <document>, <where>)` states what that document says. Treat it as the architect's input and cite the document as its source. `; edited by the architect` means the architect corrected it; `; the architect chose this over …` means two documents disagreed and the architect chose this one.
+- `[Conflict, ask the architect: …]`: two documents disagree and the architect hasn't chosen. Ask before using either value.
+- `[Not found in documents: …]`: nothing in the documents covers it. Ask, unless other input or an MCP tool where this skill makes one the first source covers it.
+- An application table may give `[Look up: Knowledge OS, then AppInfo]`, `[Not in AppInfo: ask the architect]` or similar for application IDs: follow the Application IDs standard.
+- When updating an existing specification: `[New]` and `[Changed] …; Baseline: …` mark what differs from the baseline, and lines the same as the baseline are left out because the baseline already has them. `[In the baseline, not in the architect's list: …]` lists applications to keep from the baseline: ask in Phase 4 whether they still exist.
+- Headings with nothing under them, and the outline's guidance comments, carry no information.
 
 ### Baseline draft (on request)
 
@@ -93,7 +105,7 @@ Ask the architect for, and confirm receipt of:
 - L3 domain name (the domain this specification covers), its parent L4 domain, and the scope boundary (in scope / out of scope).
 - Business drivers, strategic objectives and the time horizon of the target state.
 - Stakeholders: domain owner, business sponsor, key consumers.
-- Source material they can share: existing capability maps, application inventory or CMDB extract, parent L4 domain architecture documents, data catalogues, NFR baselines, roadmaps, standards and architecture principles.
+- Source material they can share: existing capability maps, application inventory or CMDB extract, parent L4 domain architecture documents, data catalogues, NFR baselines, roadmaps, standards and architecture principles. Source material is optional: where none is supplied, ask for what each phase needs in that phase.
 - Any conventions in addition to the mandatory enterprise standards, such as naming standards. Do not ask which architecture framework, disposition model, capability model or document format to use: these are fixed by the Enterprise architecture standards.
 - Output destination. The format is always a Markdown document (see Enterprise architecture standards).
 - Document metadata: version, author, status, reviewers.
