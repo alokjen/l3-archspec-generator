@@ -22,6 +22,7 @@
     viewing: null,           // phase shown in main pane (null = intake form)
     started: false,
     autoAnswer: false,       // sample testing: Claude answers the skill's questions
+    src: null,               // Source material built from the architect's documents (js/sources.js)
     phases: PHASES.map(() => ({ status: "not_started", base: "", turns: [], parsed: null, approved: "" })),
   });
   let state = load() || freshState();
@@ -30,6 +31,7 @@
   const ATTACHMENTS_ENABLED = false;
   if (!ATTACHMENTS_ENABLED && state.files.length) { state.files = []; save(); }
   let sample = null, downloads = null, mode = "connecting"; // connecting | live | manual
+  let SRC = null;            // Source material builder (js/sources.js), created below
   let busy = false, abortCtl = null;
 
   function load() {
@@ -55,6 +57,7 @@
     c.className = "conn " + (sample ? "conn-ok" : "conn-manual");
     c.textContent = sample ? (window.L3_CONNECTED_LABEL || "Connected to Claude") : "Manual mode (copy / paste)";
     if (AI && AI.info()) renderAppinfo();
+    if (SRC) SRC.render();
     render();
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -86,8 +89,7 @@
     // With a baseline specification, only the domain names are required: the baseline covers the rest.
     const required = state.baseline ? REQUIRED.filter(([k]) => k === "domainName" || k === "parentL4") : REQUIRED;
     required.forEach(([k, label]) => { if (!meaningful(o[k])) { missing.push(label); $("intakeForm").elements[k].classList.add("invalid"); } });
-    const hasSource = state.baseline || meaningful(o.sources) || state.files.some((f) => meaningful(f.text));
-    if (!hasSource) { missing.push("Source material or domain knowledge"); $("intakeForm").elements.sources.classList.add("invalid"); }
+    // Source material is optional: the phases ask for anything it doesn't cover.
     return missing;
   }
 
@@ -113,6 +115,8 @@
   function renderBaseline() {
     const info = $("baselineInfo");
     $("intakeForm").classList.toggle("has-baseline", !!state.baseline);
+    renderBaseTags();
+    if (SRC) SRC.render();
     if (!state.baseline) { info.hidden = true; info.innerHTML = ""; renderBaselineTools(); return; }
     info.hidden = false;
     const filled = state.baseline.filled || [], missing = state.baseline.missing || [];
@@ -266,8 +270,8 @@
     const labels = { version: "Version", author: "Author", status: "Status", reviewers: "Reviewers" };
     IMPORT_FIELDS.forEach(([, k, label]) => { labels[k] = label; });
     const filled = keys.map((k) => labels[k] || k);
-    const required = state.baseline ? REQUIRED.filter(([k]) => k === "domainName" || k === "parentL4") : REQUIRED.concat([["sources", "Source material"]]);
-    const missing = required.filter(([k]) => !meaningful(f.elements[k].value) && !(k === "sources" && state.files.some((x) => meaningful(x.text)))).map(([, l]) => l);
+    const required = state.baseline ? REQUIRED.filter(([k]) => k === "domainName" || k === "parentL4") : REQUIRED;
+    const missing = required.filter(([k]) => !meaningful(f.elements[k].value)).map(([, l]) => l);
     info.innerHTML = "<span><strong>Filled from " + esc(name) + ":</strong> " + esc(filled.join(", ")) + "." +
       (parsed.extra.length ? "<br>Other sections added to the source material: " + parsed.extra.length + "." : "") +
       (missing.length ? "<br>Still required, please enter: " + esc(missing.join(", ")) + "." : "<br>All required fields are filled. Review the form, then start generation.") + "</span>";
@@ -426,7 +430,8 @@
       "Content marked [DIAGRAM …] was rebuilt from the document's diagrams and counts as found; say so in diagram_note (for one read from an image, add that it needs verifying). Content in [Diagram only …] or [Image …] markers was not readable: mention it in diagram_note and treat what it may contain as missing.",
       "Areas (id: name — what it needs):",
       COVERAGE_AREAS.map((a) => "- " + a.id + ": " + a.area + " — " + a.detail).join("\n"),
-      "Reply with ONLY a JSON object, no prose: {\"areas\":[{\"id\":\"<area id>\",\"status\":\"found|partial|vague|missing\",\"where\":\"<slides, pages or headings, or —>\",\"found\":[\"<short factual item, with counts where useful>\"],\"gaps\":[\"<what is missing or vague, specifically>\"],\"diagram_note\":\"<optional>\"}]}",
+      "Also copy these form values from the baseline, so the form can be filled from it: scope (in scope and out of scope), drivers (business drivers or objectives, one per line, with the target-state horizon if stated), stakeholders (domain owner, sponsor and consumers, one per line), version, status, author, reviewers. Copy them as stated, as plain text without Markdown tables; use an empty string for anything the baseline doesn't state. Never invent or complete them.",
+      "Reply with ONLY a JSON object, no prose: {\"areas\":[{\"id\":\"<area id>\",\"status\":\"found|partial|vague|missing\",\"where\":\"<slides, pages or headings, or —>\",\"found\":[\"<short factual item, with counts where useful>\"],\"gaps\":[\"<what is missing or vague, specifically>\"],\"diagram_note\":\"<optional>\"}],\"form\":{\"scope\":\"\",\"drivers\":\"\",\"stakeholders\":\"\",\"version\":\"\",\"status\":\"\",\"author\":\"\",\"reviewers\":\"\"}}",
       "Include every area id exactly once. Keep each item under 25 words and at most 5 items per list.",
       "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\">\n" + baselineText() + "\n</baseline_specification>",
     ].join("\n\n");
@@ -450,7 +455,9 @@
       await readDiagramImages(report);
       report("Analyzing the baseline… one model call, reading only what the document states (no MCP tools are called).");
       const res = await sample(coveragePrompt(), { modelTier: "complex", cache: false, hostTools: false });
-      state.baseline.coverage = normaliseCoverage(extractJson(res.text || ""));
+      const obj = extractJson(res.text || "");
+      state.baseline.coverage = normaliseCoverage(obj);
+      prefillFromBaseline(obj && obj.form);
       state.baseline.coverageAt = new Date().toLocaleString();
       state.baseline.additions = state.baseline.additions || {};
       status.hidden = true;
@@ -515,6 +522,47 @@
       const c = (l) => l.join("; ").replace(/\|/g, "/") || "—";
       return "| " + def.area + " | " + COV_LABEL[a.status] + " | " + a.where.replace(/\|/g, "/") + " | " + c(a.found) + " | " + c(a.gaps.concat(a.diagram_note ? [a.diagram_note] : [])) + " | " + (meaningful(adds[a.id]) ? "Yes" : "No") + " |";
     }).join("\n");
+  }
+
+  // ---- Update mode: fill the form from the baseline ----
+  // Only empty fields are filled, so nothing the architect typed is overwritten. The version is the next
+  // major version and the status Draft. Filled fields are tagged "From the baseline" until edited.
+  const PREFILL = ["scope", "drivers", "stakeholders", "author", "reviewers"];
+  function prefillFromBaseline(form) {
+    if (!form || typeof form !== "object" || !state.baseline) return;
+    const f = $("intakeForm"), pre = state.baseline.prefill = state.baseline.prefill || {};
+    const val = (k) => String(form[k] == null ? "" : form[k]).trim();
+    PREFILL.forEach((k) => {
+      const v = val(k);
+      if (!meaningful(v) || f.elements[k].value.trim()) return;
+      f.elements[k].value = v; f.elements[k].classList.remove("invalid"); pre[k] = v;
+    });
+    const ver = val("version"), m = ver.match(/^v?(\d+)(?:\.\d+)*$/i);
+    if (m && !f.elements.version.value.trim()) { f.elements.version.value = (+m[1] + 1) + ".0"; pre.version = f.elements.version.value; pre.versionWas = ver; }
+    if (!f.elements.status.value.trim()) { f.elements.status.value = "Draft"; pre.status = "Draft"; pre.statusWas = val("status"); }
+    state.intake = readForm(); save(); renderBaseTags();
+  }
+  function renderBaseTags() {
+    const pre = (state.baseline && state.baseline.prefill) || {}, f = $("intakeForm");
+    document.querySelectorAll("#intakeForm .base-tag").forEach((t) => {
+      const k = t.dataset.for, v = pre[k];
+      t.hidden = v == null;
+      if (v == null) return;
+      const same = f.elements[k].value.trim() === String(v).trim();
+      t.classList.toggle("changed", !same);
+      t.textContent = !same ? "Changed from the baseline"
+        : k === "version" ? "Proposed from the baseline" + (pre.versionWas ? ": " + pre.versionWas + " → " + v : "")
+        : k === "status" ? "Proposed" + (pre.statusWas ? " (baseline: " + pre.statusWas + ")" : "")
+        : "From the baseline";
+    });
+    const banner = $("modeBanner");
+    banner.hidden = !state.baseline;
+    if (state.baseline) {
+      banner.innerHTML = "<strong>Updating " + esc(state.baseline.name) + ".</strong> " + (Object.keys(pre).length
+        ? "Fields filled from it are tagged <em>From the baseline</em>: change only what's different; anything you leave is kept. "
+        : "Click <strong>Analyze baseline</strong> to fill the fields from it. ") +
+        "Things it never covered go in the Baseline coverage panel; changes since it go in Source material.";
+    }
   }
 
   // ---- Baseline draft: one call per section, only from the baseline ----
@@ -643,6 +691,7 @@
   // ---------- AppInfo spreadsheet (session only) ----------
   const AI = window.L3_APPINFO;
   function renderAppinfo() {
+    if (SRC) SRC.render();   // application IDs in the Applications table come from AppInfo
     const info = AI && AI.info();
     const box = $("appinfoInfo");
     box.classList.remove("ai-error");
@@ -685,6 +734,19 @@
   function phaseTools(ph) {
     if (!AI || !AI.info() || !live()) return null;
     return [AI.tool((query, r) => { ph.toolsUsed = (ph.toolsUsed || []).concat(["AppInfo lookup"]); })];
+  }
+
+  // ---------- Source material built from the architect's documents ----------
+  if (window.L3_SOURCES) {
+    SRC = window.L3_SOURCES.create({
+      state: () => state, save, live, sample: () => sample, imagesSupported, AI,
+      isUpdate: () => !!state.baseline,
+      baselineText, skill: () => SKILL, extractJson,
+      coverageGaps: () => ((state.baseline && state.baseline.coverage) || []).filter((a) => a.status !== "found").map((a) => ({ id: a.id, area: COVERAGE_AREAS.find((d) => d.id === a.id).area })),
+      areaName: (id) => (COVERAGE_AREAS.find((d) => d.id === id) || {}).area || "",
+      sourcesField: () => $("intakeForm").elements.sources,
+      fieldChanged: () => { state.intake = readForm(); save(); updateAutoToggle(); },
+    });
   }
 
   // ---------- Sample data ----------
@@ -730,6 +792,13 @@
   }
   function updateAutoToggle() { $("autoAnswerWrap").hidden = !isUnmodifiedSample(readForm()); }
   if (SAMPLE && SAMPLE.fields) { $("sampleBar").hidden = false; $("loadSampleBtn").onclick = loadSample; }
+  if (SAMPLE && SAMPLE.docs && SAMPLE.docs.length && SRC) {
+    $("srcSampleBtn").hidden = false;
+    $("srcSampleBtn").onclick = () => {
+      $("srcSampleBtn").disabled = true;
+      SRC.addFiles(SAMPLE.docs.map((d) => new File([d.text], d.name, { type: d.type || "text/plain" }))).finally(() => { $("srcSampleBtn").disabled = false; });
+    };
+  }
   if (SAMPLE && SAMPLE.baseline) {
     $("sampleBaselineBtn").hidden = false;
     $("sampleBaselineBtn").onclick = () => {
@@ -741,9 +810,11 @@
     };
   }
 
-  $("intakeForm").addEventListener("input", () => { state.intake = readForm(); save(); updateAutoToggle(); });
+  $("intakeForm").addEventListener("input", () => { state.intake = readForm(); save(); updateAutoToggle(); renderBaseTags(); });
   $("intakeForm").addEventListener("submit", (e) => {
     e.preventDefault();
+    // Built source material not added to the form (or changed since): ask first. Also tidies empty outline headings.
+    if (SRC && !SRC.preSubmit(() => $("intakeForm").requestSubmit())) return;
     const o = readForm(); state.intake = o;
     const missing = validateIntake(o);
     const err = $("intakeError");
@@ -757,8 +828,8 @@
     }
     err.hidden = true;
     // (Re)start from Phase 0 with the current context.
-    const files = state.files, baseline = state.baseline;
-    state = freshState(); state.intake = o; state.files = files; state.baseline = baseline; state.started = true;
+    const files = state.files, baseline = state.baseline, src = state.src;
+    state = freshState(); state.intake = o; state.files = files; state.baseline = baseline; state.src = src; state.started = true;
     state.autoAnswer = $("autoAnswerChk").checked && isUnmodifiedSample(o);
     state.viewing = 0; save();
     if (state.baseline && pendingImages().length && baselineImages.length && live()) {
@@ -818,7 +889,7 @@
       "Put diagrams in ```mermaid fenced blocks that follow the skill's diagram conventions and are syntactically valid.",
       "If tools are available to you (for example MCP tools for Knowledge OS, AppInfo or the enterprise NFR standards), use them as the skill requires: where the skill makes a tool the first source (Knowledge OS for current-state application data and data classification, Knowledge OS and then the AppInfo lookup for application IDs, the enterprise NFR standards for NFRs), use the tool first; otherwise use tools to look up what the architect has not supplied. Cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect. If a tool returns an error or does not respond within 2 minutes, do not call it again in this step: fall back to the architect's input for that data and note in the section that the tool was unavailable; where the architect's input does not provide the data, reply with STATUS: NEEDS_INPUT and ask for it rather than assuming.",
       extra,
-      state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently. The baseline may be incomplete" + (state.baseline.converted ? ", and here it was converted to text from a " + state.baseline.converted.kind + ": layout, diagrams, images and charts were not read" : "") + ". Use only what it actually states. Where it is missing, vague, ambiguous or contradictory for anything this phase needs, or where something is only referenced in a diagram, ask the architect (NEEDS_INPUT); never infer from slide or page titles alone, layout, or content you cannot see. [DIAGRAM …] blocks were rebuilt from the baseline's diagrams: use them as baseline content, cite the slide or page, and ask the architect to confirm anything read from an image or any unlabelled connection before relying on it. [Diagram only …] means a diagram could not be read. Draw this specification's own diagrams from its tables, not by copying the baseline's." + (p.id === 8 ? " SECTION must also contain '## Appendix D: Change Log' (table: Section | Change (Added / Updated / Removed) | Description | Source), covering every change from the baseline across all approved sections." : "") : "",
+      state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently. The baseline may be incomplete" + (state.baseline.converted ? ", and here it was converted to text from a " + state.baseline.converted.kind + ": layout, diagrams, images and charts were not read" : "") + ". Use only what it actually states. Where it is missing, vague, ambiguous or contradictory for anything this phase needs, or where something is only referenced in a diagram, ask the architect (NEEDS_INPUT); never infer from slide or page titles alone, layout, or content you cannot see. [DIAGRAM …] blocks were rebuilt from the baseline's diagrams: use them as baseline content, cite the slide or page, and ask the architect to confirm anything read from an image or any unlabelled connection before relying on it. [Diagram only …] means a diagram could not be read. Draw this specification's own diagrams from its tables, not by copying the baseline's." + (state.baseline.prefill && state.baseline.prefill.drivers != null ? " The Business drivers field was filled from the baseline and then edited by the architect: a baseline driver that is no longer in it was deleted on purpose, so record it as Retired in the change log without asking." : "") + (p.id === 8 ? " SECTION must also contain '## Appendix D: Change Log' (table: Section | Change (Added / Updated / Removed) | Description | Source), covering every change from the baseline across all approved sections." : "") : "",
       AI && AI.info() && live() ? "APPINFO: the architect uploaded their AppInfo spreadsheet (" + AI.info().rows.toLocaleString() + " applications). Use the appinfo_lookup tool for every application whose App ID you need and that Knowledge OS did not provide, by name or by any ID you have, following the skill's Application IDs standard. It returns app_id already chosen by the rule; when app_id is null the application has no official ID, so ask the architect for it; when several rows match, ask which one is meant." : "",
       state.autoAnswer ? "TEST RUN with fictional sample data: use NEEDS_INPUT only when a fact the section requires is completely missing. For edge cases, timing nuances, cross-references between sections and wording choices, choose the simplest reading consistent with the source material and earlier answers, state it in the section as a confirmed decision, and do not ask about it." : "",
       "</tool_protocol>",
@@ -1214,7 +1285,7 @@
   $("resetBtn").onclick = () => {
     if (!resetArmed) { resetArmed = true; $("resetBtn").textContent = "Click again to confirm"; setTimeout(() => { resetArmed = false; $("resetBtn").textContent = "Start over"; }, 3000); return; }
     if (abortCtl) abortCtl.abort();
-    state = freshState(); busy = false; save(); $("intakeForm").reset(); $("importInfo").hidden = true; if (AI) { AI.clear(); renderAppinfo(); } fillForm(); renderBaseline(); updateAutoToggle(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
+    state = freshState(); busy = false; save(); $("intakeForm").reset(); $("importInfo").hidden = true; if (AI) { AI.clear(); renderAppinfo(); } if (SRC) SRC.reset(); fillForm(); renderBaseline(); updateAutoToggle(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
   };
 
   if (!SKILL) {

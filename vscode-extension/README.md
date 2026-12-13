@@ -28,7 +28,7 @@ and **Download .md** all work as on the hosted version.
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.7.2 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.8.0 once it's installed.
 
 ## Use
 
@@ -36,6 +36,9 @@ and **Download .md** all work as on the hosted version.
 2. The first time the page calls a model, VS Code asks you to allow the extension to use GitHub Copilot's
    language models. Choose **Allow**.
 3. Fill in the form (or click **Load sample data**) and click **Start generation**.
+   Source material is optional: upload decks, Word documents, PDFs, Confluence exports and application
+   spreadsheets in its section and click **Build source material** to have it built from them (one model call per
+   document, no MCP tools), then review it and click **Add to the form**.
 
 The header shows which Copilot model is in use. To change it, run **L3 Spec Generator: Choose model**
 (Claude models are listed first), or set `l3spec.model` in Settings.
