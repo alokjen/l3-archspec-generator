@@ -2,3 +2,5 @@ node_modules/
 vscode-extension/media/vendor/
 vscode-extension/media/web/
 .DS_Store
+vscode-extension-preview/media/vendor/
+vscode-extension-preview/media/web/
