@@ -31,7 +31,8 @@ retire it; use it to trial extension changes before they go into `vscode-extensi
 - **Git:** always a feature branch and a pull request to `main` (repo `alokjen/l3-archspec-generator`, public and
   fine to stay public). Never push to `main`. The owner merges.
 - **Delivery routine for a real change** (do the parts you can, and list the rest for the owner):
-  1. Update code and docs (project README, extension README, skill if affected).
+  1. Update code and docs (project README, extension README, skill if affected). If the change alters a rule,
+     decision, layout, setting, test or open item described here, update this CLAUDE.md in the same pull request.
   2. Regenerate generated files (below) and run the tests.
   3. Rebuild the VSIX (`npm run package` in the extension folder); the built `.vsix` is committed.
   4. Feature branch, commit, pull request.
