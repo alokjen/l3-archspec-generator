@@ -25,7 +25,9 @@ l3-archspec-generator/
 │                           (an out-of-date spec for testing update mode) and sample.js (generated)
 ├── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot or Claude Code
 │   └── l3-archspec-generator.vsix   Ready-to-install extension package
-└── vscode-extension-preview/  A separate preview build of the extension, for trying changes before release
+├── vscode-extension-preview/  A separate preview build of the extension, for trying changes before release
+├── tests/vscode-extension/ Tests for the extension's two backends (fake claude, no model calls)
+└── CLAUDE.md               Working rules and decisions, read automatically by Claude Code in this folder
 ```
 
 ## How it works
