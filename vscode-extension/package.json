@@ -1,8 +1,8 @@
 {
   "name": "l3-archspec-generator",
   "displayName": "L3 Architecture Spec Generator",
-  "description": "Generates L3 domain architecture specifications with the l3-domain-architecture-spec skill, using Claude models through GitHub Copilot.",
-  "version": "0.8.0",
+  "description": "Generates L3 domain architecture specifications with the l3-domain-architecture-spec skill, using Claude through GitHub Copilot or Claude Code.",
+  "version": "0.9.0",
   "publisher": "local-enterprise-architecture",
   "license": "UNLICENSED",
   "private": true,
@@ -23,6 +23,11 @@
         "category": "L3 Spec Generator"
       },
       {
+        "command": "l3spec.selectBackend",
+        "title": "Choose backend (GitHub Copilot or Claude Code)",
+        "category": "L3 Spec Generator"
+      },
+      {
         "command": "l3spec.selectModel",
         "title": "Choose model",
         "category": "L3 Spec Generator"
@@ -36,10 +41,45 @@
     "configuration": {
       "title": "L3 Spec Generator",
       "properties": {
+        "l3spec.backend": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "copilot",
+            "claudeCode"
+          ],
+          "enumDescriptions": [
+            "GitHub Copilot when it offers a Claude model, otherwise Claude Code",
+            "Always GitHub Copilot (VS Code Language Model API)",
+            "Always Claude Code (the claude command)"
+          ],
+          "default": "auto",
+          "description": "Where model requests go."
+        },
+        "l3spec.claudeCode.model": {
+          "type": "string",
+          "default": "",
+          "description": "Claude Code model: an alias such as opus or sonnet, or a full model ID. Leave empty for Claude Code's default."
+        },
+        "l3spec.claudeCode.path": {
+          "type": "string",
+          "default": "",
+          "description": "Full path to the claude command, if it isn't found automatically (on PATH, in the usual install folders, or inside the Claude Code extension)."
+        },
+        "l3spec.copilotMcp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "With Claude Code, also use the MCP servers in GitHub Copilot's settings file (~/.copilot/mcp-config.json), so one file serves both backends. A server Claude Code already has under the same name is used instead."
+        },
+        "l3spec.copilotMcpConfig": {
+          "type": "string",
+          "default": "",
+          "description": "Path to GitHub Copilot's MCP settings file, if it isn't ~/.copilot/mcp-config.json (or $COPILOT_HOME/mcp-config.json)."
+        },
         "l3spec.model": {
           "type": "string",
           "default": "",
-          "description": "Copilot model to use (its id, family or name). Leave empty to use the first available Claude model. Use the 'L3 Spec Generator: Choose model' command to pick from the list."
+          "description": "GitHub Copilot model to use (its id, family or name). Leave empty to use the first available Claude model. Use the 'L3 Spec Generator: Choose model' command to pick from the list."
         },
         "l3spec.tools.enabled": {
           "type": "boolean",
@@ -52,7 +92,7 @@
             "type": "string"
           },
           "default": [],
-          "description": "Optional: only offer MCP tools whose names match one of these regular expressions (for example \"knowledge\" or \"nfr\"). Leave empty to offer all MCP tools."
+          "description": "Optional: only offer MCP tools (GitHub Copilot) or MCP servers (Claude Code) whose names match one of these regular expressions (for example \"knowledge\" or \"nfr\"). Leave empty to offer all."
         },
         "l3spec.tools.timeoutSeconds": {
           "type": "number",

@@ -1,26 +1,36 @@
 // L3 Architecture Spec Generator: VS Code extension host.
-// Opens the generator page in a webview tab and answers its model requests with
-// Claude models available through GitHub Copilot (VS Code Language Model API).
-// No request goes to claude.ai; nothing is loaded from public CDNs.
+// Opens the generator page in a webview tab and answers its model requests with either backend:
+// - GitHub Copilot: Claude models through VS Code's Language Model API (as the released extension does), or
+// - Claude Code: the claude command line in print mode (see claude-code.js).
+// l3spec.backend chooses; "auto" uses Copilot when it offers a Claude model, otherwise Claude Code.
+// Nothing is loaded from public CDNs.
 "use strict";
 const vscode = require("vscode");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { buildWebviewHtml } = require("./webview-html");
+const CC = require("./claude-code");
 
 const STATE_KEY = "l3spec.pageState";
 const MAX_TOOL_ROUNDS = 8;
 let output = null;
 function log(line) { if (!output) output = vscode.window.createOutputChannel("L3 Spec Generator"); output.appendLine("[" + new Date().toISOString() + "] " + line); }
 const MODEL_KEY = "l3spec.chosenModel";
+const CC_MODEL_KEY = "l3spec.claudeCodeModel";
 let panel = null;
 
 function activate(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("l3spec.open", () => openPanel(context)),
     vscode.commands.registerCommand("l3spec.selectModel", () => pickModel(context)),
-    vscode.commands.registerCommand("l3spec.showTools", () => showTools())
+    vscode.commands.registerCommand("l3spec.selectBackend", () => pickBackend(context)),
+    vscode.commands.registerCommand("l3spec.showTools", () => showTools(context)),
+    vscode.workspace.onDidChangeConfiguration(async (e) => {
+      if (!e.affectsConfiguration("l3spec")) return;
+      CC.closeAll("settings changed");
+      if (panel) panel.webview.html = await renderHtml(context, panel.webview);
+    })
   );
 }
 
@@ -47,16 +57,80 @@ async function resolveModel(context) {
   return model;
 }
 
+// ---------- Backend: GitHub Copilot or Claude Code ----------
+function backendSetting() { return vscode.workspace.getConfiguration("l3spec").get("backend") || "auto"; }
+function claudeCodeModel(context) {
+  return String(vscode.workspace.getConfiguration("l3spec").get("claudeCode.model") || context.globalState.get(CC_MODEL_KEY) || "").trim();
+}
+// Returns { kind: "copilot", model } or { kind: "claudeCode", claude, model }.
+async function resolveBackend(context) {
+  const pref = backendSetting();
+  const claudeCode = () => {
+    const claude = CC.findClaude();
+    if (!claude) {
+      const e = new Error("Claude Code was not found. Install Claude Code (the claude command), or set l3spec.claudeCode.path to it.");
+      e.code = "no_claude_code"; throw e;
+    }
+    return { kind: "claudeCode", claude, model: claudeCodeModel(context) };
+  };
+  if (pref === "claudeCode") return claudeCode();
+  if (pref === "copilot") return { kind: "copilot", model: await resolveModel(context) };
+  // auto: Copilot when it offers a Claude model (or a model was chosen), otherwise Claude Code.
+  let copilotErr;
+  try { return { kind: "copilot", model: await resolveModel(context) }; } catch (e) { copilotErr = e; }
+  try { return claudeCode(); } catch (e) {
+    const err = new Error("No model is available. GitHub Copilot: " + copilotErr.message + " Claude Code: " + e.message + " Run 'L3 Spec Generator: Choose backend' to pick one.");
+    err.code = "no_model"; throw err;
+  }
+}
+
+async function pickBackend(context) {
+  const cc = CC.findClaude();
+  let copilotNote = "";
+  try { copilotNote = (await resolveModel(context)).name; } catch (e) { copilotNote = "not available: " + e.message; }
+  const items = [
+    { label: "Automatic", description: "GitHub Copilot when it offers a Claude model, otherwise Claude Code", value: "auto" },
+    { label: "GitHub Copilot", description: copilotNote, value: "copilot" },
+    { label: "Claude Code", description: cc ? "found " + cc.where : "not found: install it or set l3spec.claudeCode.path", value: "claudeCode" },
+  ];
+  const choice = await vscode.window.showQuickPick(items, { placeHolder: "Where the L3 Spec Generator sends model requests (now: " + backendSetting() + ")" });
+  if (!choice) return;
+  await vscode.workspace.getConfiguration("l3spec").update("backend", choice.value, vscode.ConfigurationTarget.Global);
+  vscode.window.showInformationMessage("L3 Spec Generator will use: " + choice.label + ".");
+}
+
 async function pickModel(context) {
+  let backend = null;
+  try { backend = await resolveBackend(context); } catch (e) { /* fall through to Copilot's message */ }
+  if (backend && backend.kind === "claudeCode") {
+    const now = claudeCodeModel(context);
+    const items = [
+      { label: "Claude Code's default", description: "the model set in Claude Code", value: "" },
+      { label: "opus", description: "latest Opus model", value: "opus" },
+      { label: "sonnet", description: "latest Sonnet model", value: "sonnet" },
+      { label: "haiku", description: "latest Haiku model", value: "haiku" },
+      { label: "Enter a model name…", description: "for example a full model ID your Claude Code set-up allows", value: "?" },
+    ];
+    const choice = await vscode.window.showQuickPick(items, { placeHolder: "Claude Code model for the L3 Spec Generator (now: " + (now || "default") + ")" });
+    if (!choice) return;
+    let value = choice.value;
+    if (value === "?") { value = await vscode.window.showInputBox({ prompt: "Model name or ID for Claude Code", value: now }); if (value === undefined) return; }
+    if (vscode.workspace.getConfiguration("l3spec").get("claudeCode.model")) {
+      await vscode.workspace.getConfiguration("l3spec").update("claudeCode.model", value.trim(), vscode.ConfigurationTarget.Global);
+    } else await context.globalState.update(CC_MODEL_KEY, value.trim());
+    vscode.window.showInformationMessage("Claude Code will use " + (value.trim() || "its default model") + ".");
+    if (panel) panel.webview.html = await renderHtml(context, panel.webview);
+    return;
+  }
   const models = await vscode.lm.selectChatModels({ vendor: "copilot" });
   if (!models.length) { vscode.window.showWarningMessage("No GitHub Copilot models are available. Sign in to GitHub Copilot and try again."); return; }
   const items = models
     .map((m) => ({ label: m.name, description: m.family, detail: "id: " + m.id + (m.maxInputTokens ? " · max input " + m.maxInputTokens + " tokens" : ""), model: m }))
     .sort((a, b) => Number(/claude/i.test(b.label + b.description)) - Number(/claude/i.test(a.label + a.description)));
-  const choice = await vscode.window.showQuickPick(items, { placeHolder: "Model for the L3 Spec Generator (Claude models listed first)" });
+  const choice = await vscode.window.showQuickPick(items, { placeHolder: "Copilot model for the L3 Spec Generator (Claude models listed first)" });
   if (!choice) return;
   await context.globalState.update(MODEL_KEY, choice.model.id);
-  vscode.window.showInformationMessage("L3 Spec Generator will use " + describe(choice.model) + ".");
+  vscode.window.showInformationMessage("L3 Spec Generator will use " + describe(choice.model) + " through GitHub Copilot.");
   if (panel) panel.webview.html = await renderHtml(context, panel.webview);
 }
 
@@ -74,7 +148,16 @@ function selectTools() {
     .filter(isMcpTool)
     .filter((t) => !allow.length || allow.some((re) => re.test(t.name)));
 }
-async function showTools() {
+async function showTools(context) {
+  let backend = null;
+  try { backend = await resolveBackend(context); } catch (e) { /* show Copilot's list */ }
+  if (backend && backend.kind === "claudeCode") {
+    const list = CC.describeServers();
+    if (!list.length) { vscode.window.showWarningMessage("No MCP servers were found for Claude Code or in GitHub Copilot's ~/.copilot/mcp-config.json (or l3spec.tools settings exclude them). Add them with 'claude mcp add' or to the Copilot file, then try again."); return; }
+    list[0].notes.forEach((t) => log(t));
+    await vscode.window.showQuickPick(list.map((s) => ({ label: s.name, detail: "From " + s.source })), { placeHolder: list.length + " MCP servers Claude Code may use (read only list)" });
+    return;
+  }
   const tools = selectTools();
   if (!tools.length) {
     vscode.window.showWarningMessage("No MCP tools are available to the L3 Spec Generator. Start your MCP servers (run 'MCP: List Servers'), then try again.");
@@ -91,10 +174,17 @@ function resultText(result) {
 async function renderHtml(context, webview) {
   const media = vscode.Uri.joinPath(context.extensionUri, "media");
   const indexHtml = fs.readFileSync(path.join(context.extensionPath, "media", "web", "index.html"), "utf8");
-  let label = "Connected via GitHub Copilot";
-  try { label = "Copilot · " + (await resolveModel(context)).name; } catch (e) { label = "GitHub Copilot (no Claude model)"; }
-  const toolCount = selectTools().length;
-  label += " · " + toolCount + " MCP tool" + (toolCount === 1 ? "" : "s");
+  let label;
+  try {
+    const be = await resolveBackend(context);
+    if (be.kind === "copilot") {
+      const toolCount = selectTools().length;
+      label = "Copilot · " + be.model.name + " · " + toolCount + " MCP tool" + (toolCount === 1 ? "" : "s");
+    } else {
+      const n = CC.describeServers().length;
+      label = "Claude Code · " + (be.model || "default model") + " · " + n + " MCP server" + (n === 1 ? "" : "s");
+    }
+  } catch (e) { label = "No model available: run Choose backend"; }
   return buildWebviewHtml({
     indexHtml,
     toUri: (rel) => webview.asWebviewUri(vscode.Uri.joinPath(media, ...rel.split("/"))).toString(),
@@ -114,7 +204,7 @@ async function openPanel(context) {
   });
   panel.iconPath = new vscode.ThemeIcon("symbol-structure");
   const pending = new Map();
-  panel.onDidDispose(() => { pending.forEach((c) => c.cancel()); panel = null; }, null, context.subscriptions);
+  panel.onDidDispose(() => { pending.forEach((c) => c.cancel()); CC.closeAll("the page was closed"); panel = null; }, null, context.subscriptions);
   panel.webview.onDidReceiveMessage((msg) => handleMessage(context, msg, pending), null, context.subscriptions);
   panel.webview.html = await renderHtml(context, panel.webview);
 }
@@ -148,7 +238,8 @@ async function handleMessage(context, msg, pending) {
 }
 
 function errorCode(e) {
-  if (e && (e.code === "no_model" || e.code === "no_claude" || e.code === "images_unsupported")) return e.code;
+  if (e && (e.code === "no_model" || e.code === "no_claude" || e.code === "images_unsupported" || e.code === "no_claude_code" ||
+    e.code === "permission_denied" || e.code === "rate_limited" || e.code === "aborted")) return e.code === "no_claude_code" ? "no_model" : e.code;
   if (e && /image|vision|multimodal/i.test(String(e.message || "")) && /support|allow|invalid|enabled/i.test(String(e.message || ""))) return "images_unsupported";
   if (e instanceof vscode.LanguageModelError) {
     // Not "not_granted": that would switch the page to copy/paste mode. Show the error with Retry instead.
@@ -199,7 +290,17 @@ async function runModel(context, msg, pending) {
   pending.set(msg.id, cts);
   const toolsUsed = [];   // reported back to the page, shown on the phase
   try {
-    const model = await resolveModel(context);
+    const backend = await resolveBackend(context);
+    if (backend.kind === "claudeCode") {
+      const r = await CC.run({
+        claude: backend.claude, msg, model: backend.model, toolTimeoutMs: toolTimeoutMs(), maxRounds: maxToolRounds(),
+        post, log, token: cts.token, extensionPath: context.extensionPath,
+        callPageTool: (call) => callPageTool(msg.id, call, cts.token),
+      });
+      post({ type: "sampleDone", id: msg.id, text: r.text, model: r.model, toolsUsed: r.toolsUsed });
+      return;
+    }
+    const model = backend.model;
     const input = typeof msg.input === "string" ? [{ role: "user", content: msg.input }] : msg.input;
     const messages = input.map((m) => (m.role === "assistant"
       ? vscode.LanguageModelChatMessage.Assistant(String(m.content))
@@ -299,7 +400,7 @@ async function runModel(context, msg, pending) {
   } catch (e) {
     const code = errorCode(e);
     let message = (e && e.message) || String(e);
-    if (code === "permission_denied") message = "Permission to use GitHub Copilot models was not granted to the L3 Spec Generator. Click Retry and choose Allow when VS Code asks.";
+    if (code === "permission_denied" && !(e && e.code === "permission_denied")) message = "Permission to use GitHub Copilot models was not granted to the L3 Spec Generator. Click Retry and choose Allow when VS Code asks.";
     post({ type: "sampleError", id: msg.id, code, message });
   } finally {
     pending.delete(msg.id);
@@ -318,6 +419,6 @@ async function saveFile(msg) {
   if (open) vscode.window.showTextDocument(uri);
 }
 
-function deactivate() {}
+function deactivate() { CC.closeAll("VS Code is closing"); CC.stopBridge(); }
 
 module.exports = { activate, deactivate };

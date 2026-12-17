@@ -23,8 +23,9 @@ l3-archspec-generator/
 ├── js/sources.js           Builds Source material from uploaded documents (readers, review, outline)
 ├── samples/claims-management/  Test input: form values, source material, test notes, baseline-spec-v1.0.md
 │                           (an out-of-date spec for testing update mode) and sample.js (generated)
-└── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot
-    └── l3-archspec-generator.vsix   Ready-to-install extension package
+├── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot or Claude Code
+│   └── l3-archspec-generator.vsix   Ready-to-install extension package
+└── vscode-extension-preview/  A separate preview build of the extension, for trying changes before release
 ```
 
 ## How it works
@@ -51,12 +52,14 @@ l3-archspec-generator/
    when updating an existing specification), with tables and rendered Mermaid diagrams. The result
    can be copied or downloaded as Markdown.
 
-## Running it inside VS Code with GitHub Copilot (no claude.ai access needed)
+## Running it inside VS Code with GitHub Copilot or Claude Code (no claude.ai access needed)
 
 For networks that can't reach claude.ai, `vscode-extension/` packages the same page as a VS Code extension.
-It opens the page in a VS Code tab and sends model requests to Claude models through GitHub Copilot
-(VS Code's Language Model API). The libraries are bundled, so nothing loads from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.8.0, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+It opens the page in a VS Code tab and sends model requests to Claude through GitHub Copilot (VS Code's Language
+Model API) or Claude Code (its `claude` command, with its own sign-in). By default it uses Copilot when it offers a
+Claude model, otherwise Claude Code; the page works the same either way. The libraries are bundled, so nothing loads
+from public CDNs.
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.9.0, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
 the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
