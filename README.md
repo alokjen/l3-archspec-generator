@@ -27,6 +27,7 @@ l3-archspec-generator/
 │   └── l3-archspec-generator.vsix   Ready-to-install extension package
 ├── vscode-extension-preview/  A separate preview build of the extension, for trying changes before release
 ├── tests/vscode-extension/ Tests for the extension's two backends (fake claude, no model calls)
+├── tests/page/             Browser test of open items and validation findings (simulated model)
 └── CLAUDE.md               Working rules and decisions, read automatically by Claude Code in this folder
 ```
 
@@ -43,16 +44,52 @@ l3-archspec-generator/
 3. **Phase-by-phase generation.** For each phase (0 Intake → 8 Validation) the page sends
    Claude the full skill text, a strict reply protocol, the architect's context and all
    previously approved sections. Claude answers with either:
-   - `NEEDS_INPUT` and numbered questions. The phase pauses, **Approve** stays disabled,
-     and the architect answers (or defers items as `[TBC]`). An empty answer is rejected.
+   - `NEEDS_INPUT` and numbered questions. The phase pauses and **Approve** stays disabled. The architect
+     answers, or in Phases 0–6 chooses **Continue with open items** to finish the phase with what is known (see
+     "Open items: finishing a specification later"). An empty answer is rejected.
    - `READY_FOR_REVIEW` and a section draft. The architect approves it or requests a revision.
 4. **Progress tracker.** Each phase shows Not started / Generating / Needs your input /
-   Ready for review / Approved. Approved phases can be reopened; reopening a body section
+   Ready for review / Approved, or in amber Approved with open items (n) / Approved with findings (n).
+   Approved phases can be reopened; reopening a body section
    resets the Executive Summary and Validation phases so they are rebuilt from the new content.
 5. **Deliverable.** The approved sections are assembled in the skill's output order
    (Document Control, Executive Summary, sections 2–7, Appendices A–C, plus Appendix D: Change Log
    when updating an existing specification), with tables and rendered Mermaid diagrams. The result
    can be copied or downloaded as Markdown.
+
+## Open items: finishing a specification later
+
+Architects rarely have every answer up front. Nothing has to stop the specification: what isn't known yet is
+marked where it belongs and finished later.
+
+- **Continue with open items (Phases 0–6).** When a phase asks questions, answer what you can (add "owner: …" to
+  name who will supply something) and choose **Continue with open items**. The phase is finished from what is
+  known, and each unanswered point becomes an open item at the exact place the information belongs:
+  `[OPEN-07: Retention period for closed claims — owner: Priya Shah]`. Nothing is assumed to fill it. You review
+  and approve the phase as usual, and the tracker shows it as **Approved with open items (n)**.
+- **One marker.** `[OPEN-nn]` is used for everything unfinished, whether the data isn't available yet or you
+  deliberately deferred it. Numbers run across the whole specification, are never reused, and stay the same
+  until the item is answered. (`[TBC]` is no longer used; saved work and uploaded specifications that contain it
+  are converted to open items.)
+- **Later phases** treat open items as unknown: they don't ask about them again, and content that depends on one
+  says so. A reference elsewhere always shows what the item is, for example "depends on OPEN-04 (Response time
+  target for FNOL)"; the page adds the description wherever the item isn't described in the same section, and
+  flags any number that isn't described anywhere. A section with no open items says nothing about them.
+- **Executive Summary (Phase 7)** is always written. With open items it starts with a short *Specification
+  status* paragraph and presents only what is decided.
+- **Validation (Phase 8)** completes every check the known content allows, lists every open item in Appendix B
+  (Item | Section | What is needed | Depends on it | Owner) and adds one row, "Open items: Incomplete (N open)".
+  If it finds an error in approved content, reopen that phase to correct it, or choose **Continue with
+  validation findings**: each one is recorded as Fail in Appendix C with the correction needed.
+- **The specification** shows it is unfinished: Document Control says "Draft — incomplete (N open items, M
+  validation findings)", banners list the incomplete sections and the findings, and open items are highlighted.
+- **Finishing it.** In the specification view, the **Open items** panel lists every item: type the answers you
+  now have and click **Update specification**. Only the phases that raised or refer to those items are revised,
+  every other item keeps its number, and the Executive Summary and Validation run again for you to approve.
+  Findings are corrected by reopening the phase concerned. To finish another time or on another machine,
+  download the specification and upload it later under **Start from an existing specification**: its open items
+  are asked about first, recorded findings are proposed as corrections, and the next minor version (for example
+  1.0 → 1.1) is proposed.
 
 ## Running it inside VS Code with GitHub Copilot or Claude Code (no claude.ai access needed)
 
@@ -61,7 +98,7 @@ It opens the page in a VS Code tab and sends model requests to Claude through Gi
 Model API) or Claude Code (its `claude` command, with its own sign-in). By default it uses Copilot when it offers a
 Claude model, otherwise Claude Code; the page works the same either way. The libraries are bundled, so nothing loads
 from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.9.0, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.10.0, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **L3 Spec Generator: Open**. The extension runs on its own: the page and the skill are bundled inside
 the VSIX, so it doesn't need this project folder or `SKILL.md` to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -247,7 +284,7 @@ purpose, so the conflict check can be seen. `scripts/build-sample.js` generates 
 The quickest way to test is the **Load sample data** button at the top of the form. It fills every
 field, including the source material box. While the sample is loaded unchanged, the form also shows **Auto-answer the skill's questions**
 (on by default). With it on, whenever a phase pauses, the page asks Claude to answer the questions as the
-fictional domain owner with specific values (never TBC) and continues the phase. Answers are shown in an
+fictional domain owner with specific values (never leaving anything open) and continues the phase. Answers are shown in an
 "Auto-answered for the sample" panel on each phase. In a sample test run the skill is also told to ask only
 when a required fact is completely missing, and to settle edge cases itself using the simplest reading of the
 source material. After 3 auto-answer rounds on one phase, a **Resolve automatically** button lets the skill

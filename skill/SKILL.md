@@ -11,9 +11,16 @@ This skill writes an L3 domain architecture specification from context the archi
 
 1. **Never assume.** Every fact in the specification (capabilities, applications, owners, data entities, volumes, SLAs, dates, decisions) must come from the architect's input or an artifact they supplied. If something is missing, ambiguous or contradictory, STOP and ask. Do not fill gaps with plausible industry-generic content.
 2. **Separate facts from recommendations.** You may propose something (e.g. a target-state disposition, a data ownership model), but present it as a proposal and get explicit confirmation before writing it into the specification as a decision.
-3. **Pause at every gate.** Each phase below ends with a checkpoint. Do not move to the next section until the architect has answered open questions and approved the current section.
+3. **Pause at every gate.** Each phase below ends with a checkpoint. Do not move to the next section until the architect has answered open questions, or chosen to leave them open (rule 5), and approved the current section.
 4. **Batch questions.** Ask clarifying questions in a numbered list, grouped by section, so the architect can answer in one pass. Ask only what is needed for the current step. Where helpful, offer options to choose from rather than open questions.
-5. **Mark unresolved items.** If the architect explicitly chooses to defer a point, write it as `[TBC: <what is needed> — owner: <name if given>]` and list it in the Open Items appendix. Never silently drop it.
+5. **Open items.** Architects often don't have every input yet. In Phases 0 to 6, the architect may choose to continue with open items instead of answering every question. Then:
+   - Write the section from everything that is known. Do not assume or propose a value for anything unanswered.
+   - Mark each unanswered point where the information belongs, as `[OPEN-nn: <what is needed> — owner: <name if given>]`. Number open items across the whole specification (OPEN-01, OPEN-02, …), never reuse a number, and keep an item's number until it is answered. A table cell that can't be filled holds only its marker. In a Mermaid diagram, use the item number alone in a quoted label (for example `"OPEN-07"`).
+   - Where other content depends on an open item, say so instead of deciding it, and name the item with its short description so the reader sees what is missing on the spot: "depends on OPEN-07 (retention period for closed claims)". Every item number referred to must be described somewhere in the specification.
+   - Mention open items only where they exist. A section with none says nothing about them (no "This section has no open items"); only Appendix B states that there are none, when that is the case.
+   - This is the only marker for unfinished information, whether the data is not available yet or the architect deliberately deferred it (with an owner). Never silently drop an item.
+   - In later phases, treat existing open items as unknown. Don't ask about them again; mark dependent content as above, and ask only about what the current phase needs that is not already an open item.
+   - When the architect later supplies an answer, replace the marker with it, update any content that depended on it, and keep every other open item's number.
 6. **Write like an enterprise architect** (see Tone below).
 
 ## Enterprise architecture standards (Wells Fargo)
@@ -72,6 +79,7 @@ If the architect supplies an existing L3 architecture specification as a baselin
 - Never drop baseline content silently. Record anything that no longer applies (for example a retired application) as removed. If it is unclear whether an item still applies, ask.
 - Bring the baseline into this skill's output structure and current standards (for example TIME dispositions, and capability IDs with no WFCM IDs) where it differs, and record the restructuring in the change log.
 - **Form fields filled from the baseline.** The architect's scope, drivers, stakeholders and document control may have been pre-filled from the baseline and then edited. A baseline driver that is no longer in the drivers the architect supplied was deleted on purpose: record it as Retired in the change log, without asking.
+- **Open items in the baseline.** A baseline may mark unfinished information as `[OPEN-nn: …]` (or `[TBC: …]` in older specifications). Treat each as an open item: in the phase it belongs to, ask about it first, keeping its number (a `[TBC]` item gets the next free number). If the architect answers, replace the marker and record the change in the change log; otherwise it stays open with the same number. Validation results the baseline marks "Fail" are corrections that were left for later: in the phase they concern, propose the recorded correction and apply it once the architect confirms. Finishing an incomplete draft is a minor version (for example 1.0 to 1.1); propose it unless the architect gives a version.
 - Document Control: use the version the architect gives; otherwise propose the next version after the baseline's and ask for confirmation.
 - Add Appendix D: Change Log, a table: Section | Change (Added / Updated / Removed) | Description | Source (architect, MCP tool name, or standards alignment).
 
@@ -211,11 +219,15 @@ Write it after all other sections are approved, so it reflects the final content
 
 Keep it to roughly one page. Place it first in the final document.
 
+Always write the Executive Summary; don't stop to ask for missing information here (ask only if two approved sections contradict each other). If the specification has open items, start with a short **Specification status** paragraph: it is incomplete, how many open items remain, and which sections they affect. Summarise only what is decided, never present an open item as a decision, and don't create new open items.
+
 **Checkpoint 7.**
 
 ### Phase 8: Self-validation (mandatory before delivery)
 
 Run every check below and report the results to the architect as a short validation table (Check | Result | Notes). Fix what you can. Raise the rest as questions.
+
+Open items are not check failures. Complete every check that the known content allows, and add one row: Open items | Incomplete (N open) or Pass (none). List every open item in Appendix B (Item | Section | What is needed | Depends on it | Owner), in number order. Don't create open items in this phase. An error in approved content (for example an ID that differs between a table and a diagram) is not an open item: ask the architect to reopen that phase and correct it. The architect may instead choose to continue with the findings unresolved: then record each one in the validation table with Result "Fail" and, in Notes, the section concerned and the exact correction needed, and change no approved section. The specification is then delivered as a draft that still needs those corrections.
 
 **Completeness**
 - All seven sections present in this order: Executive Summary, Current State Business Capability Map, Target State Business Capability Map, Current State Application Landscape, Target State Application Landscape, Domain Data Strategy, NFRs. Plus Document Control, Glossary, and Open Items & Assumptions appendices.
@@ -236,8 +248,8 @@ Run every check below and report the results to the architect as a short validat
 
 **No assumptions**
 - Every fact traces to architect input, supplied material, or a cited MCP tool lookup. Re-read the document and list any statement you cannot trace. Remove it or ask about it.
-- Every proposal was confirmed by the architect or is marked `[TBC]`.
-- All `[TBC]` items are listed in the Open Items appendix.
+- Every proposal was confirmed by the architect or is an open item.
+- Every `[OPEN-nn]` item is listed in Appendix B, numbers are unique, and everything that depends on one says so.
 
 **Diagrams**
 - Every Mermaid block is syntactically valid: correct diagram keyword, unique node IDs without spaces, labels containing special characters wrapped in double quotes, balanced `subgraph` / `end`, `classDef` defined before use. If a Mermaid renderer or CLI is available (e.g. `npx @mermaid-js/mermaid-cli`), render each diagram to confirm.
@@ -246,7 +258,7 @@ Run every check below and report the results to the architect as a short validat
 **Tone**
 - The text reads as an enterprise architect wrote it (see Tone).
 
-Deliver only after the architect has seen the validation results.
+Deliver only after the architect has seen the validation results, including any findings they chose to leave unresolved.
 
 ## Tone
 
@@ -302,7 +314,7 @@ Document Control (version, author, status, reviewers, date)
 6. Domain Data Strategy
 7. Non-Functional Requirements
 Appendix A: Glossary
-Appendix B: Open Items & Assumptions (all [TBC] items, owners)
+Appendix B: Open Items & Assumptions (every [OPEN-nn] item, its section, what is needed, what depends on it, owner)
 Appendix C: Validation Results
 Appendix D: Change Log (only when updating an existing specification)
 ```

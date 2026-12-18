@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>L3 Architecture Spec Generator</title>
+<meta name="claude:search" content="A form-driven tool for enterprise architects that generates an L3 domain architecture specification by running a skill phase by phase. The architect enters domain context, answers the questions each phase raises or leaves them as open items to complete later, and approves each section in a progress tracker. Produces a Markdown specification with tables and Mermaid diagrams.">
 <link rel="stylesheet" href="css/styles.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
@@ -20,7 +21,7 @@
 <header class="topbar">
   <div>
     <h1>L3 Architecture Spec Generator</h1>
-    <p class="sub">Runs the <code>l3-domain-architecture-spec</code> skill phase by phase. Nothing is assumed: missing input stops the run.</p>
+    <p class="sub">Runs the <code>l3-domain-architecture-spec</code> skill phase by phase. Nothing is assumed: missing input is asked for, or left as a marked open item.</p>
   </div>
   <div class="topbar-actions">
     <span id="connStatus" class="conn conn-wait">Connecting to Claude…</span>
@@ -39,6 +40,7 @@
       <span><i class="dot s-needs_input"></i>Needs your input</span>
       <span><i class="dot s-review"></i>Ready for review</span>
       <span><i class="dot s-approved"></i>Approved</span>
+      <span><i class="dot" style="background:var(--s-open)"></i>Approved with open items</span>
     </div>
     <button id="viewDocBtn" class="btn btn-ghost full" type="button" disabled>View full specification</button>
   </nav>
@@ -121,7 +123,7 @@
       </fieldset>
       <label id="autoAnswerWrap" class="auto-toggle" hidden>
         <input type="checkbox" id="autoAnswerChk" checked>
-        <span><strong>Auto-answer the skill's questions</strong> (sample testing only). When a phase pauses, Claude answers as the fictional domain owner with specific values, never TBC, and the phase continues. Only available while the sample is loaded unchanged.</span>
+        <span><strong>Auto-answer the skill's questions</strong> (sample testing only). When a phase pauses, Claude answers as the fictional domain owner with specific values, never leaving anything open, and the phase continues. Only available while the sample is loaded unchanged.</span>
       </label>
       <form id="intakeForm" novalidate>
         <div id="modeBanner" class="mode-banner" hidden></div>
@@ -233,7 +235,7 @@
 
       <div id="phaseStop" class="alert alert-stop" hidden>
         <strong>Generation paused — input needed.</strong>
-        The skill will not continue until you answer the questions below (or tell it which items to defer as <code>[TBC]</code>).
+        <span id="phaseStopText">Answer the questions below.</span>
       </div>
 
       <div id="questionsBox" class="questions" hidden>
@@ -276,6 +278,7 @@
         <div id="replyError" class="alert alert-stop" hidden></div>
         <div class="actions">
           <button id="sendReplyBtn" class="btn" type="button">Submit answers</button>
+          <button id="continueOpenBtn" class="btn btn-open" type="button" hidden title="Finish this phase with what is known; unanswered points become open items you can complete later">Continue with open items</button>
           <button id="approveBtn" class="btn btn-primary" type="button">Approve &amp; continue</button>
         </div>
       </div>
@@ -311,6 +314,16 @@
         </div>
       </div>
       <p id="docMsg" class="hint"></p>
+      <details id="openPanel" class="open-panel" open hidden>
+        <summary><strong>Open items (<span id="openCount">0</span>)</strong>: fill in what you now know</summary>
+        <p class="hint">Answer any open items you now have the information for, and leave the rest empty. <strong>Update specification</strong> revises only the phases that raised or refer to the items you answered, keeps every other item open with the same number, then runs the Executive Summary and Validation again for you to approve. Your answers are saved here until you update. To finish another time or on another machine, download the specification and later upload it under <strong>Start from an existing specification</strong>: its open items are asked about first.</p>
+        <div id="openList"></div>
+        <div class="actions left">
+          <button id="fillOpenBtn" class="btn btn-primary" type="button">Update specification</button>
+          <span id="fillOpenNote" class="hint"></span>
+        </div>
+        <div id="fillOpenMsg" class="alert alert-info" hidden></div>
+      </details>
       <div id="docBody" class="md doc"></div>
     </section>
   </main>

@@ -73,7 +73,7 @@ What the finished specification should show:
 - A reporting and analytics strategy with six use cases (two regulatory, four non-regulatory), stating which use the ADS data products (ADS Claims Transactions, ADS Earned Premium), with ADS defined in the Glossary.
 - 20 NFRs, each with a measurable target, a verification method and its source (architect).
 - TOGAF terminology throughout, and the whole specification as one Markdown document.
-- Appendix B with no open [TBC] items.
+- Appendix B with no open items.
 - No capability breakdown below L2, and no facts that aren't in the input.
 
 Testing update mode:

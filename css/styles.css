@@ -1,7 +1,7 @@
 :root {
   --bg: #f5f6f8; --card: #fff; --ink: #1d2433; --muted: #5d6677; --line: #dfe3ea;
   --accent: #2f5aa8; --accent-ink: #fff;
-  --s-not: #b8bfcc; --s-gen: #2f7fd1; --s-input: #d9822b; --s-review: #8a5cc4; --s-ok: #2e8b57;
+  --s-not: #b8bfcc; --s-gen: #2f7fd1; --s-input: #d9822b; --s-review: #8a5cc4; --s-ok: #2e8b57; --s-open: #b7860b;
   --stop-bg: #fff4e8; --stop-line: #e7a35c;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -255,3 +255,15 @@ td .was { margin: 2px 0 0; font-size: 11px; }
 .outline-bar .btn { white-space: nowrap; }
 .start-warn { background: #fff4e8; border: 1px solid #e7a35c; border-radius: 6px; padding: 10px 14px; margin: 12px 0 0; font-size: 13px; }
 .start-warn .baseline-row { margin-top: 8px; }
+
+/* Open items */
+.tracker .num.s-approved.s-open { background: var(--s-open); }
+mark.open-item { background: #fff1c7; color: #6b4a00; border: 1px solid #e6c35c; border-radius: 4px; padding: 0 4px; font-weight: 600; white-space: normal; }
+.open-ref { color: #8a6300; font-weight: 600; border-bottom: 1px dotted #b7860b; }
+.btn-open { border-color: var(--s-open); color: #7a5800; }
+.btn-open:hover { background: #fff6dc; }
+.open-panel { border: 1px solid #e6c35c; background: #fffbef; border-radius: 6px; padding: 8px 14px 12px; margin: 10px 0 18px; }
+.open-panel summary { cursor: pointer; padding: 4px 0; }
+.open-row { border-top: 1px solid #f0e2b0; padding: 10px 0 6px; }
+.open-row .open-head { font-size: 14px; }
+.open-row textarea { width: 100%; margin-top: 6px; }
