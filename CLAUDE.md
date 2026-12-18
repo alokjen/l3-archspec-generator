@@ -12,7 +12,7 @@ pausing to ask the architect whenever information is missing. It exists in three
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.9.0): for networks where claude.ai is blocked. Model requests go
+3. **VS Code extension** (`vscode-extension/`, 0.10.0): for networks where claude.ai is blocked. Model requests go
    to Claude through **GitHub Copilot** (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by
    `l3spec.backend` (`auto` = Copilot when it offers a Claude model, else Claude Code). Both backends must give the
    same experience.
@@ -63,6 +63,14 @@ retire it; use it to trial extension changes before they go into `vscode-extensi
   (Approved Data Source) data product is used.
 - **Update mode** (existing spec uploaded): keep existing IDs, drop nothing silently, MCP > new input > baseline,
   and add Appendix D: Change Log. A baseline driver deleted from the drivers field is recorded as Retired.
+- **Open items** (skill core rule 5): in Phases 0–6 the architect may continue without every answer; each gap
+  becomes `[OPEN-nn: what is needed — owner: …]` where it belongs, numbered across the spec, never reused, never
+  filled by assumption. `[TBC]` is retired (saved work and uploaded specs are converted). References elsewhere
+  carry the item's description (the page adds it where missing). Phase 7 always writes the summary, with a
+  status paragraph; Phase 8 lists items in Appendix B and does not count them as failures. Validation errors can
+  be left as Fail rows in Appendix C (Continue with validation findings). The spec then says "Draft —
+  incomplete"; finishing an unfinished draft proposes the next minor version.
+- **Required to start:** L3 domain, L4 domain, scope and business drivers (only L3 and L4 with a baseline).
 
 ## Layout and generated files
 
@@ -104,9 +112,15 @@ L3_TARGET=preview node tests/vscode-extension/run-all.js   # preview
 ```
 
 53 checks across both backends, with a fake `claude` and a throw-away sandbox (see
-`tests/vscode-extension/README.md`). Run them after any change to the extension. There are no automated tests for
-the page itself; check page changes in a browser with **Load sample data** (auto-answer on) and the sample
-documents and baseline in `samples/claims-management/`.
+`tests/vscode-extension/README.md`). Run them after any change to the extension.
+
+```
+python3 tests/page/open-items-e2e.py     # needs Playwright and `npm ci` in vscode-extension/ (CDN libraries)
+```
+
+54 browser checks of the page's open items, validation findings, update mode and a normal run, with a simulated
+model (no model calls). For other page changes, also check in a browser with **Load sample data** (auto-answer
+on) and the sample documents and baseline in `samples/claims-management/`.
 
 ## Open items
 
