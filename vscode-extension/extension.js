@@ -1,4 +1,4 @@
-// L3 Architecture Spec Generator: VS Code extension host.
+// Architecture Spec Generator (Domain and Product specifications): VS Code extension host.
 // Opens the generator page in a webview tab and answers its model requests with either backend:
 // - GitHub Copilot: Claude models through VS Code's Language Model API (as the released extension does), or
 // - Claude Code: the claude command line in print mode (see claude-code.js).
@@ -12,10 +12,23 @@ const crypto = require("crypto");
 const { buildWebviewHtml } = require("./webview-html");
 const CC = require("./claude-code");
 
-const STATE_KEY = "l3spec.pageState";
+// The page's saved work, by the page's own storage keys (see js/types.js): one entry per specification type,
+// the last type chosen, and "l3spec.state.v1", the earlier single-type form's work (read once, then carried over).
+const STATE_KEY = "l3spec.pageState";           // where the earlier extension kept the single-type page's work
+const PAGE_STORE_PREFIX = "l3spec.page:";
+const PAGE_KEYS = ["l3spec.product.v1", "l3spec.domain.v1", "l3spec.lastType", "l3spec.state.v1.carried"];
+let pageType = null;                             // the type the panel shows; null opens the Domain / Product chooser
+let storeChain = Promise.resolve();              // store writes, in order, so a redraw always sees the latest work
+function pageStore(context) {
+  const out = {};
+  PAGE_KEYS.forEach((k) => { const v = context.globalState.get(PAGE_STORE_PREFIX + k); if (v !== undefined) out[k] = v; });
+  const legacy = context.globalState.get(STATE_KEY);
+  if (legacy) out["l3spec.state.v1"] = legacy;
+  return out;
+}
 const MAX_TOOL_ROUNDS = 8;
 let output = null;
-function log(line) { if (!output) output = vscode.window.createOutputChannel("L3 Spec Generator"); output.appendLine("[" + new Date().toISOString() + "] " + line); }
+function log(line) { if (!output) output = vscode.window.createOutputChannel("Architecture Spec Generator"); output.appendLine("[" + new Date().toISOString() + "] " + line); }
 const MODEL_KEY = "l3spec.chosenModel";
 const CC_MODEL_KEY = "l3spec.claudeCodeModel";
 let panel = null;
@@ -51,7 +64,7 @@ async function resolveModel(context) {
   let model = pref ? models.find((m) => matches(m, pref)) : null;
   if (!model) model = models.find((m) => /claude/i.test([m.id, m.family, m.name].join(" ")));
   if (!model) {
-    const e = new Error("No Claude model is available through your GitHub Copilot plan. Ask your Copilot administrator to enable Anthropic Claude models, or run 'L3 Spec Generator: Choose model' to pick another model.");
+    const e = new Error("No Claude model is available through your GitHub Copilot plan. Ask your Copilot administrator to enable Anthropic Claude models, or run 'Architecture Spec Generator: Choose model' to pick another model.");
     e.code = "no_claude"; throw e;
   }
   return model;
@@ -79,7 +92,7 @@ async function resolveBackend(context) {
   let copilotErr;
   try { return { kind: "copilot", model: await resolveModel(context) }; } catch (e) { copilotErr = e; }
   try { return claudeCode(); } catch (e) {
-    const err = new Error("No model is available. GitHub Copilot: " + copilotErr.message + " Claude Code: " + e.message + " Run 'L3 Spec Generator: Choose backend' to pick one.");
+    const err = new Error("No model is available. GitHub Copilot: " + copilotErr.message + " Claude Code: " + e.message + " Run 'Architecture Spec Generator: Choose backend' to pick one.");
     err.code = "no_model"; throw err;
   }
 }
@@ -93,10 +106,10 @@ async function pickBackend(context) {
     { label: "GitHub Copilot", description: copilotNote, value: "copilot" },
     { label: "Claude Code", description: cc ? "found " + cc.where : "not found: install it or set l3spec.claudeCode.path", value: "claudeCode" },
   ];
-  const choice = await vscode.window.showQuickPick(items, { placeHolder: "Where the L3 Spec Generator sends model requests (now: " + backendSetting() + ")" });
+  const choice = await vscode.window.showQuickPick(items, { placeHolder: "Where the Architecture Spec Generator sends model requests (now: " + backendSetting() + ")" });
   if (!choice) return;
   await vscode.workspace.getConfiguration("l3spec").update("backend", choice.value, vscode.ConfigurationTarget.Global);
-  vscode.window.showInformationMessage("L3 Spec Generator will use: " + choice.label + ".");
+  vscode.window.showInformationMessage("Architecture Spec Generator will use: " + choice.label + ".");
 }
 
 async function pickModel(context) {
@@ -111,7 +124,7 @@ async function pickModel(context) {
       { label: "haiku", description: "latest Haiku model", value: "haiku" },
       { label: "Enter a model name…", description: "for example a full model ID your Claude Code set-up allows", value: "?" },
     ];
-    const choice = await vscode.window.showQuickPick(items, { placeHolder: "Claude Code model for the L3 Spec Generator (now: " + (now || "default") + ")" });
+    const choice = await vscode.window.showQuickPick(items, { placeHolder: "Claude Code model for the Architecture Spec Generator (now: " + (now || "default") + ")" });
     if (!choice) return;
     let value = choice.value;
     if (value === "?") { value = await vscode.window.showInputBox({ prompt: "Model name or ID for Claude Code", value: now }); if (value === undefined) return; }
@@ -127,10 +140,10 @@ async function pickModel(context) {
   const items = models
     .map((m) => ({ label: m.name, description: m.family, detail: "id: " + m.id + (m.maxInputTokens ? " · max input " + m.maxInputTokens + " tokens" : ""), model: m }))
     .sort((a, b) => Number(/claude/i.test(b.label + b.description)) - Number(/claude/i.test(a.label + a.description)));
-  const choice = await vscode.window.showQuickPick(items, { placeHolder: "Copilot model for the L3 Spec Generator (Claude models listed first)" });
+  const choice = await vscode.window.showQuickPick(items, { placeHolder: "Copilot model for the Architecture Spec Generator (Claude models listed first)" });
   if (!choice) return;
   await context.globalState.update(MODEL_KEY, choice.model.id);
-  vscode.window.showInformationMessage("L3 Spec Generator will use " + describe(choice.model) + " through GitHub Copilot.");
+  vscode.window.showInformationMessage("Architecture Spec Generator will use " + describe(choice.model) + " through GitHub Copilot.");
   if (panel) panel.webview.html = await renderHtml(context, panel.webview);
 }
 
@@ -160,7 +173,7 @@ async function showTools(context) {
   }
   const tools = selectTools();
   if (!tools.length) {
-    vscode.window.showWarningMessage("No MCP tools are available to the L3 Spec Generator. Start your MCP servers (run 'MCP: List Servers'), then try again.");
+    vscode.window.showWarningMessage("No MCP tools are available to the Architecture Spec Generator. Start your MCP servers (run 'MCP: List Servers'), then try again.");
     return;
   }
   await vscode.window.showQuickPick(tools.map((t) => ({ label: t.name, detail: t.description })), { placeHolder: tools.length + " MCP tools the model can use (read only list)" });
@@ -190,21 +203,22 @@ async function renderHtml(context, webview) {
     toUri: (rel) => webview.asWebviewUri(vscode.Uri.joinPath(media, ...rel.split("/"))).toString(),
     cspSource: webview.cspSource,
     nonce: crypto.randomBytes(16).toString("base64"),
-    initialState: context.globalState.get(STATE_KEY) || null,
+    initialStore: pageStore(context),
+    initialType: pageType,
     label,
   });
 }
 
 async function openPanel(context) {
   if (panel) { panel.reveal(); return; }
-  panel = vscode.window.createWebviewPanel("l3spec", "L3 Spec Generator", vscode.ViewColumn.One, {
+  panel = vscode.window.createWebviewPanel("l3spec", "Architecture Spec Generator", vscode.ViewColumn.One, {
     enableScripts: true,
     retainContextWhenHidden: true,
     localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, "media")],
   });
   panel.iconPath = new vscode.ThemeIcon("symbol-structure");
   const pending = new Map();
-  panel.onDidDispose(() => { pending.forEach((c) => c.cancel()); CC.closeAll("the page was closed"); panel = null; }, null, context.subscriptions);
+  panel.onDidDispose(() => { pending.forEach((c) => c.cancel()); CC.closeAll("the page was closed"); panel = null; pageType = null; }, null, context.subscriptions);
   panel.webview.onDidReceiveMessage((msg) => handleMessage(context, msg, pending), null, context.subscriptions);
   panel.webview.html = await renderHtml(context, panel.webview);
 }
@@ -233,7 +247,18 @@ async function handleMessage(context, msg, pending) {
   if (msg.type === "sample") return runModel(context, msg, pending);
   if (msg.type === "abort") { const c = pending.get(msg.id); if (c) c.cancel(); return; }
   if (msg.type === "pageToolResult") { const done = pageCalls.get(msg.callId); if (done) done(msg); return; }
-  if (msg.type === "store") { await context.globalState.update(STATE_KEY, msg.value); return; }
+  if (msg.type === "store") {
+    if (!PAGE_KEYS.includes(msg.key)) return;
+    storeChain = storeChain.then(() => context.globalState.update(PAGE_STORE_PREFIX + msg.key, msg.value));
+    await storeChain; return;
+  }
+  if (msg.type === "switchType") {          // the architect chose Domain or Product: redraw the page on that type
+    if (msg.key !== "domain" && msg.key !== "product") return;
+    pageType = msg.key;
+    await storeChain;
+    if (panel) panel.webview.html = await renderHtml(context, panel.webview);
+    return;
+  }
   if (msg.type === "save") return saveFile(msg);
 }
 
@@ -335,7 +360,7 @@ async function runModel(context, msg, pending) {
       // On the last round, offer no tools so the model must produce its answer.
       const offerTools = chatTools.length > 0 && round < rounds - 1;
       const options = {
-        justification: "The L3 Spec Generator uses a Claude model, and the MCP tools registered in VS Code, to draft an L3 domain architecture specification from the context you entered.",
+        justification: "The Architecture Spec Generator uses a Claude model, and the MCP tools registered in VS Code, to draft a domain or product architecture specification from the context you entered.",
       };
       if (offerTools) {
         options.tools = chatTools;
@@ -365,7 +390,7 @@ async function runModel(context, msg, pending) {
         post({ type: "sampleDelta", id: msg.id, text: activity.join("\n"), delta: "" });
         log("Tool call " + call.name + " input=" + truncate(JSON.stringify(call.input), 2000));
         try {
-          if (!offered.has(call.name)) throw new Error("is not available to the L3 Spec Generator");
+          if (!offered.has(call.name)) throw new Error("is not available to the Architecture Spec Generator");
           if (failed.has(call.name)) { const e = new Error("was skipped because it " + failed.get(call.name) + " earlier in this step"); e.skipped = true; throw e; }
           if (pageToolNames.has(call.name)) {
             const value = await callPageTool(msg.id, call, cts.token);
@@ -400,7 +425,7 @@ async function runModel(context, msg, pending) {
   } catch (e) {
     const code = errorCode(e);
     let message = (e && e.message) || String(e);
-    if (code === "permission_denied" && !(e && e.code === "permission_denied")) message = "Permission to use GitHub Copilot models was not granted to the L3 Spec Generator. Click Retry and choose Allow when VS Code asks.";
+    if (code === "permission_denied" && !(e && e.code === "permission_denied")) message = "Permission to use GitHub Copilot models was not granted to the Architecture Spec Generator. Click Retry and choose Allow when VS Code asks.";
     post({ type: "sampleError", id: msg.id, code, message });
   } finally {
     pending.delete(msg.id);

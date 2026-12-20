@@ -1,4 +1,4 @@
-/* Source material and domain knowledge: build it from the architect's own documents.
+/* Source material and product knowledge: build it from the architect's own documents.
  * - Reads decks (.pptx), Word (.docx), PDFs, Markdown, Confluence exports (.html, .doc) and
  *   application spreadsheets (.xlsx, .csv) in the browser.
  * - One model call per document lists what it states, by topic, with where it says it.
@@ -15,19 +15,7 @@
   const clean = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
 
   // Topics: the headings of the built material, of the outline and of the Markdown template (same order).
-  const TOPICS = [
-    { id: "context", title: "L4 context and principles", phase: 0, guide: "Sibling L3 domains, L4 architecture principles and shared platforms", need: "sibling L3 domains, L4 architecture principles, shared platforms" },
-    { id: "caps", title: "L2 capabilities", phase: 1, guide: "One per line, with a description and the owner if you know them", need: "each L2 capability with its ID, description and owner" },
-    { id: "pain", title: "Pain points and maturity", phase: 1, guide: "Per capability, only where you know them", need: "maturity and pain points per capability" },
-    { id: "target", title: "Target-state changes", phase: 2, guide: "Which capabilities are new, enhanced, consolidated or retired, and why", need: "a change type (Retained, Enhanced, New, Consolidated, Retired) and rationale per capability" },
-    { id: "apps", title: "Applications", phase: 3, guide: "Names only: IDs come from AppInfo. Or use the Applications table above", need: "current and target applications: capabilities supported, owner, platform and hosting, build type, lifecycle, known issues" },
-    { id: "integ", title: "Integrations", phase: 3, guide: "From → to: what flows, and how if you know", need: "current and target integrations: from, to, what flows, type and frequency" },
-    { id: "disp", title: "Application dispositions", phase: 4, guide: "Which applications stay, grow, move or go (TIME), and why", need: "a TIME disposition (Tolerate, Invest, Migrate, Eliminate) and rationale per current application" },
-    { id: "data", title: "Data entities and systems of record", phase: 5, guide: "Key entities and where each is mastered; classification and retention if known", need: "data entities, systems of record, ownership, classification, retention, data quality" },
-    { id: "reporting", title: "Reporting and analytics", phase: 5, guide: "Reports and analytics, regulatory or not, and any ADS data products used", need: "reporting and analytics use cases, regulatory or not, ADS data products" },
-    { id: "nfr", title: "NFR targets", phase: 6, guide: "Only targets that differ from enterprise standards", need: "measurable NFR targets and what they apply to" },
-    { id: "roadmap", title: "Roadmap and decisions already made", phase: 4, guide: "Dates, waves, risks, dependencies and anything already agreed", need: "transition phases with dates, decisions, risks and dependencies" },
-  ];
+  const TOPICS = (window.SPEC_TYPE || {}).topics;
   const TOPIC = Object.fromEntries(TOPICS.map((t) => [t.id, t]));
   const BUILT_END = "<!-- End of built material. Your own notes go below. -->";
   const BUILT_RE = /<!-- (?:Built from your documents|Changes since the existing specification)[\s\S]*?<!-- End of built material[^>]*-->\n*/;
@@ -277,11 +265,11 @@
 
     // ----- Documents -----
     const MAX_APPS = 500;
-    const APPINFO_MSG = "This looks like the AppInfo export. Upload it under \"AppInfo spreadsheet\" at the top of the form: it's used to look up application IDs, not as this domain's application list.";
+    const APPINFO_MSG = "This looks like the AppInfo export. Upload it under \"AppInfo spreadsheet\" at the top of the form: it's used to look up application IDs, not as this " + window.SPEC_TYPE.name + "'s application list.";
     function checkAppList(rows, sheetName) {
       const hdr = (rows[0] || []).map((h) => clean(h).toLowerCase().replace(/[^a-z0-9]+/g, ""));
       if (/^appinfo$/i.test(sheetName || "") || hdr.includes("distributedid") || hdr.includes("distmfid")) throw new Error(APPINFO_MSG);
-      if (rows.length - 1 > MAX_APPS) throw new Error("It lists " + (rows.length - 1).toLocaleString() + " applications. Upload only this domain's applications (up to " + MAX_APPS + ").");
+      if (rows.length - 1 > MAX_APPS) throw new Error("It lists " + (rows.length - 1).toLocaleString() + " applications. Upload only this " + window.SPEC_TYPE.name + "'s applications (up to " + MAX_APPS + ").");
     }
     async function readFile(file) {
       const ext = ((file.name.match(/\.([a-z0-9]+)$/i) || [])[1] || "").toLowerCase();
@@ -397,12 +385,12 @@
     // ----- Building: one extraction call per document, then one consolidation call -----
     function extractPrompt(doc, text, part, parts, hasImages) {
       return [
-        "You are reading one document that an enterprise architect uploaded as source material for an L3 domain architecture specification. List what it states, sorted by topic, so the architect can review it.",
+        "You are reading one document that an enterprise architect uploaded as source material for a " + (window.SPEC_TYPE || {}).specLower + ". List what it states, sorted by topic, so the architect can review it.",
         "Topics (id: title — what the specification needs):",
         TOPICS.map((t) => "- " + t.id + ": " + t.title + " — " + t.need).join("\n"),
         "Rules:",
         "- Use ONLY what this document states. Never infer, complete, correct or add outside knowledge. Keep names, IDs, numbers, dates and targets exactly as written.",
-        "- One item per fact or closely related group of facts (for example one capability with its owner and maturity), under 40 words, in plain prose.",
+        "- One item per fact or closely related group of facts (for example one PRA with its owner and maturity), under 40 words, in plain prose.",
         "- 'where' is the slide, page, section heading or table it comes from, as precisely as the text allows (for example \"slide 6\", \"§4.2\", \"Integrations table\").",
         "- Content in a [DIAGRAM …] block came from a diagram: say so in 'where' (for example \"slide 8 diagram\"); an unlabelled connection stays unlabelled. [IMAGE …] or [Diagram only …] markers are pictures" + (hasImages ? " sent with this message: use only boxes, arrows and labels you can actually read, and add \", read from a picture: verify\" to 'where'." : " that were not read: ignore them."),
         "- Statements that are only intentions, opinions or open questions in the document are items too, worded as such (for example \"Proposed (not decided): …\").",
@@ -416,7 +404,7 @@
       const apps = s.apps.map((a) => "- " + a.name + " | owner: " + (a.owner || "—") + " | platform: " + (a.platform || "—") + " | lifecycle: " + (a.lifecycle || "—") + (details(a) ? " | " + details(a) : "") + " (" + a.source + ")").join("\n");
       const gapAreas = upd ? api.coverageGaps() : [];
       return [
-        "You are checking source material that a tool extracted from an enterprise architect's documents, before it is used to write an L3 domain architecture specification with the skill below. The architect will review your findings.",
+        "You are checking source material that a tool extracted from an enterprise architect's documents, before it is used to write a " + (window.SPEC_TYPE || {}).specLower + " with the skill below. The architect will review your findings.",
         "<skill>\n" + api.skill() + "\n</skill>",
         "Topics and what the specification needs:\n" + TOPICS.map((t) => "- " + t.id + ": " + t.title + " (Phase " + t.phase + ") — " + t.need).join("\n"),
         "Tasks:",

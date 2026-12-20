@@ -30,7 +30,8 @@ function safeJson(value) {
  * @param {(rel: string) => string} o.toUri  maps a path relative to the media folder to a webview URI
  * @param {string} o.cspSource   webview.cspSource
  * @param {string} o.nonce       random nonce for the inline script
- * @param {any}    o.initialState saved page state (or null)
+ * @param {object} o.initialStore saved page work, by the page's storage keys
+ * @param {string|null} o.initialType  the specification type to open on (null: the page shows the chooser)
  * @param {string} o.label       connection label shown in the page header
  */
 function buildWebviewHtml(o) {
@@ -57,7 +58,8 @@ function buildWebviewHtml(o) {
 
   // 4. Saved state + host bridge, before any other script.
   const inject =
-    '<script nonce="' + o.nonce + '">window.L3_INITIAL_STATE = ' + safeJson(o.initialState) +
+    '<script nonce="' + o.nonce + '">window.L3_INITIAL_STORE = ' + safeJson(o.initialStore || {}) +
+    "; window.L3_INITIAL_TYPE = " + safeJson(o.initialType || null) +
     "; window.L3_HOST_LABEL = " + safeJson(o.label) + ";</script>\n" +
     '<script src="' + o.toUri("host-bridge.js") + '"></script>\n';
   const firstScript = html.indexOf("<script");

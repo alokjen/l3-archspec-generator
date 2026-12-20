@@ -1,17 +1,47 @@
-/* L3 Architecture Spec Generator
- * Drives the l3-domain-architecture-spec skill (skill/skill.js -> window.L3_SKILL)
+/* Architecture Spec Generator (Domain and Product)
+ * Drives the domain or product architecture specification skill (skill/skill.js -> window.SPEC_SKILLS, type from js/types.js)
  * one phase at a time, with a hard stop whenever input is missing.
  */
 (function () {
   "use strict";
 
-  const PHASES = window.L3_PHASES;
-  const SKILL = window.L3_SKILL || "";
-  const STORE_KEY = "l3spec.state.v1";
+  const T = window.SPEC_TYPE;               // js/types.js: Domain or Product
+  const PHASES = T.phases;
+  const SKILL = (window.SPEC_SKILLS || {})[T.key] || "";
+  const STORE_KEY = T.storeKey;
+  const LEGACY_KEY = "l3spec.state.v1";      // the earlier single-type form's saved work
+  const LAST_OPEN = T.lastOpen;              // last phase that can raise open items
+  const SUMMARY = T.summary;                 // phase written last from the approved sections (null: none)
+  const VALID = T.valid;                     // validation phase
+  const TAIL = [SUMMARY, VALID].filter((k) => k != null); // phases that depend on every section
+  const VALIDATION_RULE = "Run every check of the skill's " + PHASES[VALID].title.replace(/^Phase \d+ — /, "") + " phase against the approved sections. SECTION must contain these headings: '## Appendix A: Glossary', '## Appendix B: Open Items & Assumptions' and '## Appendix C: Validation Results' (table: Check | Result | Notes). Appendix B lists every open item [OPEN-nn] found in the approved sections, in number order, as a table: Item | Section | What is needed | Depends on it | Owner (write 'Not assigned' when no owner is given); if there are none, write 'No open items.' Keep each item's number. Open items are not check failures: complete every check the known content allows, and add the row 'Open items' with Result 'Incomplete (N open)' or 'Pass (none)'. Also check that every reference to an open item (OPEN-nn) names an item described somewhere in the specification. Do not create open items in this phase. If a check finds an error in approved content (not missing data), use NEEDS_INPUT and state the exact correction in QUESTIONS so the architect can reopen that phase; the architect may instead choose to continue with the findings unresolved.";
   const $ = (id) => document.getElementById(id);
 
-  // A host (e.g. the VS Code extension) can supply its own storage through window.L3_HOST_STORE.
-  const HOST_STORE = window.L3_HOST_STORE || null;
+  // ---------- Specification type: labels, and the Domain / Product chooser ----------
+  (function applyType() {
+    document.title = T.text.appTitle;
+    document.querySelectorAll("[data-t]").forEach((el) => { const v = T.text[el.dataset.t]; if (v != null) el.innerHTML = v; });
+    const f = document.getElementById("intakeForm");
+    f.elements.domainName.placeholder = T.fields.domainName.placeholder;
+    if (!T.fields.parentL4) { const pf = $("parentField"); pf.hidden = true; pf.parentNode.classList.add("single"); }
+    document.querySelectorAll("[data-blurb]").forEach((el) => { el.textContent = window.SPEC_TYPES[el.dataset.blurb].blurb; });
+    const showSaved = () => document.querySelectorAll("[data-saved]").forEach((el) => {
+      const t = window.SPEC_TYPES[el.dataset.saved];
+      const s = window.SPEC_STORE.get(t.storeKey);
+      const name = s && s.intake && s.intake.domainName;
+      const done = s && s.phases ? s.phases.filter((p) => p.status === "approved").length : 0;
+      el.textContent = name ? "In progress: " + name + (s.started ? " (" + done + " of " + t.phases.length + " phases approved)" : " (not started)") : "";
+    });
+    showSaved();
+    document.querySelectorAll(".chooser-opt").forEach((b) => {
+      b.classList.toggle("current", window.SPEC_TYPE_CHOSEN && b.dataset.type === T.key);
+      b.onclick = () => { if (window.SPEC_TYPE_CHOSEN && b.dataset.type === T.key) { $("typeChooser").hidden = true; return; } window.SPEC_SWITCH(b.dataset.type); };
+    });
+    $("typeChangeBtn").onclick = () => { showSaved(); $("typeChooser").hidden = false; $("chooserClose").hidden = false; };
+    $("chooserClose").onclick = () => { $("typeChooser").hidden = true; };
+    $("typeChooser").hidden = !!window.SPEC_TYPE_CHOSEN;
+  })();
+
 
   // ---------- State ----------
   const freshState = () => ({
@@ -25,11 +55,27 @@
     src: null,               // Source material built from the architect's documents (js/sources.js)
     phases: PHASES.map(() => ({ status: "not_started", base: "", turns: [], parsed: null, approved: "" })),
   });
-  let state = load() || freshState();
+  let state = load() || carryOverEarlierWork() || freshState();
+  if (state.carried && !load()) save();
+  // Work saved by the earlier, single-type form (9 phases, under "l3spec.state.v1") is a Product specification.
+  // Its form, source material and baseline carry over; its sections don't, because the phases changed. The old
+  // copy is left untouched, and the sections it had approved stay downloadable as a draft from the form.
+  function carryOverEarlierWork() {
+    if (T.key !== "product") return null;
+    const old = window.SPEC_STORE.get(LEGACY_KEY);
+    if (!old || !old.intake || window.SPEC_STORE.get(LEGACY_KEY + ".carried")) return null;
+    window.SPEC_STORE.set(LEGACY_KEY + ".carried", true);
+    const s = freshState();
+    s.intake = old.intake; s.baseline = old.baseline || null; s.src = old.src || null;
+    const order = [7, 1, 2, 3, 4, 5, 6, 8];      // the earlier document order: summary first, appendices last
+    const sections = (old.phases || []).length ? order.map((k) => (old.phases[k] || {}).approved).filter(Boolean) : [];
+    s.carried = { sections: sections.length, draft: sections.length ? "# " + (old.intake.domainName || "Specification") + " — earlier draft (not validated)\n\n" + sections.join("\n\n") + "\n" : "" };
+    return s;
+  }
   // Work saved before open items existed marks deferred points as [TBC: …]: give each an open item number.
   (function migrateTbc() {
     let n = 0;
-    state.phases.forEach((ph, k) => { if (k <= 6) [ph.approved, ph.parsed && ph.parsed.section].forEach((t) => { ((t || "").match(/OPEN-(\d+)/g) || []).forEach((x) => { n = Math.max(n, Number(x.slice(5))); }); }); });
+    state.phases.forEach((ph, k) => { if (k <= LAST_OPEN) [ph.approved, ph.parsed && ph.parsed.section].forEach((t) => { ((t || "").match(/OPEN-(\d+)/g) || []).forEach((x) => { n = Math.max(n, Number(x.slice(5))); }); }); });
     n = Math.max(n, state.openMax || 0);
     const map = new Map();
     const conv = (t) => (t || "").replace(/\[TBC(?::\s*([^\]]*))?\]/g, (m0, body) => {
@@ -39,7 +85,7 @@
     });
     let changed = false;
     state.phases.forEach((ph, k) => {
-      if (k > 6) return;
+      if (k > LAST_OPEN) return;
       if (ph.approved && /\[TBC\b/.test(ph.approved)) { ph.approved = conv(ph.approved); changed = true; }
       if (ph.parsed && /\[TBC\b/.test(ph.parsed.section || "")) { ph.parsed.section = conv(ph.parsed.section); changed = true; }
     });
@@ -54,15 +100,10 @@
   let busy = false, abortCtl = null;
 
   function load() {
-    try {
-      const s = HOST_STORE ? HOST_STORE.get() : JSON.parse(localStorage.getItem(STORE_KEY));
-      return s && s.phases && s.phases.length === PHASES.length ? s : null;
-    } catch (e) { return null; }
+    const s = window.SPEC_STORE.get(STORE_KEY);
+    return s && s.phases && s.phases.length === PHASES.length ? s : null;
   }
-  function save() {
-    try { if (HOST_STORE) HOST_STORE.set(JSON.parse(JSON.stringify(state))); else localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
-    catch (e) { /* storage unavailable */ }
-  }
+  function save() { window.SPEC_STORE.set(STORE_KEY, state); }
 
   // ---------- Claude connection ----------
   async function connect() {
@@ -84,12 +125,11 @@
   const localDate = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 
   // ---------- Intake ----------
-  const REQUIRED = [
-    ["domainName", "L3 domain name"],
-    ["parentL4", "Parent L4 domain"],
+  const NAME_FIELDS = Object.keys(T.fields).filter((k) => T.fields[k]);
+  const REQUIRED = NAME_FIELDS.map((k) => [k, T.fields[k].label]).concat([
     ["scope", "Scope boundary"],
     ["drivers", "Business drivers"],
-  ];
+  ]);
   const meaningful = (v) => (v || "").replace(/\s+/g, " ").trim().length >= 3;
 
   function readForm() {
@@ -105,8 +145,8 @@
   function validateIntake(o) {
     const missing = [];
     document.querySelectorAll("#intakeForm .invalid").forEach((el) => el.classList.remove("invalid"));
-    // With a baseline specification, only the domain names are required: the baseline covers the rest.
-    const required = state.baseline ? REQUIRED.filter(([k]) => k === "domainName" || k === "parentL4") : REQUIRED;
+    // With a baseline specification, only the Product and Domain are required: the baseline covers the rest.
+    const required = state.baseline ? REQUIRED.filter(([k]) => NAME_FIELDS.includes(k)) : REQUIRED;
     required.forEach(([k, label]) => { if (!meaningful(o[k])) { missing.push(label); $("intakeForm").elements[k].classList.add("invalid"); } });
     // Source material is optional: the phases ask for anything it doesn't cover.
     return missing;
@@ -145,12 +185,20 @@
       (filled.length ? "<br>Filled in from the baseline: " + esc(filled.join(" and ")) + "." : "") +
       (missing.length ? "<br>Not found in the baseline, please enter: " + esc(missing.join(" and ")) + "." : "") +
       (baselineOpenCount() ? "<br><strong>Open items:</strong> this specification has " + baselineOpenCount() + " open item" + (baselineOpenCount() === 1 ? "" : "s") + ". Each phase asks about the ones in its section first; any you can't answer yet stay open with the same number." : "") + "</span>";
+    if (state.baseline.otherType) {
+      const other = window.SPEC_TYPES[state.baseline.otherType];
+      const w = document.createElement("div"); w.className = "type-mismatch";
+      w.innerHTML = "<strong>This looks like a " + esc(other.docTitle) + ".</strong> You are writing a " + esc(T.docTitle) + ". To update it, switch to " + esc(other.name) + " and upload it there (your work here stays saved). ";
+      const sw = document.createElement("button"); sw.type = "button"; sw.className = "btn"; sw.textContent = "Switch to " + other.name;
+      sw.onclick = () => window.SPEC_SWITCH(other.key);
+      w.appendChild(sw); info.appendChild(w);
+    }
     const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; b.textContent = "Remove";
     b.onclick = () => { state.baseline = null; baselineImages = []; save(); renderBaseline(); updateAutoToggle(); };
     info.appendChild(b);
     renderBaselineTools();
   }
-  // Find the L3 and parent L4 domain names in a baseline specification.
+  // Find the Product and Domain names in a baseline specification (also in the earlier L3 / L4 terms).
   function clean(v) { return (v || "").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim(); }
   function extractDomains(text) {
     const pick = (patterns) => {
@@ -158,6 +206,9 @@
       return "";
     };
     const l4 = pick([
+      /^\|\s*\**\s*(?:Parent\s+)?Domain(?:\s+name)?\s*\**\s*\|\s*([^|\n]+?)\s*\|/im,   // | Domain | X |
+      /^\**\s*(?:Parent\s+)?Domain(?:\s+name)?\**\s*[:\u2013\u2014]\s*\**\s*([^\n|]+)/im,     // Domain: X
+      /within the ([^.,;\n()]+?) Domain\b/,                                          // ... within the X Domain
       /^\|\s*\**\s*Parent\s+L4\s+domain\s*\**\s*\|\s*([^|\n]+?)\s*\|/im,   // | Parent L4 domain | X |
       /^\|\s*\**\s*L4\s+domain\s*\**\s*\|\s*([^|\n]+?)\s*\|/im,             // | L4 domain | X |
       /Parent\s+L4\s+domain\**\s*[:\u2013\u2014-]\s*\**\s*([^\n|]+)/i,       // Parent L4 domain: X
@@ -165,23 +216,38 @@
       /parent L4(?: domain)?[,:]?\s+([A-Z][^.,;\n()]+?)(?:[.,;\n(]|$)/,          // parent L4 domain X
     ]);
     const tableL3 = pick([
+      /^\|\s*\**\s*Product(?:\s+name)?\s*\**\s*\|\s*([^|\n]+?)\s*\|/im,   // | Product | X |
+      /^\**\s*Product(?:\s+name)?\**\s*[:\u2013\u2014]\s*\**\s*([^\n|]+)/im,     // Product: X
       /^\|\s*\**\s*L3\s+domain(?:\s+name)?\s*\**\s*\|\s*([^|\n]+?)\s*\|/im,   // | L3 domain | X |
       /L3\s+domain(?:\s+name)?\**\s*[:\u2013\u2014-]\s*\**\s*([^\n|]+)/i,          // L3 domain: X
     ]);
     const h1 = (text.match(/^#\s+(.+)$/m) || [])[1];
-    let fromTitle = h1 ? clean(h1.split(/\s+[\u2014\u2013-]\s+|:\s+|\s+L3\b/i)[0]) : "";
-    // A generic title ("L3 Architecture Specification") is not a domain name: leave it for the architect.
+    let fromTitle = h1 ? clean(h1.split(/\s+[\u2014\u2013-]\s+|:\s+|\s+L3\b|\s+Product\s+Architecture\b/i)[0]) : "";
+    // A generic title ("L3 Architecture Specification") is not a Product name: leave it for the architect.
     if (/^l[34]\b|\b(architecture|specification|spec)\b/i.test(fromTitle)) fromTitle = "";
     const l3 = tableL3 || fromTitle;
-    return { l3: l3.length < 100 ? l3 : "", l4 };
+    // A domain specification is named in its title ("X — Domain Architecture Specification") or its Domain row.
+    const domTitle = h1 && /domain architecture specification/i.test(h1) ? clean(h1.split(/\s+[\u2014\u2013-]\s+|:\s+|\s+Domain\s+Architecture\b/i)[0]) : "";
+    return { l3: l3.length < 100 ? l3 : "", l4, domain: l4 || domTitle };
+  }
+  // Which kind of specification a document is: "domain", "product" (also the earlier L3 domain specifications) or "".
+  function detectType(text) {
+    const h1 = ((text || "").match(/^#\s+(.+)$/m) || [])[1] || "";
+    if (/domain architecture specification/i.test(h1)) return "domain";
+    if (/product architecture specification|\bL3\b/i.test(h1)) return "product";
+    const head = (text || "").slice(0, 3000);
+    if (/domain architecture specification/i.test(head) && !/product architecture specification/i.test(head)) return "domain";
+    if (/product architecture specification|\bL3\b[^\n]*architecture specification|current state (product area|business capability) map/i.test(head + (text || "").slice(0, 20000))) return "product";
+    return "";
   }
   function setBaseline(name, text, converted, images) {
     baselineImages = images || [];
     state.baseline = { name, text, converted: converted || null, filled: [], missing: [], imageIds: baselineImages.map((x) => x.id), imageReads: {}, coverage: null, additions: {}, draft: null };
-    // Pre-fill the L3 and parent L4 domain names from the baseline, without overwriting what the architect typed.
+    // Pre-fill the Product and Domain names from the baseline, without overwriting what the architect typed.
     const f = $("intakeForm");
     const found = extractDomains(text);
-    [["domainName", found.l3, "L3 domain"], ["parentL4", found.l4, "parent L4 domain"]].forEach(([field, value, label]) => {
+    state.baseline.otherType = (detectType(text) && detectType(text) !== T.key) ? detectType(text) : "";
+    (T.key === "domain" ? [["domainName", found.domain, "Domain"]] : [["domainName", found.l3, "Product"], ["parentL4", found.l4, "Domain"]]).forEach(([field, value, label]) => {
       if (f.elements[field].value.trim()) return;
       if (value) { f.elements[field].value = value; f.elements[field].classList.remove("invalid"); state.baseline.filled.push(label); }
       else state.baseline.missing.push(label);
@@ -211,16 +277,19 @@
   // ---------- Fill the form from a Markdown file ----------
   // One "## " heading per field. "Source material" runs to the end of the file, so whole documents
   // (with their own "##" headings) can be pasted there. Other "## " sections are added to the source material.
-  const IMPORT_FIELDS = [
-    [/^(the )?l3 domain( name)?$/, "domainName", "L3 domain name"],
-    [/^(parent )?l4 domain( name)?$/, "parentL4", "Parent L4 domain"],
+  const IMPORT_FIELDS = [].concat(T.key === "domain" ? [
+    [/^((the )?domain( name)?|l4 domain( name)?)$/, "domainName", "Domain name"],
+  ] : [
+    [/^(the )?(product( name)?|l3 domain( name)?)$/, "domainName", "Product name"],
+    [/^((parent )?domain( name)?|(parent )?l4 domain( name)?)$/, "parentL4", "Domain"],
+  ]).concat([
     [/^scope( boundary)?\b/, "scope", "Scope boundary"],
     [/^(business )?drivers?\b|^strategic objectives\b/, "drivers", "Business drivers"],
     [/^stakeholders?\b/, "stakeholders", "Stakeholders"],
     [/^(additional )?conventions\b|^frameworks\b/, "frameworks", "Additional conventions"],
     [/^document (control|metadata)\b|^metadata$/, "_meta", "Document control"],
-    [/^source material\b|^sources?$|^domain knowledge\b/, "sources", "Source material"],
-  ];
+    [/^source material\b|^sources?$|^(domain|product) knowledge\b/, "sources", "Source material"],
+  ]);
   const META_KEYS = { version: "version", author: "author", status: "status", reviewers: "reviewers", reviewer: "reviewers" };
   function normHeading(h) {
     return clean(h).toLowerCase().replace(/^\d+(\.\d+)*[.)]?\s+/, "").replace(/\s*\(.*?\)\s*/g, " ").replace(/[:*]+$/, "").trim();
@@ -279,7 +348,7 @@
     info.hidden = false;
     if (!keys.length) {
       info.innerHTML = "<span><strong>No form fields found in " + esc(name) + ".</strong> Use one <code>##</code> heading per field, as in the template. " +
-        "To use it as source material instead, paste its contents into <strong>Source material and domain knowledge</strong>.</span>";
+        "To use it as source material instead, paste its contents into <strong>Source material and product knowledge</strong>.</span>";
       return;
     }
     const f = $("intakeForm");
@@ -290,7 +359,7 @@
     const labels = { version: "Version", author: "Author", status: "Status", reviewers: "Reviewers" };
     IMPORT_FIELDS.forEach(([, k, label]) => { labels[k] = label; });
     const filled = keys.map((k) => labels[k] || k);
-    const required = state.baseline ? REQUIRED.filter(([k]) => k === "domainName" || k === "parentL4") : REQUIRED;
+    const required = state.baseline ? REQUIRED.filter(([k]) => NAME_FIELDS.includes(k)) : REQUIRED;
     const missing = required.filter(([k]) => !meaningful(f.elements[k].value)).map(([, l]) => l);
     info.innerHTML = "<span><strong>Filled from " + esc(name) + ":</strong> " + esc(filled.join(", ")) + "." +
       (parsed.extra.length ? "<br>Other sections added to the source material: " + parsed.extra.length + "." : "") +
@@ -315,8 +384,8 @@
     }
   });
   $("templateBtn").onclick = () => {
-    if (!window.L3_INTAKE_TEMPLATE) return;
-    saveText("l3-intake-template.md", window.L3_INTAKE_TEMPLATE, (m) => { const info = $("importInfo"); info.hidden = false; info.textContent = m; });
+    if (!window[T.templateVar]) return;
+    saveText(T.templateName, window[T.templateVar], (m) => { const info = $("importInfo"); info.hidden = false; info.textContent = m; });
   };
 
   // ---------- Baseline: diagrams read from images, coverage analysis, baseline draft ----------
@@ -324,21 +393,7 @@
   let baselineImages = [];
   let baselineBusy = false;
 
-  const COVERAGE_AREAS = [
-    { id: "doc", area: "Document control and domains", phase: "Intake", detail: "L3 domain, parent L4 domain, version, date, author or owner, status, reviewers" },
-    { id: "scope", area: "Scope boundary", phase: "Intake", detail: "in scope and out of scope" },
-    { id: "drivers", area: "Business drivers and horizon", phase: "Intake", detail: "drivers, strategic objectives, measurable targets, target-state horizon" },
-    { id: "stake", area: "Stakeholders", phase: "Intake", detail: "domain owner, business sponsor, key consumers" },
-    { id: "curcap", area: "Current L2 capabilities", phase: "Phase 1", detail: "capabilities, descriptions, owners, maturity or pain points" },
-    { id: "tgtcap", area: "Target capabilities and change types", phase: "Phase 2", detail: "target capabilities and a change type (Retained, Enhanced, New, Consolidated, Retired) for each" },
-    { id: "curapp", area: "Current applications", phase: "Phase 3", detail: "applications and their application IDs, supported capabilities, owner, platform and hosting, build type, lifecycle status, data classification, known issues", tool: "When the Knowledge OS MCP tool is available (VS Code), it is queried first for application data, data classification and application IDs; an uploaded AppInfo spreadsheet is searched next for application IDs. You may not need to enter these." },
-    { id: "tgtapp", area: "Target applications and TIME dispositions", phase: "Phase 4", detail: "target applications and a TIME disposition (Tolerate, Invest, Migrate, Eliminate) for each current application" },
-    { id: "integ", area: "Integrations", phase: "Phases 3–4", detail: "current and target integrations, their type and data exchanged" },
-    { id: "roadmap", area: "Transition roadmap", phase: "Phase 4", detail: "transition phases with start and end dates" },
-    { id: "data", area: "Data strategy: entities, ownership, systems of record", phase: "Phase 5", detail: "data entities, systems of record, ownership and stewardship, classification, retention, data quality, governance" },
-    { id: "reporting", area: "Reporting and analytics (regulatory / non-regulatory, ADS)", phase: "Phase 5", detail: "reporting and analytics use cases, regulatory or non-regulatory, use of ADS data products" },
-    { id: "nfr", area: "Non-functional requirements", phase: "Phase 6", detail: "NFRs with measurable targets, what they apply to, verification", tool: "When an enterprise NFR standards MCP tool is available (VS Code), it is queried first for NFRs." },
-  ];
+  const COVERAGE_AREAS = T.coverage;
   const COV_LABEL = { found: "Found", partial: "Partial", vague: "Vague", missing: "Not found" };
 
   function live() { return mode === "live" && !!sample; }
@@ -443,7 +498,7 @@
   }
   function coveragePrompt() {
     return [
-      "You are analysing an existing L3 domain architecture specification that an enterprise architect uploaded as a baseline, for the skill below.",
+      "You are analysing an existing " + T.specLower + (T.key === "product" ? " (or one written in the earlier L3 domain terms)" : "") + " that an enterprise architect uploaded as a baseline, for the skill below.",
       "<skill>\n" + SKILL + "\n</skill>",
       "Task: report what the baseline actually contains for each area below, so the architect can see its coverage before generating. Do NOT generate any specification content, do NOT infer or complete anything, and do not use outside knowledge.",
       "Status per area: found (everything the area needs is stated), partial (some of it is stated), vague (stated only approximately or qualitatively, e.g. \"high availability\" or \"most claims\"), missing (nothing stated).",
@@ -451,7 +506,7 @@
       "Open items: content marked [OPEN-nn: …] (or [TBC: …] in older specifications) is not known yet. Count it as missing for that area, never as found, and list each one in gaps with its number, for example \"OPEN-04: response time target for FNOL\". A validation result marked Fail in the baseline's validation appendix is a correction still to make: list it in gaps of the area concerned.",
       "Areas (id: name — what it needs):",
       COVERAGE_AREAS.map((a) => "- " + a.id + ": " + a.area + " — " + a.detail).join("\n"),
-      "Also copy these form values from the baseline, so the form can be filled from it: scope (in scope and out of scope), drivers (business drivers or objectives, one per line, with the target-state horizon if stated), stakeholders (domain owner, sponsor and consumers, one per line), version, status, author, reviewers. Copy them as stated, as plain text without Markdown tables; use an empty string for anything the baseline doesn't state. Never invent or complete them.",
+      "Also copy these form values from the baseline, so the form can be filled from it: scope (in scope and out of scope), drivers (business drivers or objectives, one per line, with the target-state horizon if stated), stakeholders (" + T.owner + ", sponsor and consumers, one per line), version, status, author, reviewers. Copy them as stated, as plain text without Markdown tables; use an empty string for anything the baseline doesn't state. Never invent or complete them.",
       "Reply with ONLY a JSON object, no prose: {\"areas\":[{\"id\":\"<area id>\",\"status\":\"found|partial|vague|missing\",\"where\":\"<slides, pages or headings, or —>\",\"found\":[\"<short factual item, with counts where useful>\"],\"gaps\":[\"<what is missing or vague, specifically>\"],\"diagram_note\":\"<optional>\"}],\"form\":{\"scope\":\"\",\"drivers\":\"\",\"stakeholders\":\"\",\"version\":\"\",\"status\":\"\",\"author\":\"\",\"reviewers\":\"\"}}",
       "Include every area id exactly once. Keep each item under 25 words and at most 5 items per list.",
       "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\">\n" + baselineText() + "\n</baseline_specification>",
@@ -590,19 +645,20 @@
 
   // ---- Baseline draft: one call per section, only from the baseline ----
   const DRAFT_SECTIONS = [
-    { id: "s2", title: "Current State Business Capability Map", heading: "## 2. Current State Business Capability Map", phase: 1 },
-    { id: "s3", title: "Target State Business Capability Map", heading: "## 3. Target State Business Capability Map", phase: 2 },
+    { id: "s2", title: "Current State Product Area (PRA) Map", heading: "## 2. Current State Product Area (PRA) Map", phase: 1 },
+    { id: "s3", title: "Target State Product Area (PRA) Map", heading: "## 3. Target State Product Area (PRA) Map", phase: 2 },
     { id: "s4", title: "Current State Application Landscape", heading: "## 4. Current State Application Landscape", phase: 3 },
     { id: "s5", title: "Target State Application Landscape", heading: "## 5. Target State Application Landscape", phase: 4 },
-    { id: "s6", title: "Domain Data Strategy", heading: "## 6. Domain Data Strategy", phase: 5 },
-    { id: "s7", title: "Non-Functional Requirements", heading: "## 7. Non-Functional Requirements", phase: 6 },
-    { id: "s1", title: "Executive Summary (from what was found)", heading: "## 1. Executive Summary", phase: 7 },
-    { id: "app", title: "Appendices A–B: glossary and gaps", heading: "## Appendix A: Glossary", phase: 8 },
+    { id: "s6", title: "Product Data Strategy", heading: "## 6. Product Data Strategy", phase: 5 },
+    { id: "s7", title: "AI Strategy", heading: "## 7. AI Strategy", phase: 6 },
+    { id: "s8", title: "Non-Functional Requirements", heading: "## 8. Non-Functional Requirements", phase: 7 },
+    { id: "s1", title: "Product Overview (from what was found)", heading: "## 1. Product Overview", phase: 8 },
+    { id: "app", title: "Appendices A–B: glossary and gaps", heading: "## Appendix A: Glossary", phase: 9 },
   ];
   const DRAFT_RULES = [
     "BASELINE DRAFT MODE. You are writing one section of a draft that shows what an existing specification already contains, in this skill's structure. It is not the validated specification.",
     "- Use ONLY the content of <baseline_specification>. Do not ask questions, do not propose anything, do not use MCP tools or outside knowledge, and never infer, complete or correct facts.",
-    "- Keep the skill's section headings, table columns and conventions. Keep the baseline's capability, NFR and use case IDs; where it gives no capability IDs, assign CAP-01, CAP-02… as the skill says.",
+    "- Keep the skill's section headings, table columns and conventions. Keep the baseline's PRA, NFR and use case IDs (earlier capability IDs such as CAP-03 become PRA-03); where it gives no PRA IDs, assign PRA-01, PRA-02… as the skill says. Use the Domain, Product and PRA terms, also where the baseline uses L4 domain, L3 domain or L2 capability.",
     "- Application IDs: never number applications yourself (no APP01). If the appinfo_lookup tool is available (the architect's AppInfo spreadsheet), look up every application by name or by any ID the baseline gives. One match with an app_id: use that app_id, marked once in the cell as [From AppInfo: <app_id_from>], and if the baseline gave a different ID add (baseline: <its ID>). Several matches: keep the baseline's ID if any, else write [Vague: several AppInfo matches: <app_id application_name, …>]. Not found, or app_id is null: keep the baseline's ID if it gives one, else write [Not in baseline: application ID]. Without the tool: keep the baseline's ID if any, else write [Not in baseline: application ID].",
     "- Mark every gap in place, never leaving a cell empty: [Not in baseline: <what is missing>]. Keep approximate or qualitative content as written and flag it: [Vague: <why>].",
     "- Open items in the baseline ([OPEN-nn: …], or [TBC: …] in older specifications) are still unknown: keep each marker exactly as written, with its number, where it belongs (a [TBC] stays as it is). Count them as Missing in the gaps appendix. Keep any validation finding the baseline recorded as Fail, and list it in the gaps appendix as a correction still to make.",
@@ -614,13 +670,13 @@
   ].join("\n");
   function draftPrompt(sec, done) {
     const extra = {
-      s1: "Write the Executive Summary (about one page) ONLY from the draft sections in <draft_sections>, limited to what was found. End with a paragraph headed **What this draft cannot yet say.** that states the most important gaps and counts the [Not in baseline], [Vague] and [Diagram only] markers across the draft.",
+      s1: "Write the Product Overview (about one page: purpose, target state and key decisions, current to target state) ONLY from the draft sections in <draft_sections>, limited to what was found. End with a paragraph headed **What this draft cannot yet say.** that states the most important gaps and counts the [Not in baseline], [Vague] and [Diagram only] markers across the draft.",
       app: "Write '## Appendix A: Glossary' (terms and acronyms that appear in the baseline, defined only as the baseline defines them; otherwise [Not in baseline: definition]) and '## Appendix B: Gaps and Vague Items' (a table: Section | Missing | Vague | Diagram only | From a diagram (verify) | From AppInfo | Supplied in (phase), counting the markers in <draft_sections>, with a total row; then list the diagrams that were and were not converted, and the applications still without an application ID). Do not write Appendix C.",
     }[sec.id] || "Write section " + sec.heading.replace(/^## /, "") + " as the skill's Phase " + sec.phase + " defines it, from the baseline only.";
     return [
       "<skill>\n" + SKILL + "\n</skill>",
       DRAFT_RULES,
-      "Domain: L3 domain \"" + (state.intake.domainName || "[Not in baseline]") + "\", parent L4 domain \"" + (state.intake.parentL4 || "[Not in baseline]") + "\".",
+      "Product \"" + (state.intake.domainName || "[Not in baseline]") + "\", Domain \"" + (state.intake.parentL4 || "[Not in baseline]") + "\".",
       "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\">\n" + baselineText() + "\n</baseline_specification>",
       done.length ? "<draft_sections>\n" + done.join("\n\n") + "\n</draft_sections>" : "",
       "Now write: " + sec.title + ". " + extra,
@@ -632,14 +688,14 @@
     const i = state.intake;
     const src = state.baseline.name + (state.baseline.converted && state.baseline.converted.count ? " (" + state.baseline.converted.count + ")" : "");
     const dc = "## Document Control\n\n| Field | Value |\n|---|---|\n" +
-      [["L3 domain", i.domainName || "[Not in baseline]"], ["Parent L4 domain", i.parentL4 || "[Not in baseline]"], ["Baseline document", src],
+      [["Product", i.domainName || "[Not in baseline]"], ["Domain", i.parentL4 || "[Not in baseline]"], ["Baseline document", src],
         ["Status", "Baseline draft: not validated, not for approval"], ["Date", (d.at || localDate()) + " (date of this draft)"]]
         .map(([k, v]) => "| " + k + " | " + String(v).replace(/\|/g, "/") + " |").join("\n");
-    const head = "# " + (i.domainName || "Domain") + " — L3 Domain Architecture Specification (baseline draft)\n\n" +
+    const head = "# " + (i.domainName || "Product") + " — Product Architecture Specification (baseline draft)\n\n" +
       "> **Baseline draft: not validated, not for approval.** Generated only from " + src + ". Gaps are marked [Not in baseline: …], unclear content [Vague: …], " +
       "content converted from the baseline's diagrams [From diagram: …], and diagrams that couldn't be read [Diagram only: …]. Nothing was inferred, and no MCP tools were used." +
       (d.appinfoUsed ? " Application IDs were looked up in the architect's AppInfo spreadsheet and are marked [From AppInfo: …]." : "");
-    const order = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "app"];
+    const order = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "app"];
     const body = order.map((id) => d.sections[id] || (DRAFT_SECTIONS.find((s) => s.id === id).heading + "\n\n_Not generated._"));
     return [head, dc].concat(body, ["## Appendix C: Validation Results\n\nNot run. This is a baseline draft: the skill's validation checks run in the full generation, after every section is approved."]).join("\n\n");
   }
@@ -703,6 +759,7 @@
     const canRun = live();
     $("analyzeBtn").disabled = baselineBusy || !canRun;
     $("draftBtn").disabled = baselineBusy || !canRun;
+    $("draftBtn").hidden = !T.baselineDraft;   // the baseline draft follows the product specification's sections
     $("analyzeBtn").textContent = b.coverage ? "Re-analyze baseline" : "Analyze baseline";
     $("viewDraftBtn").hidden = !b.draft;
     $("baselineToolsNote").textContent = canRun ? "" : "Analyze and draft need a Claude connection (not available in copy/paste mode).";
@@ -774,7 +831,7 @@
   }
 
   // ---------- Sample data ----------
-  const SAMPLE = window.L3_SAMPLE;
+  const SAMPLE = window[T.sampleVar];
   let sampleArmed = false;
   function formHasInput() {
     const o = readForm();
@@ -801,7 +858,7 @@
     msg.hidden = false;
     msg.innerHTML = "<strong>Sample loaded:</strong> " + esc(SAMPLE.title) + ". All fields are filled, including the source material box. " +
       "If a phase still asks questions, the auto-answer option below answers them for you; you still approve each phase to continue. " +
-      "Click <strong>Start generation</strong> to begin. Clear the Parent L4 domain first if you want to see the required-field check.";
+      "Click <strong>Start generation</strong> to begin. Clear the Domain first if you want to see the required-field check.";
   }
   // True only when the form holds the sample exactly as shipped, so auto-answers
   // can never be invented for an architect's real data.
@@ -870,14 +927,14 @@
   function contextBlock() {
     const i = state.intake, L = [];
     const add = (label, v) => { if (meaningful(v)) L.push("### " + label + "\n" + v); };
-    add("L3 domain name (the domain this specification covers)", i.domainName); add("Parent L4 domain", i.parentL4 || i.l1l2); add("Scope boundary", i.scope);
+    NAME_FIELDS.forEach((k) => add(T.fields[k].ctx, k === "parentL4" ? (i.parentL4 || i.l1l2) : i[k])); add("Scope boundary", i.scope);
     add("Business drivers, objectives, horizon", i.drivers); add("Stakeholders", i.stakeholders);
     add("Frameworks / conventions", i.frameworks);
     const meta = ["version", "author", "status", "reviewers"].filter((k) => meaningful(i[k])).map((k) => k + ": " + i[k]);
     meta.push("date: " + localDate() + " (date of this generation run; use it as the Document Control date)");
     L.push("### Document metadata\n" + meta.join("\n"));
     L.push("### Output format\nMarkdown document with tables and embedded Mermaid diagrams, assembled by the tool.");
-    add("Source material and domain knowledge", i.sources);
+    add(T.sourcesLabel, i.sources);
     const extraAdds = additionsBlock();
     if (extraAdds) L.push("### Architect additions to the baseline, by area (these take precedence over the baseline)\n\n" + extraAdds);
     state.files.forEach((f) => { if (meaningful(f.text)) L.push("### Attached file: " + f.name + "\n```\n" + f.text + "\n```"); });
@@ -897,14 +954,14 @@
     }
     return out;
   }
-  // Open items across the approved sections of Phases 0–6, by number, with where each was raised and which phases depend on it.
+  // Open items across the approved sections of the phases that raise them (Phases 0 to LAST_OPEN), by number, with where each was raised and which phases depend on it.
   function allOpenItems() {
     const map = new Map();
-    for (let k = 0; k <= 6; k++) {
+    for (let k = 0; k <= LAST_OPEN; k++) {
       const md = state.phases[k].approved || "";
       openItemsIn(md).forEach((it) => { if (!map.has(it.id)) map.set(it.id, Object.assign({ phase: k, refs: [] }, it)); });
     }
-    for (let k = 0; k <= 6; k++) {
+    for (let k = 0; k <= LAST_OPEN; k++) {
       const md = state.phases[k].approved || "";
       map.forEach((it) => { if (k !== it.phase && new RegExp("OPEN-0*" + it.id + "\\b").test(md) && !it.refs.includes(k)) it.refs.push(k); });
     }
@@ -918,13 +975,13 @@
   function nextOpenNumber() {
     let max = state.openMax || 0;
     const scan = (md) => { const re = /OPEN-(\d+)/g; let m; while ((m = re.exec(md || ""))) max = Math.max(max, Number(m[1])); };
-    // Only Phases 0–6 raise open items; the summary and validation only refer to them.
-    state.phases.forEach((ph, k) => { if (k > 6) return; scan(ph.approved); if (ph.parsed) scan(ph.parsed.section); });
+    // Only Phases 0 to LAST_OPEN raise open items; the summary and validation only refer to them.
+    state.phases.forEach((ph, k) => { if (k > LAST_OPEN) return; scan(ph.approved); if (ph.parsed) scan(ph.parsed.section); });
     if (state.baseline) scan(state.baseline.text);
     return max + 1;
   }
   function openItemsRule(p) {
-    if (p.id > 6) return "";
+    if (p.id > LAST_OPEN) return "";
     const items = allOpenItems().filter((it) => it.phase < p.id);
     return "OPEN ITEMS: the architect may continue with open items in this phase (skill core rule 5). Number any new open item from OPEN-" + pad(nextOpenNumber()) + " upward. In Mermaid diagrams use only the item number in a quoted label, for example \"OPEN-07\". If this section has no open items, say nothing about open items in it: no line such as 'This section has no open items'." +
       (items.length ? " These open items from earlier phases are still unknown: never assume or fill them, and do not ask about them again; where this phase's content depends on one, say so with the item's short description (for example 'depends on OPEN-07 (retention period for closed claims)') or raise a new open item that cites it. Ask only about what this phase needs that is not already an open item.\n" +
@@ -938,21 +995,21 @@
   function continueWithOpen() {
     const i = state.viewing, ph = state.phases[i];
     const txt = $("replyText").value.trim();
-    ph.turns.push({ role: "user", content: i === 8 ? continueFindingsMessage(txt) : continueOpenMessage(txt) });
+    ph.turns.push({ role: "user", content: i === VALID ? continueFindingsMessage(txt) : continueOpenMessage(txt) });
     $("replyText").value = "";
     save();
-    if (mode === "live") generate(i); else { render(); showManual(i); $("copyPromptMsg").textContent = "Added to the prompt: continue with " + (i === 8 ? "validation findings" : "open items") + ". Copy the prompt now."; }
+    if (mode === "live") generate(i); else { render(); showManual(i); $("copyPromptMsg").textContent = "Added to the prompt: continue with " + (i === VALID ? "validation findings" : "open items") + ". Copy the prompt now."; }
   }
   // Distinct items raised in a phase (one item can be marked in several places).
   const openIds = (md) => Array.from(new Set(openItemsIn(md).map((it) => it.id))).sort((a, b) => a - b);
-  function openCount(i) { return i <= 6 ? openIds(state.phases[i].approved).length : 0; }
+  function openCount(i) { return i <= LAST_OPEN ? openIds(state.phases[i].approved).length : 0; }
   // Validation findings the architect chose to leave unresolved: rows of Appendix C whose Result is Fail.
   function findingsIn(md) {
     const c = (md || "").split(/^## Appendix C[^\n]*$/m)[1] || "";
     return c.split("\n").filter((l) => /^\s*\|/.test(l)).map((l) => l.split("|").slice(1, -1).map((x) => x.trim()))
       .filter((cells) => cells.length >= 2 && /^[^a-z]*fail(ed)?[^a-z]*$/i.test(cells[1])).map((cells) => ({ check: cells[0].replace(/\*/g, ""), notes: cells.slice(2).join(" ").replace(/\*/g, "") }));
   }
-  const findingCount = () => findingsIn(state.phases[8].approved).length;
+  const findingCount = () => findingsIn(state.phases[VALID].approved).length;
   function continueFindingsMessage(answers) {
     return "The architect chooses to continue with the validation findings unresolved, to correct them later. " +
       (answers ? "Their answers to some of the questions:\n" + answers + "\n\n" : "") +
@@ -971,7 +1028,7 @@
     const known = new Map();
     const add = (it) => { if (!known.has(it.id)) known.set(it.id, it.text); };
     allOpenItems().forEach(add);
-    state.phases.forEach((ph, k) => { if (k <= 6 && ph.parsed) openItemsIn(ph.parsed.section).forEach(add); });
+    state.phases.forEach((ph, k) => { if (k <= LAST_OPEN && ph.parsed) openItemsIn(ph.parsed.section).forEach(add); });
     if (state.baseline) openItemsIn(state.baseline.text).forEach(add);
     const here = new Set(openItemsIn(md).map((it) => it.id));
     const answered = state.openAnswered || {};
@@ -990,17 +1047,23 @@
     return parts.length ? parts.join("\n\n---\n\n") : "(none yet)";
   }
 
+  // The baseline's version: as it was before the form proposed the next one, else from its Document Control.
+  function baselineVersion() {
+    if (!state.baseline) return "";
+    const pre = state.baseline.prefill || {};
+    if (pre.versionWas) return pre.versionWas;
+    const m = state.baseline.text.match(/^\s*(?:[-*+]\s*|\|\s*)?\**\s*version\s*\**\s*[:|]\s*([^|\n]+?)\s*\|?\s*$/im);
+    return m ? m[1].replace(/[*`]/g, "").trim() : "";
+  }
   function phaseRules(p) {
-    const extra = {
-      0: "This is the intake checkpoint. In SECTION write '## Intake Summary' covering the L3 domain, its parent L4 domain, scope, drivers, stakeholders, sources received, additional conventions, output destination and document metadata, strictly from the context. In QUESTIONS list what is missing or unclear for the intake (do not ask for anything already supplied).",
-      7: "Write the Executive Summary ONLY from the approved sections. Introduce no new facts. Roughly one page. Always reply READY_FOR_REVIEW: do not ask for missing information in this phase (only ask if two approved sections contradict each other). " + (allOpenItems().length ? "The approved sections contain " + allOpenItems().length + " open items: start with a short '**Specification status**' paragraph saying the specification is incomplete, how many open items remain and which sections they affect; summarise only what is decided, never present an open item as a decision, and do not create new open items." : ""),
-      8: "Run every Phase 8 check against the approved sections. SECTION must contain exactly three headings: '## Appendix A: Glossary', '## Appendix B: Open Items & Assumptions' and '## Appendix C: Validation Results' (table: Check | Result | Notes). Appendix B lists every open item [OPEN-nn] found in the approved sections, in number order, as a table: Item | Section | What is needed | Depends on it | Owner (write 'Not assigned' when no owner is given); if there are none, write 'No open items.' Keep each item's number. Open items are not check failures: complete every check the known content allows, and add the row 'Open items' with Result 'Incomplete (N open)' or 'Pass (none)'. Also check that every reference to an open item (OPEN-nn) names an item described somewhere in the specification. Do not create open items in this phase. If a check finds an error in approved content (not missing data), use NEEDS_INPUT and state the exact correction in QUESTIONS so the architect can reopen that phase; the architect may instead choose to continue with the findings unresolved.",
-    }[p.id] || "";
+    const extra = p.id === 0 ? T.intakeRule
+      : p.id === SUMMARY ? T.summaryRule(allOpenItems().length)
+      : p.id === VALID ? VALIDATION_RULE : "";
     return [
       "<tool_protocol>",
       "You are executing " + p.title + " ONLY. Do not draft any other phase.",
       "Address the architect directly; they cannot see this protocol.",
-      "Organisation domain hierarchy: the domain being specified is an L3 domain, and its parent is an L4 domain. Follow the skill's Domain hierarchy section.",
+      T.protocol,
       "Reply in EXACTLY this format, with nothing before the STATUS line:",
       "STATUS: NEEDS_INPUT or READY_FOR_REVIEW",
       "===QUESTIONS===",
@@ -1015,7 +1078,7 @@
       "If tools are available to you (for example MCP tools for Knowledge OS, AppInfo or the enterprise NFR standards), use them as the skill requires: where the skill makes a tool the first source (Knowledge OS for current-state application data and data classification, Knowledge OS and then the AppInfo lookup for application IDs, the enterprise NFR standards for NFRs), use the tool first; otherwise use tools to look up what the architect has not supplied. Cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect. If a tool returns an error or does not respond within 2 minutes, do not call it again in this step: fall back to the architect's input for that data and note in the section that the tool was unavailable; where the architect's input does not provide the data, reply with STATUS: NEEDS_INPUT and ask for it rather than assuming.",
       extra,
       state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently. The baseline may be incomplete" + (state.baseline.converted ? ", and here it was converted to text from a " + state.baseline.converted.kind + ": layout, diagrams, images and charts were not read" : "") + ". Use only what it actually states. Where it is missing, vague, ambiguous or contradictory for anything this phase needs, or where something is only referenced in a diagram, ask the architect (NEEDS_INPUT); never infer from slide or page titles alone, layout, or content you cannot see. [DIAGRAM …] blocks were rebuilt from the baseline's diagrams: use them as baseline content, cite the slide or page, and ask the architect to confirm anything read from an image or any unlabelled connection before relying on it. [Diagram only …] means a diagram could not be read. Draw this specification's own diagrams from its tables, not by copying the baseline's." + (baselineOpenCount() ? " The baseline marks unfinished information as [OPEN-nn: …] (or [TBC: …] in older specifications): treat each as an open item, ask about the ones that belong to this phase first, and keep their numbers (a [TBC] item gets the next free number)." : "") +
-        (/\|\s*\**fail\**\s*\|/i.test(state.baseline.text) && p.id >= 1 && p.id <= 6 ? " The baseline's validation appendix records findings marked Fail: corrections that were left for later. Where one concerns this section, propose the recorded correction and ask the architect to confirm it (NEEDS_INPUT), then apply it." : "") + (state.baseline.prefill && state.baseline.prefill.drivers != null ? " The Business drivers field was filled from the baseline and then edited by the architect: a baseline driver that is no longer in it was deleted on purpose, so record it as Retired in the change log without asking." : "") + (p.id === 8 ? " SECTION must also contain '## Appendix D: Change Log' (table: Section | Change (Added / Updated / Removed) | Description | Source), covering every change from the baseline across all approved sections." : "") : "",
+        (/\|\s*\**fail\**\s*\|/i.test(state.baseline.text) && p.id >= 1 && p.id <= LAST_OPEN ? " The baseline's validation appendix records findings marked Fail: corrections that were left for later. Where one concerns this section, propose the recorded correction and ask the architect to confirm it (NEEDS_INPUT), then apply it." : "") + (state.baseline.prefill && state.baseline.prefill.drivers != null ? " The Business drivers field was filled from the baseline and then edited by the architect: a baseline driver that is no longer in it was deleted on purpose, so record it as Retired in the change log without asking." : "") + (p.id === VALID ? " " + T.changeLog.rule(baselineVersion(), state.intake.version) : "") : "",
       AI && AI.info() && live() ? "APPINFO: the architect uploaded their AppInfo spreadsheet (" + AI.info().rows.toLocaleString() + " applications). Use the appinfo_lookup tool for every application whose App ID you need and that Knowledge OS did not provide, by name or by any ID you have, following the skill's Application IDs standard. It returns app_id already chosen by the rule; when app_id is null the application has no official ID, so ask the architect for it; when several rows match, ask which one is meant." : "",
       state.autoAnswer ? "TEST RUN with fictional sample data: use NEEDS_INPUT only when a fact the section requires is completely missing. For edge cases, timing nuances, cross-references between sections and wording choices, choose the simplest reading consistent with the source material and earlier answers, state it in the section as a confirmed decision, and do not ask about it." : "",
       "</tool_protocol>",
@@ -1116,8 +1179,8 @@
 
   // ---------- Auto-answer (sample testing only) ----------
   const MAX_AUTO_ROUNDS = 3;
-  const RESOLVE_NOTE = "Domain owner instruction for this test run: if these answers raise any further minor point, resolve it yourself with the simplest option consistent with the source material and earlier answers, record it in the section as a confirmed decision, and return READY_FOR_REVIEW instead of asking again.";
-  const RESOLVE_ALL = "Domain owner instruction for this test run: resolve every open question above yourself, choosing the simplest option consistent with the source material and earlier answers. Record each choice in the section as a confirmed decision, do not leave any open item, and return READY_FOR_REVIEW.";
+  const RESOLVE_NOTE = "Owner instruction for this test run: if these answers raise any further minor point, resolve it yourself with the simplest option consistent with the source material and earlier answers, record it in the section as a confirmed decision, and return READY_FOR_REVIEW instead of asking again.";
+  const RESOLVE_ALL = "Owner instruction for this test run: resolve every open question above yourself, choosing the simplest option consistent with the source material and earlier answers. Record each choice in the section as a confirmed decision, do not leave any open item, and return READY_FOR_REVIEW.";
   function resolveAutomatically(i) {
     const ph = state.phases[i];
     ph.autoAnswers = (ph.autoAnswers || []).concat([{ questions: ph.parsed.questions, answers: "(Resolved by the skill using the simplest option consistent with the source material.)" }]);
@@ -1129,14 +1192,14 @@
     const earlier = [];
     state.phases.forEach((p, k) => (p.autoAnswers || []).forEach((a) => earlier.push("Phase " + k + ":\n" + a.answers)));
     const prompt = [
-      "You are answering on behalf of Sarah Patel, domain owner of the FICTIONAL test organisation Harbor Point Insurance.",
+      "You are answering on behalf of " + ((SAMPLE && SAMPLE.persona) || "Sarah Patel, product owner") + " of the FICTIONAL test organisation Harbor Point Insurance.",
       "An architecture-specification skill has paused on " + PHASES[i].title + " and asked the questions below. Answer every question so the specification can proceed.",
       "Rules:",
       "- Give a definite, specific, valid answer to every question. Never defer, never leave anything open, never say unknown or to be confirmed.",
       "- Choose what is simplest and most consistent with the source material and earlier answers. When options are offered, pick one by its letter and supply any value it asks for.",
       "- Never contradict facts already stated in the source material or earlier answers.",
       "- Prefer answers that close the question without adding new mechanisms, exceptions, jobs, phases, dates or dependencies. Never defer anything to a later date, run or phase.",
-      "- If a question asks for a confirmation (for example by the L4 architecture board or the domain owner), state that it is confirmed.",
+      "- If a question asks for a confirmation (for example by the Domain architecture board or the " + T.owner + "), state that it is confirmed.",
       "- Output only a numbered list whose numbers match the questions. No preamble.",
       "<source_material>\n" + (state.intake.sources || "") + "\n</source_material>",
       "<earlier_answers>\n" + (earlier.join("\n\n") || "(none)") + "\n</earlier_answers>",
@@ -1150,7 +1213,7 @@
         onText: ({ text }) => { $("streamText").textContent = text; } });
       const answers = res.text.trim();
       ph.autoAnswers.push({ questions: ph.parsed.questions, answers });
-      ph.turns.push({ role: "user", content: "Answers from the domain owner:\n" + answers + "\n\n" + RESOLVE_NOTE });
+      ph.turns.push({ role: "user", content: "Answers from the " + T.owner + ":\n" + answers + "\n\n" + RESOLVE_NOTE });
       save();
       generate(i);
     } catch (err) {
@@ -1167,7 +1230,7 @@
     if (!txt) {
       err.hidden = false;
       err.textContent = ph.status === "needs_input"
-        ? (i <= 6 ? "Answer the questions above, or choose Continue with open items to leave the rest open and finish them later." : i === 8 ? "Reopen the phase concerned to correct it, or choose Continue with validation findings to record them and correct them later." : "Please answer the questions above before the skill can continue.")
+        ? (i <= LAST_OPEN ? "Answer the questions above, or choose Continue with open items to leave the rest open and finish them later." : i === VALID ? "Reopen the phase concerned to correct it, or choose Continue with validation findings to record them and correct them later." : "Please answer the questions above before the skill can continue.")
         : "Describe the changes you want, or choose Approve & continue.";
       return;
     }
@@ -1192,9 +1255,9 @@
   function reopen(i) {
     const ph = state.phases[i];
     ph.status = "review"; ph.approved = "";
-    // Executive summary and validation depend on every section — reset them.
-    if (i < 7) [7, 8].forEach((k) => { if (k !== i) state.phases[k] = { status: "not_started", base: "", turns: [], parsed: null, approved: "" }; });
-    state.current = Math.min(state.current, Math.max(i, 7));
+    // The summary written last (if any) and validation depend on every section — reset them.
+    if (i <= LAST_OPEN) TAIL.forEach((k) => { if (k !== i) state.phases[k] = { status: "not_started", base: "", turns: [], parsed: null, approved: "" }; });
+    state.current = Math.min(state.current, Math.max(i, TAIL[0]));
     state.viewing = i; save(); render();
   }
 
@@ -1224,14 +1287,25 @@
 
   // ---------- Rendering ----------
   const STATUS_LABEL = { not_started: "Not started", generating: "Generating", needs_input: "Needs your input", review: "Ready for review", approved: "Approved" };
-  const amber = (i) => state.phases[i].status === "approved" && (openCount(i) || (i === 8 && findingCount()));
+  const amber = (i) => state.phases[i].status === "approved" && (openCount(i) || (i === VALID && findingCount()));
   const statusLabel = (i) => state.phases[i].status !== "approved" ? STATUS_LABEL[state.phases[i].status]
     : openCount(i) ? "Approved with open items (" + openCount(i) + ")"
-    : i === 8 && findingCount() ? "Approved with findings (" + findingCount() + ")" : STATUS_LABEL.approved;
+    : i === VALID && findingCount() ? "Approved with findings (" + findingCount() + ")" : STATUS_LABEL.approved;
   const STATUS_COLOR = { not_started: "var(--s-not)", generating: "var(--s-gen)", needs_input: "var(--s-input)", review: "var(--s-review)", approved: "var(--s-ok)" };
 
+  // Notice for work carried over from the earlier single-type form, with its approved sections as a draft.
+  function renderCarried() {
+    const c = state.carried, show = !!(c && !c.dismissed);
+    $("carriedNote").hidden = !show;
+    if (!show) return;
+    $("carriedDraft").textContent = c.sections ? "Its " + c.sections + " approved section" + (c.sections === 1 ? "" : "s") + " can be downloaded as an earlier draft." : "";
+    $("carriedDraftBtn").hidden = !c.draft;
+    $("carriedDraftBtn").onclick = () => saveText((state.intake.domainName || "product").toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-earlier-draft.md", c.draft, () => {});
+    $("carriedDismissBtn").onclick = () => { c.dismissed = true; save(); render(); };
+  }
   function render() {
     renderTracker();
+    renderCarried();
     const v = state.viewing;
     $("intakeView").hidden = !(v === null || v === "intake");
     $("phaseView").hidden = !(typeof v === "number");
@@ -1274,9 +1348,9 @@
     const generating = ph.status === "generating";
     $("streamBox").hidden = !generating;
     $("phaseStop").hidden = ph.status !== "needs_input" || !parsed;
-    $("phaseStopText").textContent = i <= 6
+    $("phaseStopText").textContent = i <= LAST_OPEN
       ? "Answer the questions below, or choose Continue with open items: the skill finishes this phase with what it has, marks each unanswered point as an open item where it belongs, and you can complete them later."
-      : i === 8 ? "Validation found errors in approved sections. Reopen the phase named in each finding to correct it (validation then runs again), or choose Continue with validation findings: the specification is assembled with each finding recorded as Fail in Appendix C, to correct later."
+      : i === VALID ? "Validation found errors in approved sections. Reopen the phase named in each finding to correct it (validation then runs again), or choose Continue with validation findings: the specification is assembled with each finding recorded as Fail in Appendix C, to correct later."
       : "The skill will not continue until you answer the questions below.";
     const qs = parsed && parsed.questions;
     $("questionsBox").hidden = generating || !qs;
@@ -1302,7 +1376,7 @@
     }
     const sec = ph.status === "approved" ? ph.approved : parsed && parsed.section;
     $("sectionBox").hidden = generating || !sec;
-    if (sec && !generating) renderMd($("sectionBody"), i === 8 ? sec : describeRefs(sec), markOpen);
+    if (sec && !generating) renderMd($("sectionBody"), i === VALID ? sec : describeRefs(sec), markOpen);
     $("manualBox").hidden = !(mode === "manual" && !generating && ph.status !== "approved");
     if (mode === "manual" && ph.status !== "approved") showManual(i);
 
@@ -1312,9 +1386,9 @@
     if (interactive) {
       const review = ph.status === "review";
       $("replyLabel").textContent = review ? "Requested changes (optional)" : "Your answers";
-      $("replyText").placeholder = review ? "Describe any corrections, or approve to move on." : (i <= 6 ? "Answer by number, e.g. 1. … 2. … — answer what you can and choose Continue with open items for the rest (add \"owner: …\" to name who will supply one)" : "Answer by number, e.g. 1. … 2. …");
-      $("continueOpenBtn").hidden = review || i === 7;
-      $("continueOpenBtn").textContent = i === 8 ? "Continue with validation findings" : "Continue with open items";
+      $("replyText").placeholder = review ? "Describe any corrections, or approve to move on." : (i <= LAST_OPEN ? "Answer by number, e.g. 1. … 2. … — answer what you can and choose Continue with open items for the rest (add \"owner: …\" to name who will supply one)" : "Answer by number, e.g. 1. … 2. …");
+      $("continueOpenBtn").hidden = review || i === SUMMARY;
+      $("continueOpenBtn").textContent = i === VALID ? "Continue with validation findings" : "Continue with open items";
       $("sendReplyBtn").textContent = mode === "manual" ? "Add to prompt" : (review ? "Request revision" : "Submit answers");
       $("sendReplyBtn").hidden = mode === "manual";
       $("approveBtn").disabled = !review;
@@ -1328,7 +1402,7 @@
     }
     const note = $("readOnlyNote");
     note.hidden = ph.status !== "approved";
-    if (ph.status === "approved") note.innerHTML = (i === 8 && findingCount()
+    if (ph.status === "approved") note.innerHTML = (i === VALID && findingCount()
       ? "Validation is approved with " + findingCount() + " finding" + (findingCount() === 1 ? "" : "s") + " to correct (recorded as Fail in Appendix C). Reopen the phase named in each finding to correct it; validation then runs again. "
       : openCount(i)
       ? "This phase is approved with " + openCount(i) + " open item" + (openCount(i) === 1 ? "" : "s") + " (" + openIds(ph.approved).map((id) => "OPEN-" + pad(id)).join(", ") + "). Complete them later from the specification's <strong>Open items</strong> panel, or reopen the phase. "
@@ -1338,14 +1412,14 @@
 
   function assembleDoc() {
     const i = state.intake;
-    const open = allOpenItems(), finds = findingsIn(state.phases[8].approved);
-    const title = "# " + (i.domainName || "Domain") + " — L3 Domain Architecture Specification";
+    const open = allOpenItems(), finds = findingsIn(state.phases[VALID].approved);
+    const title = "# " + (i.domainName || T.name) + " — " + T.docTitle;
     const today = localDate();
     const dc = "## Document Control\n\n| Field | Value |\n|---|---|\n" +
-      [["L3 domain", i.domainName], ["Parent L4 domain", i.parentL4 || i.l1l2], ["Version", i.version], ["Author", i.author], ["Status", open.length || finds.length ? "Draft — incomplete (" + [open.length ? open.length + " open item" + (open.length === 1 ? "" : "s") : "", finds.length ? finds.length + " validation finding" + (finds.length === 1 ? "" : "s") : ""].filter(Boolean).join(", ") + ")" : i.status], ["Reviewers", i.reviewers], ["Date", today]]
+      NAME_FIELDS.map((k) => [T.fields[k].doc, k === "parentL4" ? (i.parentL4 || i.l1l2) : i[k]]).concat([["Version", i.version], ["Author", i.author], ["Status", open.length || finds.length ? "Draft — incomplete (" + [open.length ? open.length + " open item" + (open.length === 1 ? "" : "s") : "", finds.length ? finds.length + " validation finding" + (finds.length === 1 ? "" : "s") : ""].filter(Boolean).join(", ") + ")" : i.status], ["Reviewers", i.reviewers], ["Date", today]])
         .map(([k, v]) => "| " + k + " | " + (v || "Not provided") + " |").join("\n");
-    const order = [7, 1, 2, 3, 4, 5, 6, 8];
-    const body = order.map((k) => state.phases[k].approved ? (k === 8 ? state.phases[k].approved : describeRefs(state.phases[k].approved)) : ("## " + PHASES[k].heading + "\n\n_Not yet approved._"));
+    const order = T.docOrder;
+    const body = order.map((k) => state.phases[k].approved ? (k === VALID ? state.phases[k].approved : describeRefs(state.phases[k].approved)) : ("## " + PHASES[k].heading + "\n\n_Not yet approved._"));
     const where = Array.from(new Set(open.map((it) => it.phase === 0 ? "Intake (see Appendix B)" : PHASES[it.phase].heading)));
     const banner = open.length ? "> **Incomplete specification.** " + open.length + " open item" + (open.length === 1 ? " remains" : "s remain") + ", in: " + where.join("; ") + ". Each is marked `OPEN-nn` where the information belongs, and Appendix B lists them all." : "";
     const fbanner = finds.length ? "> **Validation findings to correct.** " + finds.map((f) => f.check + (f.notes ? ": " + f.notes : "")).join("; ") + ". They are recorded as Fail in Appendix C; reopen the phase concerned to correct each one." : "";
@@ -1412,12 +1486,12 @@
       }
       state.openAnswered = state.openAnswered || {};
       ids.forEach((id) => { if (state.openDrafts) delete state.openDrafts[id]; state.openAnswered[id] = answers[id]; });
-      // The executive summary and validation reflect every section: run them again.
-      [7, 8].forEach((k) => { state.phases[k] = { status: "not_started", base: "", turns: [], parsed: null, approved: "" }; });
+      // The summary written last (if any) and validation reflect every section: run them again.
+      TAIL.forEach((k) => { state.phases[k] = { status: "not_started", base: "", turns: [], parsed: null, approved: "" }; });
       fillBusy = false; busy = false; save();
       msg.className = "alert alert-info";
-      msg.innerHTML = "<strong>Updated:</strong> " + esc(done.map((k) => PHASES[k].short).join(", ")) + ". The Executive Summary and Validation are being regenerated; review and approve them to finish." ;
-      startPhase(7);
+      msg.innerHTML = "<strong>Updated:</strong> " + esc(done.map((k) => PHASES[k].short).join(", ")) + ". " + TAIL.map((k) => PHASES[k].short).join(" and ") + (TAIL.length > 1 ? " are" : " is") + " being regenerated; review and approve " + (TAIL.length > 1 ? "them" : "it") + " to finish." ;
+      startPhase(TAIL[0]);
     } catch (err) {
       fillBusy = false; busy = false; save();
       msg.className = "alert alert-stop";
@@ -1442,7 +1516,7 @@
     } catch (e) { report("Download is not available here."); }
   }
   $("downloadDocBtn").onclick = () => {
-    const name = (state.intake.domainName || "domain").toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-l3-spec.md";
+    const name = (state.intake.domainName || T.key).toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + T.fileSlug + ".md";
     saveText(name, assembleDoc(), (m) => { $("docMsg").textContent = m; });
   };
 

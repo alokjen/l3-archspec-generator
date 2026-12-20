@@ -1,0 +1,10 @@
+@include domain/head.md
+@include shared/core-rules.md
+@include shared/standards.md
+@include shared/hierarchy.md
+@include domain/scope.md
+@include shared/updating.md
+@include domain/workflow.md
+@include shared/tone.md
+@include domain/diagrams.md
+@include domain/output.md

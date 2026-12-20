@@ -1,4 +1,4 @@
-// Claude Code backend for the L3 Spec Generator.
+// Claude Code backend for the Architecture Spec Generator.
 // Runs the Claude Code command line in print mode (claude -p) for each model request, with:
 // - no built-in tools (--tools ""), so it can't read or change files or run commands,
 // - only the MCP servers the architect has set up for Claude Code, plus the page's own tools
@@ -188,7 +188,7 @@ function stopBridge() { if (bridge) { bridge.server.close(); bridge = null; } }
 
 // ---------- Running one request ----------
 const SYSTEM_PROMPT = [
-  "You are the language model behind the L3 Architecture Spec Generator, a tool an enterprise architect uses in VS Code.",
+  "You are the language model behind the Architecture Spec Generator, a tool an enterprise architect uses in VS Code.",
   "Each message holds the complete instructions for one step: follow them exactly and reply in the format they ask for, with nothing else.",
   "You have no file, shell or web tools. The only tools you may have are MCP lookup tools and the page's AppInfo lookup: use them only as the instructions say, and never to change or create anything.",
   "If a tool returns an error or does not respond, do not call it again in this step: fall back to the architect's input for that data and note in the section that the tool was unavailable; where the architect's input does not provide it, reply with STATUS: NEEDS_INPUT and ask for it rather than assuming.",

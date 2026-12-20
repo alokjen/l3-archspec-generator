@@ -2,7 +2,7 @@
 // Regenerates samples/claims-management/sample.js from the sample's Markdown files,
 // so the page's "Load sample data" button always matches them.
 // Usage: node scripts/build-sample.js
-// Run this whenever form-values.md, claims-source-material.md or templates/l3-intake-template.md changes.
+// Run this whenever form-values.md, claims-source-material.md or templates/product-intake-template.md changes.
 // Also writes samples/claims-management/claims-intake.md and js/intake-template.js.
 const fs = require("fs");
 const path = require("path");
@@ -14,8 +14,8 @@ const sourceMd = fs.readFileSync(path.join(dir, sourceName), "utf8");
 
 // Bold field label in form-values.md -> form field name on the page.
 const LABELS = {
-  "L3 domain name": "domainName",
-  "Parent L4 domain": "parentL4",
+  "L3 domain name": "domainName", "Product name": "domainName",
+  "Parent L4 domain": "parentL4", "Domain": "parentL4",
   "Scope boundary (in scope / out of scope)": "scope",
   "Business drivers, strategic objectives, target-state horizon": "drivers",
   "Stakeholders": "stakeholders",
@@ -41,7 +41,7 @@ if (missing.length) {
   process.exit(1);
 }
 
-// The source material goes straight into the "Source material and domain knowledge" box
+// The source material goes straight into the "Source material and product knowledge" box
 // so the architect can see and edit it, rather than as a hidden attachment.
 fields.sources = sourceMd.trim();
 
@@ -90,7 +90,7 @@ const inv = sec["4"];
 const invTable = inv.split("### Current integrations")[0];
 const tableLines = invTable.split("\n").filter((l) => /^\| APP\d\d \|/.test(l));
 const csvCell = (v) => (/[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
-const csvRows = [["Application", "Lifecycle status", "Owner", "Platform / hosting", "App ID", "Supported capabilities", "Build type", "Data classification", "Known issues"]]
+const csvRows = [["Application", "Lifecycle status", "Owner", "Platform / hosting", "App ID", "Supported PRAs", "Build type", "Data classification", "Known issues"]]
   .concat(tableLines.map((l) => {
     const c = l.trim().replace(/^\||\|$/g, "").split("|").map((x) => x.trim());
     let life = c[6];
@@ -104,8 +104,8 @@ const docs = [
   { name: "claims-target-state-and-decisions.md", type: "text/markdown",
     text: ["# Claims Management: target state and decisions (working document)", sec.preamble.replace(/^# .*\n/, ""), sec["1"], sec["2"], sec["3"], sec["5"], sec["8"]].join("\n\n---\n\n") + "\n" },
   { name: "Claims integrations, data and NFRs (Confluence export).html", type: "text/html",
-    text: "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Claims Management: integrations, data and NFRs</title></head><body><div id=\"main-content\" class=\"wiki-content\">\n" +
-      mdToHtml([invRest, sec["6"], sec["7"]].join("\n\n")) + "\n</div></body></html>\n" },
+    text: "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Claims Management: integrations, data, AI and NFRs</title></head><body><div id=\"main-content\" class=\"wiki-content\">\n" +
+      mdToHtml([invRest, sec["6"], sec["9"], sec["7"]].join("\n\n")) + "\n</div></body></html>\n" },
   { name: "claims-applications.csv", type: "text/csv", text: csvRows.map((r) => r.map(csvCell).join(",")).join("\n") + "\n" },
 ];
 
@@ -123,22 +123,22 @@ const sample = {
 // The same sample as an intake file, for testing "Fill the form from a Markdown file".
 const root = path.join(__dirname, "..");
 const SECTIONS = [
-  ["L3 domain name", "domainName"], ["Parent L4 domain", "parentL4"], ["Scope boundary", "scope"],
+  ["Product name", "domainName"], ["Domain", "parentL4"], ["Scope boundary", "scope"],
   ["Business drivers", "drivers"], ["Stakeholders", "stakeholders"], ["Additional conventions", "frameworks"],
 ];
-const intakeMd = ["# L3 Architecture Context: " + fields.domainName + " (fictional sample)", ""]
+const intakeMd = ["# Product Architecture Context: " + fields.domainName + " (fictional sample)", ""]
   .concat(...SECTIONS.map(([h, k]) => ["## " + h, "", fields[k], ""]))
   .concat(["## Document control", "", "- Version: " + fields.version, "- Author: " + fields.author,
     "- Status: " + fields.status, "- Reviewers: " + fields.reviewers, "",
-    "## Source material and domain knowledge", "", fields.sources, ""])
+    "## Source material and product knowledge", "", fields.sources, ""])
   .join("\n");
 fs.writeFileSync(path.join(dir, "claims-intake.md"), intakeMd);
 console.log("Wrote samples/claims-management/claims-intake.md");
 
 // The blank intake template, offered for download on the page.
-const template = fs.readFileSync(path.join(root, "templates", "l3-intake-template.md"), "utf8");
+const template = fs.readFileSync(path.join(root, "templates", "product-intake-template.md"), "utf8");
 fs.writeFileSync(path.join(root, "js", "intake-template.js"),
-  "// GENERATED from templates/l3-intake-template.md by scripts/build-sample.js. Do not edit by hand.\n" +
+  "// GENERATED from templates/product-intake-template.md by scripts/build-sample.js. Do not edit by hand.\n" +
   "window.L3_INTAKE_TEMPLATE = " + JSON.stringify(template) + ";\n");
 console.log("Wrote js/intake-template.js");
 

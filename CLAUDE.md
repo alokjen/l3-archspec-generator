@@ -1,4 +1,4 @@
-# CLAUDE.md: L3 Architecture Spec Generator
+# CLAUDE.md: Architecture Spec Generator
 
 Context for Claude Code sessions on this repo. It carries over the decisions and working rules agreed while the
 project was built in claude.ai, so a new session can continue without re-asking. The READMEs explain how
@@ -6,89 +6,130 @@ everything works; this file explains how to work on it.
 
 ## What this is
 
-A tool for enterprise architects to generate an **L3 domain architecture specification** by running the
-`l3-domain-architecture-spec` skill (`skill/SKILL.md`) one phase at a time (Phase 0 Intake → Phase 8 Validation),
-pausing to ask the architect whenever information is missing. It exists in three forms that share one page:
+A tool for enterprise architects to write a **Domain** or a **Product** architecture specification. The architect
+chooses the type at the start ("What are you specifying?"), and the page runs that type's skill one phase at a
+time, pausing to ask whenever information is missing:
+
+- **Product**: `product-architecture-spec`, Phase 0 Intake → Phase 9 Validation (8 Product Overview is written last).
+- **Domain**: `domain-architecture-spec`, Phase 0 Intake → Phase 9 Validation.
+
+The repo is still named `l3-archspec-generator` (the earlier "L3 domain specification" tool); the tool is now the
+**Architecture Spec Generator**. It exists in three forms that share one page:
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.10.0): for networks where claude.ai is blocked. Model requests go
-   to Claude through **GitHub Copilot** (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by
-   `l3spec.backend` (`auto` = Copilot when it offers a Claude model, else Claude Code). Both backends must give the
-   same experience.
+3. **VS Code extension** (`vscode-extension/`, 0.11.0, extension id still `l3-archspec-generator`, settings still
+   `l3spec.*`): for networks where claude.ai is blocked. Model requests go to Claude through **GitHub Copilot**
+   (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
+   when it offers a Claude model, else Claude Code). Both backends must give the same experience.
 
-`vscode-extension-preview/` is a separate preview build (`l3specPreview.*` settings, commands under
-"L3 Spec Generator (Preview)") that installs next to the released extension. **Keep it** until the owner asks to
-retire it; use it to trial extension changes before they go into `vscode-extension/`.
+`vscode-extension-preview/` is an older preview build (`l3specPreview.*` settings, commands under
+"L3 Spec Generator (Preview)") of the single-type page. It can't be rebuilt from the current page, but its packaged
+VSIX and its tests still work. **Keep it** until the owner asks to retire it.
 
 ## Working rules (from the project owner)
 
 - **Demo first.** For a UI or behaviour change the owner wants to see, build a demo or preview first and do not
   change the real form, page or extension until told to apply it.
-- **Never assume.** The skill's core rule applies to the tool too: anything missing, ambiguous or contradictory is
-  asked about, never filled with plausible content. The page enforces input gates; the skill stops at checkpoints.
+- **Never assume.** The skills' core rule applies to the tool too: anything missing, ambiguous or contradictory is
+  asked about, never filled with plausible content. The page enforces input gates; the skills stop at checkpoints.
 - **Ask before expensive or ambiguous work**; otherwise start and report.
 - **Git:** always a feature branch and a pull request to `main` (repo `alokjen/l3-archspec-generator`, public and
   fine to stay public). Never push to `main`. The owner merges.
 - **Delivery routine for a real change** (do the parts you can, and list the rest for the owner):
-  1. Update code and docs (project README, extension README, skill if affected). If the change alters a rule,
+  1. Update code and docs (project README, extension README, skills if affected). If the change alters a rule,
      decision, layout, setting, test or open item described here, update this CLAUDE.md in the same pull request.
   2. Regenerate generated files (below) and run the tests.
   3. Rebuild the VSIX (`npm run package` in the extension folder); the built `.vsix` is committed.
   4. Feature branch, commit, pull request.
   5. Done from claude.ai (not reachable from the company network): republish the hosted artifact, sync the
-     claude.ai Project docs (they mirror the repo files), and update the owner's account copy of the
-     `l3-domain-architecture-spec` skill.
-- **Writing style** for UI text, docs and the skill: plain English, short sentences, the reader's words, no
-  marketing language. Specifications themselves follow the skill's Tone section.
+     claude.ai Project docs (they mirror the repo files), and update the owner's account copies of the
+     `product-architecture-spec` and `domain-architecture-spec` skills (from `skill/dist/`).
+- **Writing style** for UI text, docs and the skills: plain English, short sentences, the reader's words, no
+  marketing language. Specifications themselves follow the skills' Tone section.
 
-## Domain rules built into the skill (do not weaken)
+## Domain rules built into the skills (do not weaken)
 
-- **Hierarchy:** L4 domain (parent) → L3 domain (the one specified) → L2 business capabilities (lowest level).
-  Capability maps are one level of L2 under the L3 domain. Not L1/L2/L3 generic levels.
+- **Capability model:** Domain (top) → Products (one or more per Domain; siblings are neighbouring products) →
+  Product Areas (PRAs, the business capabilities within a Product, lowest level). A Domain may also own
+  cross-product capabilities (DCAP IDs). Earlier documents say L4 domain / L3 domain / L2 capability: read them as
+  the new terms, write only the new terms, and convert CAP-nn to PRA-nn when updating.
+- **IDs:** PRA-01…; DCAP-01…; PRD-01… (Products, in a domain spec); "PRD-02 / PRA-03" for a Product's PRA outside
+  its own spec; PLT-nn platforms, DP-nn principles, INT-nn integrations, AI-nn AI use cases, NFR-nn.
 - **Wells Fargo EA standards:** TOGAF terminology; TIME (Tolerate, Invest, Migrate, Eliminate) for every current
-  application (new target apps are "New (not subject to TIME)"); WFCM naming conventions for L2 capabilities but
-  **no WFCM IDs at any level** (L2s use CAP-01, CAP-02… unless the architect supplies IDs). The WFCM model is
-  incomplete and is not a system of record. Output is Markdown with Mermaid diagrams.
+  application and a Domain's shared platforms (new ones are "New (not subject to TIME)"); WFCM naming conventions
+  but **no WFCM IDs at any level**. The WFCM model is incomplete and is not a system of record. Output is Markdown
+  with Mermaid diagrams.
 - **Sources, in order:** Knowledge OS (MCP) first for current-state application data, data classification and
   application IDs; enterprise NFR standards (MCP) first for NFRs; then the architect's input. BAM is not a source.
-  Knowledge OS is future state (not ready yet) and holds application-level, not domain-level, data.
+  Knowledge OS is future state (not ready yet) and holds application-level data. **AI strategy** has no enterprise
+  standard or MCP tool: the architect's input only (never invent a GALA ID, AI platform or human oversight).
 - **MCP time limit:** a tool that errors or doesn't answer in 2 minutes is not retried in that step; fall back to
   the architect's input, note the tool was unavailable, and ask if the input doesn't cover it.
 - **AppInfo spreadsheet** (uploaded each session, sheet "AppInfo", one header row, under 10,000 rows; not an MCP
   tool): search `distributed_id`, `mainframe_id`, `Dist (MF) ID` and `application_name`. The App ID is
   `mainframe_id` or `Dist (MF) ID`, whichever has a value; `Dist (MF) ID` when both differ. Neither → no official
   ID, ask the architect. `distributed_id` only helps find the row.
-- **Reporting (Phase 5):** each target use case is regulatory or non-regulatory and states whether an ADS
-  (Approved Data Source) data product is used.
+- **Data strategy:** each target reporting use case is regulatory or non-regulatory and states whether an ADS
+  (Approved Data Source) data product is used; the key entities table has **Published to ADS** (plain YES / NO).
+- **AI Strategy** (both types): table AI use case ID | Use case | Host application | AI platform | GALA ID | Human
+  oversight | Data used | Status. In a product spec, every host application is in the application landscape.
+- **Product Overview** (product, written last, section 1), fixed sub-sections: 1.1 Product purpose, 1.2 Target
+  state in brief, 1.3 Current to target state (table; directly under it, with no heading, one diagram with a
+  Current and a Target column, one row per table row, each row coloured by the PRA's change type from the Target
+  PRA map; then key outcomes), 1.4 Application changes (diagram coloured by TIME), 1.5 Risks, dependencies and open
+  items. Both diagrams are required. The owner rejected swimlane and per-step workflow diagrams for 1.3.
+- **Domain Overview** (domain, Phase 1, section 1): no separate executive summary; validation never edits it.
 - **Update mode** (existing spec uploaded): keep existing IDs, drop nothing silently, MCP > new input > baseline,
-  and add Appendix D: Change Log. A baseline driver deleted from the drivers field is recorded as Retired.
-- **Open items** (skill core rule 5): in Phases 0–6 the architect may continue without every answer; each gap
-  becomes `[OPEN-nn: what is needed — owner: …]` where it belongs, numbered across the spec, never reused, never
-  filled by assumption. `[TBC]` is retired (saved work and uploaded specs are converted). References elsewhere
-  carry the item's description (the page adds it where missing). Phase 7 always writes the summary, with a
-  status paragraph; Phase 8 lists items in Appendix B and does not count them as failures. Validation errors can
-  be left as Fail rows in Appendix C (Continue with validation findings). The spec then says "Draft —
-  incomplete"; finishing an unfinished draft proposes the next minor version.
-- **Required to start:** L3 domain, L4 domain, scope and business drivers (only L3 and L4 with a baseline).
+  and add **9. Changes Since Previous Version** (only when updating; never a placeholder): "Previous version · New
+  version" line, then a table Previous version | New version | Section | Change | Description | Source. A baseline
+  driver deleted from the drivers field is recorded as Retired. An uploaded spec of the other type is flagged.
+- **Open items** (skill core rule 5): in Phases 0–7 (Product) or 0–8 (Domain) the architect may continue without
+  every answer; each gap becomes `[OPEN-nn: what is needed — owner: …]` where it belongs, numbered across the spec,
+  never reused, never filled by assumption. `[TBC]` is retired. References elsewhere carry the item's description
+  (the page adds it where missing). The Product Overview always gets written, with a status paragraph; a Domain's
+  status goes at the start of Appendix B. Validation lists items in Appendix B and does not count them as
+  failures; errors can be left as Fail rows in Appendix C. The spec then says "Draft — incomplete"; finishing an
+  unfinished draft proposes the next minor version.
+- **Required to start:** Product name, Domain, scope and drivers (Product); Domain name, scope and drivers (Domain).
+  With a baseline, only the name (and the Domain, for a Product).
 
 ## Layout and generated files
 
-- Page: `index.html`, `css/styles.css`, `js/app.js` (phase engine, gates, prompts, rendering), `js/phases.js`,
+- Page: `index.html`, `css/styles.css`, `js/types.js` (everything that differs by type: phases, labels, coverage
+  areas, source topics, rules, document order, storage keys; plus `SPEC_STORE`, the saved-work layer for the
+  browser or the VS Code host), `js/app.js` (the shared phase engine, gates, prompts, rendering),
   `js/sources.js` (Build source material), `js/appinfo.js`, `js/doc-extract.js` (pptx/pdf/diagrams).
+- **Skills:** built from parts. `skill/shared/` (both types), `skill/product/` and `skill/domain/` (each type's own;
+  `SKILL.src.md` lists the parts with `@include`), `skill/vars.json` (`{{NAME}}` wording that differs inside shared
+  parts). If a phase or section changes, change the type's `phases` in `js/types.js` too; the page tests check they
+  agree.
 - **Generated, never edit by hand:**
-  - `skill/skill.js` ← `node scripts/build-skill.js` after changing `skill/SKILL.md`.
+  - `skill/dist/*/SKILL.md` and `skill/skill.js` ← `node scripts/build-skill.js` after changing any skill part.
   - `samples/claims-management/sample.js`, `samples/claims-management/claims-intake.md` and
-    `js/intake-template.js` ← `node scripts/build-sample.js` after changing the sample Markdown or the template.
+    `js/intake-template.js` ← `node scripts/build-sample.js` (product sample, `templates/product-intake-template.md`).
+  - `samples/policy-claims-domain/sample.js` and `js/domain-intake-template.js` ← `node scripts/build-domain-sample.js`
+    (domain sample, `templates/domain-intake-template.md`).
   - `vscode-extension*/media/web/` and `media/vendor/` ← the extension's `build.js` (gitignored).
-- Extension: `extension.js` (host, Copilot backend, backend choice), `claude-code.js` (Claude Code backend),
-  `page-tools-mcp.js` (tiny MCP server that offers the page's AppInfo lookup to Claude Code over a localhost
-  bridge with a token), `webview-html.js` (CSP, no public CDNs), `media/host-bridge.js` (page ↔ host messages).
-- `templates/l3-intake-template.md`: the Markdown intake template. Its 11 outline headings are shared with the
-  Source material outline and the built material (`TOPICS` in `js/sources.js`); keep them in step.
+- **Saved work:** `l3spec.product.v1` and `l3spec.domain.v1` (one per type), `l3spec.lastType`. Work from the
+  earlier single-type page (`l3spec.state.v1`; in VS Code the `l3spec.pageState` global state) is carried into
+  Product once (form, source material, baseline; its approved sections offered as an "earlier draft" download),
+  marked `l3spec.state.v1.carried`, and otherwise left untouched.
+- Extension: `extension.js` (host, Copilot backend, backend choice, per-type page store under
+  `l3spec.page:<key>`, `switchType` redraws the webview on the chosen type after pending writes),
+  `claude-code.js` (Claude Code backend), `page-tools-mcp.js` (tiny MCP server that offers the page's AppInfo
+  lookup to Claude Code over a localhost bridge with a token), `webview-html.js` (CSP, no public CDNs; injects
+  `L3_INITIAL_STORE` and `L3_INITIAL_TYPE`), `media/host-bridge.js` (page ↔ host messages, `L3_HOST_STORE` by key,
+  `L3_HOST_SWITCH`).
+- Templates: each type's `##` topic headings under Source material match its `topics` in `js/types.js` (the
+  Source material outline and built material use the same list); keep them in step.
+- Samples: both are the fictional Harbor Point Insurance and agree with each other (Claims Management is PRD-03 in
+  the Policy & Claims Operations Domain). Keep names, IDs and AI use cases consistent when editing either.
 
 ## Decisions worth knowing before changing things
 
+- **One page, type chosen at the start** (owner's choice over two tools). Each type keeps its own saved work, so
+  switching is always allowed; the type is not locked once generation starts.
 - **Claude Code backend:** `claude -p` with stream-json in and out, `--tools ""` (no file/shell access),
   `--system-prompt` replaced, `--no-session-persistence`, run in an **empty temp folder** so the workspace's
   files and this `CLAUDE.md` are not part of the prompt. Not `--bare`: it skips OAuth sign-in. MCP servers come
@@ -101,28 +142,34 @@ retire it; use it to trial extension changes before they go into `vscode-extensi
   tier) for conflicts and gaps; no MCP calls; refuses the AppInfo export and lists over 500 applications. Built
   text ends with the marker `<!-- End of built material. Your own notes go below. -->`; the architect's notes
   under `## Added by the architect` are never overwritten.
-- The **Baseline coverage** panel stays separate from Source material (owner's choice).
+- The **Baseline coverage** panel stays separate from Source material (owner's choice). **Generate draft from
+  baseline** is Product only for now.
+- The intake form has `autocomplete="off"` so the browser doesn't restore old values after a reload (switching
+  type in the browser reloads the page).
 - OKF (Open Knowledge Format) was considered and not adopted for AppInfo.
 
 ## Tests
 
 ```
-node tests/vscode-extension/run-all.js                     # released extension
-L3_TARGET=preview node tests/vscode-extension/run-all.js   # preview
+node tests/vscode-extension/run-all.js                     # released extension (53 checks)
+L3_TARGET=preview node tests/vscode-extension/run-all.js   # preview (its earlier build)
+python3 tests/vscode-extension/webview-types-e2e.py        # page inside VS Code: chooser, per-type store, carry-over
 ```
 
-53 checks across both backends, with a fake `claude` and a throw-away sandbox (see
-`tests/vscode-extension/README.md`). Run them after any change to the extension.
+The extension tests run both backends with a fake `claude` and a throw-away sandbox (see
+`tests/vscode-extension/README.md`). Run `node build.js` in `vscode-extension/` before the webview test.
 
 ```
-python3 tests/page/open-items-e2e.py     # needs Playwright and `npm ci` in vscode-extension/ (CDN libraries)
+python3 tests/page/open-items-e2e.py     # product: open items, findings, update mode, imports (68 checks)
+python3 tests/page/domain-e2e.py         # chooser, domain spec, product overview / AI / section 9, carry-over (68)
 ```
 
-54 browser checks of the page's open items, validation findings, update mode and a normal run, with a simulated
-model (no model calls). For other page changes, also check in a browser with **Load sample data** (auto-answer
-on) and the sample documents and baseline in `samples/claims-management/`.
+Both need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model
+calls). For other page changes, also check in a browser with **Load sample data** (auto-answer on) for both types,
+and the sample documents and baseline in `samples/claims-management/`.
 
 ## Open items
 
-- Retire `vscode-extension-preview/` when the owner asks.
+- Retire `vscode-extension-preview/` (and the demo artifacts in claude.ai) when the owner asks.
+- Remove the old `l3-domain-architecture-spec` account skill once the two new ones are saved (the owner does this).
 - Knowledge OS and a domain-enriched AppInfo will become Source material inputs when they are ready.

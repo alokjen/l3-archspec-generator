@@ -1,8 +1,8 @@
 {
   "name": "l3-archspec-generator",
-  "displayName": "L3 Architecture Spec Generator",
-  "description": "Generates L3 domain architecture specifications with the l3-domain-architecture-spec skill, using Claude through GitHub Copilot or Claude Code.",
-  "version": "0.10.0",
+  "displayName": "Architecture Spec Generator",
+  "description": "Generates Domain and Product architecture specifications with the domain-architecture-spec and product-architecture-spec skills, using Claude through GitHub Copilot or Claude Code.",
+  "version": "0.11.0",
   "publisher": "local-enterprise-architecture",
   "license": "UNLICENSED",
   "private": true,
@@ -20,26 +20,26 @@
       {
         "command": "l3spec.open",
         "title": "Open",
-        "category": "L3 Spec Generator"
+        "category": "Architecture Spec Generator"
       },
       {
         "command": "l3spec.selectBackend",
         "title": "Choose backend (GitHub Copilot or Claude Code)",
-        "category": "L3 Spec Generator"
+        "category": "Architecture Spec Generator"
       },
       {
         "command": "l3spec.selectModel",
         "title": "Choose model",
-        "category": "L3 Spec Generator"
+        "category": "Architecture Spec Generator"
       },
       {
         "command": "l3spec.showTools",
         "title": "Show available MCP tools",
-        "category": "L3 Spec Generator"
+        "category": "Architecture Spec Generator"
       }
     ],
     "configuration": {
-      "title": "L3 Spec Generator",
+      "title": "Architecture Spec Generator",
       "properties": {
         "l3spec.backend": {
           "type": "string",
@@ -79,7 +79,7 @@
         "l3spec.model": {
           "type": "string",
           "default": "",
-          "description": "GitHub Copilot model to use (its id, family or name). Leave empty to use the first available Claude model. Use the 'L3 Spec Generator: Choose model' command to pick from the list."
+          "description": "GitHub Copilot model to use (its id, family or name). Leave empty to use the first available Claude model. Use the 'Architecture Spec Generator: Choose model' command to pick from the list."
         },
         "l3spec.tools.enabled": {
           "type": "boolean",
