@@ -1,6 +1,6 @@
 ---
 name: "product-architecture-spec"
-description: "Generate a product architecture specification for one Product in a Domain (Product Area (PRA) maps, application mapping, data strategy, NFRs, Mermaid diagrams) from architect-supplied context, asking before assuming."
+description: "Generate a product architecture specification for one Product in a Domain (Product Overview, Product Area (PRA) maps, application landscapes, data and AI strategy, NFRs, Mermaid diagrams) from architect-supplied context, asking before assuming."
 ---
 
 # Product Architecture Specification
