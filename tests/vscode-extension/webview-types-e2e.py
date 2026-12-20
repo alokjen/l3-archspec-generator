@@ -56,7 +56,7 @@ with sync_playwright() as pw:
             if m["type"] == "switchType": sw = m["key"]
         return sw
     def open_page(t):
-        pg.goto(html(store, t)); pg.wait_for_function("!!document.getElementById('connStatus')"); pg.wait_for_timeout(300)
+        pg.goto(html(store, t)); pg.wait_for_function("/Connected|Manual/.test((document.getElementById('connStatus') || {}).textContent || '')"); pg.wait_for_timeout(300)
 
     # Earlier work from the single-type form (as kept under l3spec.pageState), with an approved section.
     legacy = {"intake": {"domainName": "Claims Management", "parentL4": "Policy & Claims Operations", "scope": "In scope: claims.", "drivers": "D1. Faster claims."},
