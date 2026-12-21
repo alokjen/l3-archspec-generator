@@ -1,54 +1,55 @@
-# L3 Architecture Context
+# Product Architecture Context
 
 <!--
-Fill in this file and upload it with "Fill the form from a Markdown file" on the L3 Architecture Spec Generator page.
+Fill in this file and upload it with "Fill the form from a Markdown file" on the Architecture Spec Generator page,
+with Product chosen.
 How it works:
 - Each "## " heading below fills one form field. Keep the headings as they are; you can delete the guidance comments.
 - Write the values in plain Markdown: paragraphs, bullet lists, tables and bold text all work.
 - Inside a field, use "###" or smaller for sub-headings.
-- "Source material and domain knowledge" must be the last section. Everything after its heading goes into the
+- "Source material and product knowledge" must be the last section. Everything after its heading goes into the
   source material box, including its own "##" headings, so you can paste a whole document there.
 - Any other "## " section before it is added to the source material, so nothing you write is lost.
-Required: L3 domain name, Parent L4 domain, Scope boundary and Business drivers
-(with an existing specification uploaded as a baseline, only the two domain names are required).
+Required: Product name, Domain, Scope boundary and Business drivers
+(with an existing specification uploaded as a baseline, only the Product and Domain are required).
 Source material is optional: anything you leave out is asked for in its phase. To build it from your documents
 (decks, Word, PDFs, Confluence pages, application spreadsheets), upload them in the form's Source material section.
 -->
 
-## L3 domain name
+## Product name
 
-<!-- The domain this specification covers, for example: Claims Management -->
+<!-- The Product this specification covers, for example: Claims Management -->
 
-## Parent L4 domain
+## Domain
 
-<!-- The L4 domain this L3 domain belongs to, for example: Policy & Claims Operations -->
+<!-- The Domain this Product belongs to, for example: Policy & Claims Operations -->
 
 ## Scope boundary
 
-<!-- What this domain covers and what it doesn't. Name neighbouring L3 domains for anything out of scope,
+<!-- What this Product covers and what it doesn't. Name neighbouring Products in the Domain for anything out of scope,
 so the specification can reference them. For example:
 **In scope**
 - First notice of loss through settlement and closure
 
 **Out of scope**
-- Policy administration (Policy Administration L3 domain)
+- Policy administration (Policy Administration product)
 -->
 
 ## Business drivers
 
-<!-- Why the domain is changing. Number each driver (D1, D2…) and give a measurable target and date where you
-have one, so capability and application changes can be linked to them. End with the target-state horizon. For example:
+<!-- Why the Product is changing. Number each driver (D1, D2…) and give a measurable target and date where you
+have one, so PRA and application changes can be linked to them. End with the target-state horizon. For example:
 - D1. Reduce average claim cycle time from 18 days to 10 days by end of 2028.
 - Target-state horizon: 2026–2028.
 -->
 
 ## Stakeholders
 
-<!-- Domain owner, business sponsor (name and role), and the main consumers of the domain's capabilities. -->
+<!-- Product owner, business sponsor (name and role), and the main consumers of the Product's PRAs. -->
 
 ## Additional conventions
 
-<!-- Optional. TOGAF, TIME, WFCM naming conventions, Markdown output, application data and data classification
+<!-- Optional. TOGAF, TIME, the Domain, Product and PRA terms with WFCM naming conventions, Markdown output, application data and data classification
 from Knowledge OS, application IDs from Knowledge OS or the AppInfo spreadsheet (when uploaded), and NFR standards
 are applied automatically. Add anything else, for example naming standards. -->
 
@@ -59,26 +60,29 @@ are applied automatically. Add anything else, for example naming standards. -->
 - Status: Draft
 - Reviewers:
 
-## Source material and domain knowledge
+<!-- When updating an existing specification, give the new version here. The previous version is read from the
+uploaded specification, and both appear in section 9, Changes Since Previous Version. -->
+
+## Source material and product knowledge
 
 <!-- Optional. Jot down only what you know under each heading; leave a heading blank and its phase asks you.
 Empty headings are removed before generation. You can also paste whole documents here ("##" headings are fine
 in this section), or build this section from your documents on the form instead. -->
 
-## L4 context and principles
-<!-- Sibling L3 domains, L4 architecture principles and shared platforms. Leave blank and Phase 0 asks. -->
+## Domain context and principles
+<!-- Sibling Products in the Domain, Domain architecture principles and shared platforms. Leave blank and Phase 0 asks. -->
 - 
 
-## L2 capabilities
+## Product areas (PRAs)
 <!-- One per line, with a description and the owner if you know them. Leave blank and Phase 1 asks. -->
 - 
 
 ## Pain points and maturity
-<!-- Per capability, only where you know them. Leave blank and Phase 1 asks. -->
+<!-- Per PRA, only where you know them. Leave blank and Phase 1 asks. -->
 - 
 
 ## Target-state changes
-<!-- Which capabilities are new, enhanced, consolidated or retired, and why. Leave blank and Phase 2 asks. -->
+<!-- Which PRAs are new, enhanced, consolidated or retired, and why. Leave blank and Phase 2 asks. -->
 - 
 
 ## Applications
@@ -94,15 +98,20 @@ in this section), or build this section from your documents on the form instead.
 - 
 
 ## Data entities and systems of record
-<!-- Key entities and where each is mastered; classification and retention if known. Leave blank and Phase 5 asks. -->
+<!-- Key entities and where each is mastered, and whether each is published to ADS (YES or NO); classification and
+retention if known. Leave blank and Phase 5 asks. -->
 - 
 
 ## Reporting and analytics
 <!-- Reports and analytics, regulatory or not, and any ADS data products used. Leave blank and Phase 5 asks. -->
 - 
 
+## AI use cases
+<!-- Per use case: what it does, host application, AI platform, GALA ID, human oversight, data used, status. Leave blank and Phase 6 asks. -->
+- 
+
 ## NFR targets
-<!-- Only targets that differ from enterprise standards. Leave blank and Phase 6 asks. -->
+<!-- Only targets that differ from enterprise standards. Leave blank and Phase 7 asks. -->
 - 
 
 ## Roadmap and decisions already made

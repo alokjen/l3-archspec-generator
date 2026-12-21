@@ -1,0 +1,10 @@
+@include product/head.md
+@include shared/core-rules.md
+@include shared/standards.md
+@include shared/hierarchy.md
+@include product/scope.md
+@include shared/updating.md
+@include product/workflow.md
+@include shared/tone.md
+@include product/diagrams.md
+@include product/output.md

@@ -1,17 +1,23 @@
-# L3 Architecture Spec Generator for VS Code
+# Architecture Spec Generator for VS Code
 
-Runs the L3 Architecture Spec Generator page inside VS Code, using Claude through **GitHub Copilot or Claude Code**.
-The page, the form, the phase-by-phase generation, the progress tracker, **Load sample data**, auto-answer
+Runs the Architecture Spec Generator page inside VS Code, using Claude through **GitHub Copilot or Claude Code**.
+It writes Domain and Product architecture specifications: the page opens with "What are you specifying?" and
+follows the type you choose. The page, the form, the phase-by-phase generation, the progress tracker, **Load sample data**, auto-answer
 and **Download .md** all work as on the hosted version, and the same with either backend.
 
 - No request goes to claude.ai. Model calls go to GitHub Copilot (through VS Code's Language Model API) or to
   Claude Code (its own sign-in: your Claude account or your company's set-up).
 - No public CDN is used. The Markdown, sanitising, Mermaid, PowerPoint (JSZip), PDF (pdf.js) and EMF/WMF drawing
   (rtf.js) libraries are bundled.
-- Your work is saved inside VS Code and survives closing the tab or restarting VS Code.
-- It runs on its own. The page and the `l3-domain-architecture-spec` skill are bundled inside the VSIX, so it
-  doesn't need the project folder, `SKILL.md` or your claude.ai account. To change the skill, rebuild the VSIX
-  (see the end of this file) and reinstall it.
+- Your work is saved inside VS Code, separately for Domain and Product, and survives closing the tab or restarting
+  VS Code. **Change type** in the page's header switches between them without losing anything (the extension
+  redraws the page on the other type).
+- Work saved by an earlier version (0.10 and before, Product only) carries over into Product the first time it
+  opens: the form, source material and baseline, with its approved sections offered as an earlier draft. Its
+  phases run again, because the sections changed.
+- It runs on its own. The page and both skills (`product-architecture-spec` and `domain-architecture-spec`) are
+  bundled inside the VSIX, so it doesn't need the project folder or your claude.ai account. To change a skill,
+  rebuild the VSIX (see the end of this file) and reinstall it.
 - Filling the form from a Markdown file (with **Download template**) works here too.
 - Updating an existing specification works here too: upload a Markdown, PowerPoint (.pptx) or PDF spec under
   **Start from an existing specification**. Decks and PDFs are converted to text inside VS Code with bundled
@@ -32,11 +38,11 @@ and **Download .md** all work as on the hosted version, and the same with either
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.10.0 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.11.0 once it's installed.
 
 ## Use
 
-1. Run **L3 Spec Generator: Open** from the Command Palette (Ctrl+Shift+P / Cmd+Shift+P).
+1. Run **Architecture Spec Generator: Open** from the Command Palette (Ctrl+Shift+P / Cmd+Shift+P).
 2. With GitHub Copilot, the first time the page calls a model, VS Code asks you to allow the extension to use
    Copilot's language models. Choose **Allow**.
 3. Fill in the form (or click **Load sample data**) and click **Start generation**.
@@ -51,7 +57,7 @@ The header shows the backend and model in use, for example `Copilot · Claude Op
 
 ## Choose the backend and model
 
-Run **L3 Spec Generator: Choose backend**, or set `l3spec.backend`:
+Run **Architecture Spec Generator: Choose backend**, or set `l3spec.backend`:
 
 | Value | Uses |
 |---|---|
@@ -61,7 +67,7 @@ Run **L3 Spec Generator: Choose backend**, or set `l3spec.backend`:
 
 With `auto`, people who already used the extension with GitHub Copilot see no change.
 
-**L3 Spec Generator: Choose model** lists Copilot's models (Claude models first; or set `l3spec.model`), or Claude
+**Architecture Spec Generator: Choose model** lists Copilot's models (Claude models first; or set `l3spec.model`), or Claude
 Code's (its default, opus, sonnet, haiku, or a model name you type; or set `l3spec.claudeCode.model`), depending on
 the backend.
 
@@ -84,14 +90,14 @@ reply into the page.
   request, when another phase starts (at most two are kept), when settings change, when the page closes and when
   VS Code closes. If a kept process fails, the request is retried once with a new one. Other requests (baseline
   analysis and draft, Build source material, sample auto-answers) use a one-off process.
-- **Timings.** Every request logs how long it took in **View → Output → L3 Spec Generator**, for example
+- **Timings.** Every request logs how long it took in **View → Output → Architecture Spec Generator**, for example
   `Timing (process 3, new): start-up and MCP connections 4.2 s, first text after 9.8 s, model 21.5 s, tools 2.1 s,
   total 27.9 s` or `Timing (process 3, reused): …`.
 - **Usage** counts against your Claude Code plan or your company's Claude access, not Copilot's premium requests.
 
 ## MCP tools (Knowledge OS, enterprise NFR standards and others)
 
-The model automatically finds your MCP tools and runs them when the skill needs them. Knowledge OS is the first
+The model automatically finds your MCP tools and runs them when a skill needs them. Knowledge OS is the first
 source for current-state application data, data classification and application IDs, and the enterprise NFR
 standards are the first source for NFRs; your input fills anything they don't cover. The skill cites the tool as
 the source in the specification.
@@ -118,8 +124,8 @@ even with `l3spec.tools.enabled` set to `false`.
   wasn't offered is refused.
 - While a phase is generating, the page shows each tool being queried. Afterwards, the phase lists the
   tools it used.
-- Every tool call and its result is logged in **View → Output → L3 Spec Generator**.
-- **L3 Spec Generator: Show available MCP tools** lists the tools (Copilot) or servers, with where each came from
+- Every tool call and its result is logged in **View → Output → Architecture Spec Generator**.
+- **Architecture Spec Generator: Show available MCP tools** lists the tools (Copilot) or servers, with where each came from
   (Claude Code). The page header shows how many there are.
 - Depending on your approval settings, VS Code may ask you to approve a tool call before it runs.
 - If a tool returns an error or doesn't respond within 2 minutes, the call is cancelled and the model falls back
@@ -131,7 +137,7 @@ even with `l3spec.tools.enabled` set to `false`.
   set `l3spec.tools.enabled` to `false` for a clean sample run and turn it back on for real specifications.
 
 The tools run with the access your MCP servers already have. If a server has tools that change data,
-use `l3spec.tools.allow` to offer only the read-only lookups the skill needs.
+use `l3spec.tools.allow` to offer only the read-only lookups a skill needs.
 
 ## Settings
 
@@ -152,15 +158,16 @@ use `l3spec.tools.allow` to offer only the read-only lookups the skill needs.
 
 `vscode-extension-preview/` holds a separate preview build (`l3specPreview.*` settings, commands under
 **L3 Spec Generator (Preview)**) that installs next to this extension. It is kept for trying changes before they are
-released here.
+released here. It was built for the single-type page: it can't be rebuilt from the current page (its build expects
+files that no longer exist), but its packaged VSIX still installs and runs as before. It is due to be retired.
 
 ## Rebuild after changing the page or the skill
 
-Needs Node.js and access to an npm registry. If you changed `skill/SKILL.md`, regenerate the page's copy first
+Needs Node.js and access to an npm registry. If you changed a skill part under `skill/`, rebuild the skills first
 (from the project folder), then package from the `vscode-extension` folder:
 
 ```
-node scripts/build-skill.js        # from the project folder, after changing SKILL.md
+node scripts/build-skill.js        # from the project folder, after changing a skill part
 cd vscode-extension
 npm install
 npm run package

@@ -598,7 +598,7 @@
     const header = [
       "# " + (r.title || base),
       "",
-      "> Converted to text from the " + r.kind + " \"" + file.name + "\" (" + r.count + ") by the L3 Spec Generator" +
+      "> Converted to text from the " + r.kind + " \"" + file.name + "\" (" + r.count + ") by the Product Architecture Spec Generator" +
         (warnings.length ? "; " + warnings.join("; ") : "") + ". [DIAGRAM …] blocks were rebuilt from the document's own structure. " +
         "[IMAGE …] markers are pictures or drawn pages to be read from the image. Use only what this text states. " +
         "Anything missing, vague or only in an unreadable diagram must be asked about.",

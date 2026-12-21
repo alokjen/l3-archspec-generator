@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>L3 Architecture Spec Generator</title>
-<meta name="claude:search" content="A form-driven tool for enterprise architects that generates an L3 domain architecture specification by running a skill phase by phase. The architect enters domain context, answers the questions each phase raises or leaves them as open items to complete later, and approves each section in a progress tracker. Produces a Markdown specification with tables and Mermaid diagrams.">
+<title>Architecture Spec Generator</title>
+<meta name="claude:search" content="The Architecture Spec Generator: an architect chooses Domain or Product, fills in a form, and Claude writes the domain or product architecture specification phase by phase, asking before assuming, with open items, validation and update of an existing specification.">
 <link rel="stylesheet" href="css/styles.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
@@ -20,14 +20,35 @@
 <body>
 <header class="topbar">
   <div>
-    <h1>L3 Architecture Spec Generator</h1>
-    <p class="sub">Runs the <code>l3-domain-architecture-spec</code> skill phase by phase. Nothing is assumed: missing input is asked for, or left as a marked open item.</p>
+    <h1><span data-t="appTitle">Architecture Spec Generator: Product</span> <button id="typeChangeBtn" class="type-switch" type="button" title="Choose Domain or Product">Change type</button></h1>
+    <p class="sub">Runs the <code data-t="skillName">product-architecture-spec</code> skill phase by phase. Nothing is assumed: missing input is asked for, or left as a marked open item.</p>
   </div>
   <div class="topbar-actions">
     <span id="connStatus" class="conn conn-wait">Connecting to Claude…</span>
     <button id="resetBtn" class="btn btn-ghost" type="button">Start over</button>
   </div>
 </header>
+
+<div id="typeChooser" class="chooser" hidden>
+  <div class="chooser-card" role="dialog" aria-labelledby="chooserTitle">
+    <p class="eyebrow">Architecture Spec Generator</p>
+    <h2 id="chooserTitle">What are you specifying?</h2>
+    <div class="chooser-opts">
+      <button type="button" class="chooser-opt" data-type="domain">
+        <span class="chooser-name">Domain</span>
+        <span class="chooser-blurb" data-blurb="domain"></span>
+        <span class="chooser-saved" data-saved="domain"></span>
+      </button>
+      <button type="button" class="chooser-opt" data-type="product">
+        <span class="chooser-name">Product</span>
+        <span class="chooser-blurb" data-blurb="product"></span>
+        <span class="chooser-saved" data-saved="product"></span>
+      </button>
+    </div>
+    <p class="hint">A Domain has one or more Products; a Product's capabilities are its Product Areas (PRAs). Each type keeps its own saved work, so you can switch at any time without losing anything. Bookmark <code>#domain</code> or <code>#product</code> to open a type directly.</p>
+    <button type="button" id="chooserClose" class="btn btn-ghost" hidden>Cancel</button>
+  </div>
+</div>
 
 <div class="layout">
   <!-- Progress tracker -->
@@ -54,6 +75,12 @@
         <span>Want to try the page first? Fill the form with a fictional example.</span>
         <button id="loadSampleBtn" class="btn" type="button">Load sample data</button>
       </div>
+      <div id="carriedNote" class="alert alert-info" hidden>
+        <strong>Your earlier work was carried over.</strong> This form now writes Domain and Product specifications, and the product specification's sections have changed (Product Overview, AI Strategy, Product Areas). Your form, source material and baseline are kept here; the phases run again from the start.
+        <span id="carriedDraft"></span>
+        <button id="carriedDraftBtn" class="btn" type="button" hidden>Download earlier draft</button>
+        <button id="carriedDismissBtn" class="btn btn-ghost" type="button">Dismiss</button>
+      </div>
       <div id="sampleMsg" class="alert alert-info" hidden></div>
       <fieldset class="baseline">
         <legend>AppInfo spreadsheet (optional)</legend>
@@ -71,7 +98,7 @@
       </fieldset>
       <fieldset class="baseline">
         <legend>Start from an existing specification (optional)</legend>
-        <p class="hint">Upload an existing L3 architecture specification to update it instead of starting from scratch: Markdown, PowerPoint (.pptx) or PDF. It's converted to text in your browser, and its diagrams are converted to Mermaid where they can be read. Click <strong>Analyze baseline</strong> to see what it covers and add what's missing, or <strong>Generate draft from baseline</strong> to see it as an L3 specification with every gap marked. Neither is required: the phases ask about anything still missing. For decks, Word documents and notes that aren't an L3 specification, use <strong>Source material and domain knowledge</strong> below.</p>
+        <p class="hint" data-t="baselineHint">Upload an existing product architecture specification (or an earlier L3 domain specification) to update it instead of starting from scratch: Markdown, PowerPoint (.pptx) or PDF. It's converted to text in your browser, and its diagrams are converted to Mermaid where they can be read. Click <strong>Analyze baseline</strong> to see what it covers and add what's missing, or <strong>Generate draft from baseline</strong> to see it as a product architecture specification with every gap marked. Neither is required: the phases ask about anything still missing. For decks, Word documents and notes that aren't a product architecture specification, use <strong>Source material and product knowledge</strong> below.</p>
         <details class="diag-how"><summary>How diagrams in an existing specification are converted</summary>
           <table>
             <tr><th>Diagram in the document</th><th>How it's converted</th><th>Reliability</th></tr>
@@ -103,7 +130,7 @@
             <div class="cov-head">
               <div>
                 <h3>Baseline coverage</h3>
-                <p class="hint">What the model found in the baseline (analyzed <span id="covWhen"></span>). Add what's missing in any area: your additions take precedence over the baseline, and MCP tools still come first where the skill requires them. Anything still missing is asked about in its phase. Use these boxes for what the baseline never covered; changes since the baseline go in <strong>Source material and domain knowledge</strong> below.</p>
+                <p class="hint">What the model found in the baseline (analyzed <span id="covWhen"></span>). Add what's missing in any area: your additions take precedence over the baseline, and MCP tools still come first where the skill requires them. Anything still missing is asked about in its phase. Use these boxes for what the baseline never covered; changes since the baseline go in <strong>Source material and product knowledge</strong> below.</p>
               </div>
             </div>
             <div class="cov-summary" id="covSummary"></div>
@@ -114,7 +141,7 @@
       </fieldset>
       <fieldset class="baseline">
         <legend>Fill the form from a Markdown file (optional)</legend>
-        <p class="hint">Instead of typing, upload a Markdown file with one <code>##</code> heading per field: L3 domain name, Parent L4 domain, Scope boundary, Business drivers, Stakeholders, Additional conventions, Document control, and Source material and domain knowledge (last). The form is filled from the file so you can review it, then click <strong>Start generation</strong>. Download the template to start.</p>
+        <p class="hint" data-t="importHint">Instead of typing, upload a Markdown file with one <code>##</code> heading per field: Product name, Domain, Scope boundary, Business drivers, Stakeholders, Additional conventions, Document control, and Source material and product knowledge (last). The form is filled from the file so you can review it, then click <strong>Start generation</strong>. Download the template to start.</p>
         <div class="baseline-row">
           <input id="intakeInput" type="file" accept=".md,.markdown,.txt">
           <button id="templateBtn" class="btn btn-ghost" type="button">Download template</button>
@@ -123,38 +150,38 @@
       </fieldset>
       <label id="autoAnswerWrap" class="auto-toggle" hidden>
         <input type="checkbox" id="autoAnswerChk" checked>
-        <span><strong>Auto-answer the skill's questions</strong> (sample testing only). When a phase pauses, Claude answers as the fictional domain owner with specific values, never leaving anything open, and the phase continues. Only available while the sample is loaded unchanged.</span>
+        <span><strong>Auto-answer the skill's questions</strong> (sample testing only). When a phase pauses, Claude answers as the fictional <span data-t="owner">product owner</span> with specific values, never leaving anything open, and the phase continues. Only available while the sample is loaded unchanged.</span>
       </label>
-      <form id="intakeForm" novalidate>
+      <form id="intakeForm" novalidate autocomplete="off">
         <div id="modeBanner" class="mode-banner" hidden></div>
         <div class="grid2">
-          <label>L3 domain name <span class="req">*</span>
-            <span class="hint"><span class="h-new">The domain this specification covers.</span><span class="h-upd">From the existing specification. Correct it only if the domain was renamed.</span></span>
+          <label><span data-t="nameLabel">Product name</span> <span class="req">*</span>
+            <span class="hint"><span class="h-new" data-t="nameNew">The Product this specification covers.</span><span class="h-upd" data-t="nameUpd">From the existing specification. Correct it only if the Product was renamed.</span></span>
             <input name="domainName" placeholder="e.g. Claims Management">
           </label>
-          <label>Parent L4 domain <span class="req">*</span>
-            <span class="hint"><span class="h-new">The L4 domain this L3 domain belongs to.</span><span class="h-upd">From the existing specification. Correct it only if the domain moved.</span></span>
+          <label id="parentField">Domain <span class="req">*</span>
+            <span class="hint"><span class="h-new">The Domain this Product belongs to.</span><span class="h-upd">From the existing specification. Correct it only if the Product moved to another Domain.</span></span>
             <input name="parentL4" placeholder="e.g. Policy &amp; Claims Operations">
           </label>
         </div>
         <label>Scope boundary (in scope / out of scope) <span class="req req-b">*</span>
-          <span class="hint"><span class="h-new">What this domain covers and what it doesn't. Name neighbouring L3 domains for anything out of scope, so the specification can reference them.</span><span class="h-upd">Filled from the existing specification when you analyze it. Edit only if the scope has changed; the change is recorded in the change log.</span></span>
+          <span class="hint"><span class="h-new" data-t="scopeNew">What this Product covers and what it doesn't. Name neighbouring Products in the Domain for anything out of scope, so the specification can reference them.</span><span class="h-upd">Filled from the existing specification when you analyze it. Edit only if the scope has changed; the change is recorded in the change log.</span></span>
           <span class="base-tag" data-for="scope" hidden></span>
           <textarea name="scope" rows="3"></textarea>
         </label>
         <label>Business drivers, strategic objectives, target-state horizon <span class="req req-b">*</span>
-          <span class="hint"><span class="h-new">Why the domain is changing. Number each driver (D1, D2…) and give a measurable target and date where you have one, so capability and application changes can be linked to them. End with the target-state horizon, for example 2026–2028.</span><span class="h-upd">Filled from the existing specification when you analyze it. Add new drivers, change targets, and delete any driver that no longer applies (it's recorded as retired in the change log). Number new drivers (D1, D2…) with a measurable target and date.</span></span>
+          <span class="hint"><span class="h-new"><span data-t="driversNew">Why the Product is changing. Number each driver (D1, D2…) and give a measurable target and date where you have one, so PRA and application changes can be linked to them.</span> End with the target-state horizon, for example 2026–2028.</span><span class="h-upd">Filled from the existing specification when you analyze it. Add new drivers, change targets, and delete any driver that no longer applies (it's recorded as retired in the change log). Number new drivers (D1, D2…) with a measurable target and date.</span></span>
           <span class="base-tag" data-for="drivers" hidden></span>
           <textarea name="drivers" rows="3"></textarea>
         </label>
-        <label>Stakeholders (domain owner, sponsor, key consumers)
-          <span class="hint"><span class="h-new">Domain owner, business sponsor (name and role), and the main consumers of the domain's capabilities.</span><span class="h-upd">Filled from the existing specification when you analyze it. Update anyone who has changed.</span></span>
+        <label><span data-t="stakeLabel">Stakeholders (product owner, sponsor, key consumers)</span>
+          <span class="hint"><span class="h-new" data-t="stakeNew">Product owner, business sponsor (name and role), and the main consumers of the Product's PRAs.</span><span class="h-upd">Filled from the existing specification when you analyze it. Update anyone who has changed.</span></span>
           <span class="base-tag" data-for="stakeholders" hidden></span>
           <textarea name="stakeholders" rows="2"></textarea>
         </label>
         <fieldset class="baseline src-area">
-          <legend>Source material and domain knowledge (optional)</legend>
-          <p class="hint what"><span class="h-new"><strong>What belongs here:</strong> the L2 business capabilities in this L3 domain, application inventory, integrations, data entities, NFR baselines, roadmap, principles…</span><span class="h-upd"><strong>What belongs here when updating:</strong> only what's changed since the existing specification: new or changed capabilities, applications, integrations, data, NFRs, roadmap and decisions. Everything else is kept from the baseline. Gaps in the baseline (things it never covered) go in the Baseline coverage panel above.</span></p>
+          <legend><span data-t="sourcesLegend">Source material and product knowledge</span> (optional)</legend>
+          <p class="hint what"><span class="h-new" data-t="sourcesNew"><strong>What belongs here:</strong> the Product Areas (PRAs) in this Product, application inventory, integrations, data entities, NFR baselines, roadmap, principles…</span><span class="h-upd" data-t="sourcesUpd"><strong>What belongs here when updating:</strong> only what's changed since the existing specification: new or changed PRAs, applications, integrations, data, NFRs, roadmap and decisions. Everything else is kept from the baseline. Gaps in the baseline (things it never covered) go in the Baseline coverage panel above.</span></p>
           <p class="hint">Don't type what's already written down. Upload what you have, and the tool builds this section for you, showing where every line came from. You review it, then add only what's in your head. Anything still missing is asked about in its phase.</p>
 
           <div class="step"><span class="stepn">1</span><div class="stepbody">
@@ -202,7 +229,7 @@
           </div></div>
         </fieldset>
         <label>Additional conventions
-          <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, Wells Fargo Capability Model (WFCM) naming conventions, Markdown output, current application data and data classification from Knowledge OS, application IDs from Knowledge OS or the AppInfo spreadsheet (when uploaded), and NFRs from a matching enterprise NFR standards MCP tool (when available). Add anything else here, for example naming standards.</span>
+          <span class="hint">Applied automatically, so no need to enter them: TOGAF, TIME dispositions, the Domain, Product and Product Area (PRA) terms with Wells Fargo Capability Model (WFCM) naming conventions, Markdown output, current application data and data classification from Knowledge OS, application IDs from Knowledge OS or the AppInfo spreadsheet (when uploaded), and NFRs from a matching enterprise NFR standards MCP tool (when available). Add anything else here, for example naming standards.</span>
           <input name="frameworks" placeholder="e.g. application IDs from the APM inventory">
         </label>
         <fieldset>
@@ -307,7 +334,7 @@
 
     <section id="docView" class="card" hidden>
       <div class="phase-head">
-        <div><p class="eyebrow">Deliverable</p><h2>L3 Domain Architecture Specification</h2></div>
+        <div><p class="eyebrow">Deliverable</p><h2 data-t="docTitle">Product Architecture Specification</h2></div>
         <div class="actions">
           <button id="copyDocBtn" class="btn" type="button">Copy Markdown</button>
           <button id="downloadDocBtn" class="btn btn-primary" type="button">Download .md</button>
@@ -316,7 +343,7 @@
       <p id="docMsg" class="hint"></p>
       <details id="openPanel" class="open-panel" open hidden>
         <summary><strong>Open items (<span id="openCount">0</span>)</strong>: fill in what you now know</summary>
-        <p class="hint">Answer any open items you now have the information for, and leave the rest empty. <strong>Update specification</strong> revises only the phases that raised or refer to the items you answered, keeps every other item open with the same number, then runs the Executive Summary and Validation again for you to approve. Your answers are saved here until you update. To finish another time or on another machine, download the specification and later upload it under <strong>Start from an existing specification</strong>: its open items are asked about first.</p>
+        <p class="hint">Answer any open items you now have the information for, and leave the rest empty. <strong>Update specification</strong> revises only the phases that raised or refer to the items you answered, keeps every other item open with the same number, then runs <span data-t="tailNames">the Product Overview and Validation</span> again for you to approve. Your answers are saved here until you update. To finish another time or on another machine, download the specification and later upload it under <strong>Start from an existing specification</strong>: its open items are asked about first.</p>
         <div id="openList"></div>
         <div class="actions left">
           <button id="fillOpenBtn" class="btn btn-primary" type="button">Update specification</button>
@@ -329,13 +356,15 @@
   </main>
 </div>
 
+<script src="js/types.js"></script>
 <script src="skill/skill.js"></script>
 <script src="samples/claims-management/sample.js"></script>
+<script src="samples/policy-claims-domain/sample.js"></script>
 <script src="js/intake-template.js"></script>
+<script src="js/domain-intake-template.js"></script>
 <script src="js/doc-extract.js"></script>
 <script src="js/appinfo.js"></script>
 <script src="js/sources.js"></script>
-<script src="js/phases.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

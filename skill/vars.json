@@ -1,0 +1,22 @@
+{
+  "product": {
+    "OPEN_PHASES": "Phases 0 to 7",
+    "SPEC": "product architecture specification",
+    "SUBJECT": "this Product",
+    "CHANGE_LOG": "section 9, Changes Since Previous Version",
+    "SUMMARY": "Product Overview",
+    "LAST_SECTION": "Non-Functional Requirements",
+    "TONE_SUBJECT": "\"The Product",
+    "DRAFT_SUMMARY": "Write the Product Overview last, limited to what was found, and end it with what the draft cannot yet say."
+  },
+  "domain": {
+    "OPEN_PHASES": "Phases 0 to 8",
+    "SPEC": "domain architecture specification",
+    "SUBJECT": "this Domain",
+    "CHANGE_LOG": "section 9, Changes Since Previous Version",
+    "SUMMARY": "Domain Overview",
+    "LAST_SECTION": "NFR Standards",
+    "TONE_SUBJECT": "\"The Domain",
+    "DRAFT_SUMMARY": "Write the Domain Overview first, like the other sections, from what the baseline states; the gaps appendix shows what the draft cannot yet say."
+  }
+}

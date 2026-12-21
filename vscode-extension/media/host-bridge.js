@@ -82,14 +82,19 @@
     use: async (name) => (name === "sample" ? sample : name === "downloads" ? downloads : null),
   };
 
-  // Persist the page's work in the extension (survives closing the tab and restarting VS Code).
-  let timer = null;
+  // Persist the page's work in the extension (survives closing the tab and restarting VS Code), by key:
+  // one entry per specification type, plus the last type chosen.
+  const store = Object.assign({}, window.L3_INITIAL_STORE || {});
+  const timers = {};
+  const send = (key) => { clearTimeout(timers[key]); delete timers[key]; vscodeApi.postMessage({ type: "store", key, value: store[key] }); };
   window.L3_HOST_STORE = {
-    get: () => window.L3_INITIAL_STATE || null,
-    set: (value) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => vscodeApi.postMessage({ type: "store", value }), 300);
-    },
+    get: (key) => (key in store ? store[key] : null),
+    set: (key, value) => { store[key] = value; clearTimeout(timers[key]); timers[key] = setTimeout(() => send(key), 300); },
+  };
+  // Switching between Domain and Product: save everything now, then the extension redraws the page on that type.
+  window.L3_HOST_SWITCH = (type) => {
+    Object.keys(timers).forEach(send);
+    vscodeApi.postMessage({ type: "switchType", key: type });
   };
 
   window.L3_CONNECTED_LABEL = window.L3_HOST_LABEL || "Connected via GitHub Copilot";
