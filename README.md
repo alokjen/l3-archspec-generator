@@ -30,7 +30,8 @@ l3-archspec-generator/
 ├── js/sources.js           Builds Source material from uploaded documents (readers, review, outline)
 ├── samples/claims-management/  Product sample: form values, source material, test notes, baseline-spec-v1.0.md
 │                           (an out-of-date spec for testing update mode) and sample.js (generated)
-├── samples/policy-claims-domain/  Domain sample: form values, source material and sample.js (generated)
+├── samples/policy-claims-domain/  Domain sample: form values, source material, baseline-domain-spec-v1.0.md
+│                           (an out-of-date domain spec for testing update mode) and sample.js (generated)
 ├── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot or Claude Code
 │   └── l3-archspec-generator.vsix   Ready-to-install extension package
 ├── vscode-extension-preview/  An older preview build of the extension (to be retired; see CLAUDE.md)
@@ -281,9 +282,12 @@ Markdown, PowerPoint (.pptx) or PDF. If it looks like the other type, the page s
   and a box to add what's missing. Your additions are sent labelled by area and take precedence over the baseline;
   the intake phase shows this coverage instead of analysing again. Gaps never block generation: the phases ask
   about anything still missing.
-- **Generate draft from baseline** (Product only; optional, one model call per section) shows the existing document
-  as a product specification without asking anything: gaps are marked Not in baseline, Vague, From diagram or
-  Diagram only, the Product Overview is limited to what was found, and Appendix B counts the gaps. If the AppInfo spreadsheet is
+- **Generate draft from baseline** (optional, one model call per section) shows the existing document in the
+  chosen type's structure without asking anything: gaps are marked Not in baseline, Vague, From diagram or
+  Diagram only, and Appendix B counts the gaps. For a Product, the Product Overview is written last, limited to what
+  was found. For a Domain, the sections are drafted in document order, the Domain Overview first from what the
+  baseline states, keeping its Product, capability, platform and other IDs (PRD-01, DCAP-01, PLT-01… only where it
+  has none), and Products are summarised, not specified. If the AppInfo spreadsheet is
   uploaded, application IDs are looked up in it (marked From AppInfo); otherwise, or when not found, missing IDs
   show as "Not in baseline: application ID". Applications are never numbered APP01 in the draft. You can highlight just the gaps,
   copy it or download it. It is labelled "Baseline draft: not validated, not for approval".
@@ -311,7 +315,11 @@ The skill's "Updating an existing specification" section defines these rules.
 
 Each type has a fictional sample from the same company, Harbor Point Insurance, and they agree with each other:
 `samples/claims-management/` (Product) and `samples/policy-claims-domain/` (Domain: Policy & Claims Operations,
-with Claims Management as one of its four Products). **Load sample data** loads the chosen type's sample.
+with Claims Management as one of its four Products). **Load sample data** loads the chosen type's sample, and
+**Use sample baseline** its out-of-date version 1.0 for testing update mode and the baseline draft. The domain
+baseline is deliberately incomplete, as older documents are: earlier L4 / L3 / L2 wording and CAP-nn IDs, drivers
+without targets, "High availability" without a number, Retain / Replace instead of TIME, a `[TBC]` item, no AI
+section, integrations only as a diagram, and Recoveries & Subrogation still inside Claims Management.
 
 `samples/claims-management/` holds the Claims Management Product, including `baseline-spec-v1.0.md`, an out-of-date earlier version for testing update mode (**Use sample baseline**):
 `form-values.md` lists what to type into each field, plus test notes describing what the finished

@@ -113,7 +113,7 @@ If the architect asks for a draft of what the baseline already contains, rather 
 - Write every section in this skill's structure using only the baseline. Ask nothing, propose nothing, use no MCP tools, and never infer, complete or correct facts.
 - Mark every gap in place: `[Not in baseline: …]` for missing content, `[Vague: …]` for approximate or non-standard content (for example a disposition that is not TIME), `[From diagram: …]` for content taken from a diagram, `[Diagram only: …]` for diagrams that could not be read, and `[Not drawn: …]` for a diagram the content cannot support.
 - Application IDs: do not number applications yourself. If the architect's AppInfo spreadsheet is available, look each application up in it and use the official ID the Application IDs standard gives, marked `[From AppInfo: …]` (keeping the baseline's ID in a note if it differs). Where several rows match, show them as `[Vague: …]`. Where AppInfo has no official ID or no match, keep the baseline's ID if it gives one, otherwise write `[Not in baseline: application ID]`. This is the only lookup the draft makes.
-- Write the Domain Overview last, limited to what was found, and end it with what the draft cannot yet say. Add an appendix that counts the gaps by section. Do not run the validation phase.
+- Write the Domain Overview first, like the other sections, from what the baseline states; the gaps appendix shows what the draft cannot yet say. Add an appendix that counts the gaps by section. Do not run the validation phase.
 - Label the draft "Baseline draft: not validated, not for approval". It is a view of the existing document, not a deliverable.
 
 ## Workflow

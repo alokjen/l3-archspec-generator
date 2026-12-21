@@ -2,6 +2,12 @@
 
 Fictional sample for testing. Harbor Point Insurance is not a real company.
 
+Relationship to the earlier specification (version 1.0, 2025-11-03), if supplied as a baseline:
+- This material is the current input for version 2.0 and supersedes version 1.0 where they differ.
+- Version 1.0 used the earlier terms (L4 domain, L3 domains, L2 capabilities with CAP-nn IDs). Its PRD, DCAP, PLT, DP and NFR IDs carry forward unchanged.
+- Version 1.0's drivers ("Reduce cost to serve", "Move core platforms off premises over time") are replaced by D1–D4; its Retain / Replace platform dispositions are replaced by the TIME dispositions below.
+- Recoveries & Subrogation, handled inside Claims Management in version 1.0, is now its own Product (PRD-04).
+
 ## 1. Domain context
 
 - Purpose: run the personal lines insurance lifecycle for personal auto and homeowners customers: issue and service policies, bill and collect premiums, handle claims, and recover losses from third parties.

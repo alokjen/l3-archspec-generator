@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Regenerates samples/policy-claims-domain/sample.js (the Domain sample) and js/domain-intake-template.js.
 // Usage: node scripts/build-domain-sample.js
-// Run this whenever form-values.md, domain-source-material.md or templates/domain-intake-template.md changes.
+// Run this whenever form-values.md, domain-source-material.md, baseline-domain-spec-v1.0.md or
+// templates/domain-intake-template.md changes.
 const fs = require("fs");
 const path = require("path");
 
@@ -28,11 +29,14 @@ const missing = Object.values(LABELS).filter((k) => !fields[k]);
 if (missing.length) { console.error("form-values.md is missing values for: " + missing.join(", ")); process.exit(1); }
 fields.sources = sourceMd.trim();
 
+const baselineName = "baseline-domain-spec-v1.0.md";
 const sample = {
   title: "Policy & Claims Operations Domain (fictional Harbor Point Insurance)",
   persona: "Elena Ruiz, domain owner",
   fields,
   files: [],
+  // An earlier, out-of-date version of this domain specification, for trying update mode (Use sample baseline).
+  baseline: { name: baselineName, text: fs.readFileSync(path.join(dir, baselineName), "utf8"), fields: { version: "2.0" } },
 };
 fs.writeFileSync(path.join(dir, "sample.js"),
   "// GENERATED from form-values.md and domain-source-material.md by scripts/build-domain-sample.js. Do not edit by hand.\n" +

@@ -8,6 +8,9 @@
 
   const CHANGES = (prev, next) => "Because a baseline was supplied, SECTION must start with '## 9. Changes Since Previous Version': first the line '**Previous version:** " + (prev || "<the baseline's version>") + " · **New version:** " + (next || "<this specification's version>") + "', then a table Previous version | New version | Section | Change (Added / Updated / Removed) | Description | Source, one row per change from the baseline across all approved sections, then a short summary of the most significant changes; the three appendices follow it." + (prev && next ? "" : " If a version is not known, ask for it (NEEDS_INPUT).");
 
+  // Baseline draft: the glossary and gaps appendix, the same for both types.
+  const DRAFT_APPENDIX = "Write '## Appendix A: Glossary' (terms and acronyms that appear in the baseline, defined only as the baseline defines them; otherwise [Not in baseline: definition]) and '## Appendix B: Gaps and Vague Items' (a table: Section | Missing | Vague | Diagram only | From a diagram (verify) | From AppInfo | Supplied in (phase), counting the markers in <draft_sections>, with a total row; then list the diagrams that were and were not converted, and the applications still without an application ID). Do not write Appendix C.";
+
   const PRODUCT = {
     key: "product",
     name: "Product",
@@ -92,7 +95,27 @@
       skillName: "product-architecture-spec",
       tailNames: "the Product Overview and Validation",
     },
-    baselineDraft: true,
+    draft: {
+      // One model call per section, in this order (the Product Overview last, from the drafted sections).
+      sections: [
+
+    { id: "s2", title: "Current State Product Area (PRA) Map", heading: "## 2. Current State Product Area (PRA) Map", phase: 1 },
+    { id: "s3", title: "Target State Product Area (PRA) Map", heading: "## 3. Target State Product Area (PRA) Map", phase: 2 },
+    { id: "s4", title: "Current State Application Landscape", heading: "## 4. Current State Application Landscape", phase: 3 },
+    { id: "s5", title: "Target State Application Landscape", heading: "## 5. Target State Application Landscape", phase: 4 },
+    { id: "s6", title: "Product Data Strategy", heading: "## 6. Product Data Strategy", phase: 5 },
+    { id: "s7", title: "AI Strategy", heading: "## 7. AI Strategy", phase: 6 },
+    { id: "s8", title: "Non-Functional Requirements", heading: "## 8. Non-Functional Requirements", phase: 7 },
+    { id: "s1", title: "Product Overview (from what was found)", heading: "## 1. Product Overview", phase: 8 },
+    { id: "app", title: "Appendices A–B: glossary and gaps", heading: "## Appendix A: Glossary", phase: 9 },
+      ],
+      order: ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "app"],
+      idRule: "Keep the baseline's PRA, NFR and use case IDs (earlier capability IDs such as CAP-03 become PRA-03); where it gives no PRA IDs, assign PRA-01, PRA-02… as the skill says. Use the Domain, Product and PRA terms, also where the baseline uses L4 domain, L3 domain or L2 capability.",
+      extra: {
+        s1: "Write the Product Overview (about one page: purpose, target state and key decisions, current to target state) ONLY from the draft sections in <draft_sections>, limited to what was found. End with a paragraph headed **What this draft cannot yet say.** that states the most important gaps and counts the [Not in baseline], [Vague] and [Diagram only] markers across the draft.",
+        app: DRAFT_APPENDIX,
+      },
+    },
   };
 
   const DOMAIN = {
@@ -190,7 +213,26 @@
       sourcesUpd: "<strong>What belongs here when updating:</strong> only what's changed since the existing specification: new or changed Products, capabilities, platforms, integrations, data, AI use cases, NFR standards and decisions. Everything else is kept from the baseline. Gaps in the baseline (things it never covered) go in the Baseline coverage panel above.",
       docTitle: "Domain Architecture Specification",
     },
-    baselineDraft: false,
+    draft: {
+      // One model call per section, in document order: a domain specification has no summary written last.
+      sections: [
+        { id: "d1", title: "Domain Overview", heading: "## 1. Domain Overview", phase: 1 },
+        { id: "d2", title: "Domain Principles", heading: "## 2. Domain Principles", phase: 2 },
+        { id: "d3", title: "Products and Capabilities", heading: "## 3. Products and Capabilities", phase: 3 },
+        { id: "d4", title: "Shared Capabilities and Platforms", heading: "## 4. Shared Capabilities and Platforms", phase: 4 },
+        { id: "d5", title: "Cross-Product Integrations", heading: "## 5. Cross-Product Integrations", phase: 5 },
+        { id: "d6", title: "Domain Data Strategy", heading: "## 6. Domain Data Strategy", phase: 6 },
+        { id: "d7", title: "AI Strategy", heading: "## 7. AI Strategy", phase: 7 },
+        { id: "d8", title: "NFR Standards", heading: "## 8. NFR Standards", phase: 8 },
+        { id: "app", title: "Appendices A–B: glossary and gaps", heading: "## Appendix A: Glossary", phase: 9 },
+      ],
+      order: ["d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "app"],
+      idRule: "Keep the baseline's IDs for Products, Domain capabilities, platforms, principles, integrations, AI use cases and NFR standards; where it gives none, assign them as the skill says (PRD-01, DCAP-01, PLT-01, DP-01, INT-01, AI-01, NFR-01…), and write a Product's PRA with its Product (PRD-02 / PRA-03). Use the Domain, Product and PRA terms, also where the baseline uses L4 domain, L3 domain or L2 capability. Summarise Products as the skill says: never specify a Product's own design from the baseline.",
+      extra: {
+        d1: "Write the Domain Overview from the baseline only: purpose, scope, business context, drivers with their targets and horizon, and the context diagram if the baseline supports it. Do not summarise the rest of the draft here: the gaps appendix counts what is missing.",
+        app: DRAFT_APPENDIX,
+      },
+    },
   };
 
   const TYPES = { product: PRODUCT, domain: DOMAIN };

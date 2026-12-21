@@ -17,6 +17,16 @@ LIBS = {
 }
 URL = "file://" + ROOT + "/index.html"
 
+# The carry-over check reloads the page several times. Pages opened from disk sometimes start with storage that
+# reads as empty for a moment after a reload (a browser quirk of file:// pages, not of the hosted page or VS Code),
+# so that part is served from a small local web server instead.
+import threading, http.server, functools, socketserver
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+_srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=ROOT))
+threading.Thread(target=_srv.serve_forever, daemon=True).start()
+HTTP_URL = "http://127.0.0.1:%d/index.html" % _srv.server_address[1]
+
 # A generic mock: answers every phase with the heading the protocol asks for. Phase 8 (NFR standards) asks a
 # question first so open items can be tried; with window.__findings, validation reports a finding.
 MOCK = r"""
@@ -33,7 +43,9 @@ async function sample(messages, opts) {
   const isDomain = /Begin Phase 9/.test(all) || /this specification covers one Domain/.test(all);
   const valid = 9;
   let text;
-  if (/You are analysing an existing/.test(all)) {
+  if (/BASELINE DRAFT MODE/.test(all)) {
+    text = "Drafted from the baseline only. [Not in baseline: something the baseline lacks] [Vague: stated qualitatively]";
+  } else if (/You are analysing an existing/.test(all)) {
     text = JSON.stringify({ areas: [], form: {} });
   } else if (/chooses to continue with open items/.test(l)) {
     const n = Number(l.match(/numbering from OPEN-(\d+)/)[1]);
@@ -230,7 +242,7 @@ with sync_playwright() as pw:
     pg.set_input_files("#baselineInput", dp)
     pg.wait_for_selector("#baselineInfo:not([hidden])")
     ok(pg.input_value("input[name=domainName]") == "Policy & Claims Operations" and "Filled in from the baseline: Domain" in pg.inner_text("#baselineInfo") and pg.query_selector(".type-mismatch") is None, "domain spec: Domain name filled, no mismatch")
-    ok(pg.is_hidden("#draftBtn"), "baseline draft is product-only (hidden for Domain)")
+    ok(pg.is_visible("#draftBtn"), "baseline draft offered for Domain")
     pg.evaluate("window.__askNfr = false")
     pg.click("button[type=submit]")
     ok(run_to_doc(pg), "update run completes")
@@ -254,6 +266,39 @@ with sync_playwright() as pw:
     ok("ai" in cov and "platforms" in cov and "curapp" not in cov, "domain coverage areas include AI and platforms")
     ok(pg.evaluate("window.SPEC_TYPE.topics.map(t => t.id)").count("ai") == 1, "source builder has an AI use cases topic")
 
+    # ---- Baseline draft, for both types ----
+    def run_draft(page):
+        page.click("#draftBtn")
+        page.wait_for_function("/Draft ready/.test(document.getElementById('draftMsg').textContent)", timeout=60000)
+        return page.evaluate("window.__prompts.filter(p => p.includes('BASELINE DRAFT MODE'))")
+    d1 = ctx.new_page(); d1.route(re.compile(r"https://.*"), route); d1.add_init_script(MOCK)
+    d1.goto(URL + "#domain"); d1.wait_for_function("/Connected|Manual/.test((document.getElementById('connStatus') || {}).textContent || '')")
+    d1.click("#resetBtn"); d1.click("#resetBtn")
+    d1.click("#loadSampleBtn"); d1.click("#sampleBaselineBtn")
+    d1.wait_for_selector("#baselineInfo:not([hidden])")
+    ok(d1.input_value("input[name=domainName]") == "Policy & Claims Operations" and d1.input_value("input[name=version]") == "2.0" and d1.query_selector(".type-mismatch") is None, "domain sample baseline: Domain name kept, version 2.0, recognised as a domain spec")
+    ok(d1.is_visible("#draftBtn") and d1.is_enabled("#draftBtn"), "Domain offers Generate draft from baseline")
+    dp = run_draft(d1)
+    titles = [re.search(r"Now write: ([^.]+)\.", x).group(1) for x in dp]
+    ok(titles == ["Domain Overview", "Domain Principles", "Products and Capabilities", "Shared Capabilities and Platforms", "Cross-Product Integrations", "Domain Data Strategy", "AI Strategy", "NFR Standards", "Appendices A–B: glossary and gaps"], "domain draft: one call per section, Domain Overview first: " + str(titles))
+    ok(all('Domain "Policy & Claims Operations".' in x and 'Product "' not in x for x in dp) and "PRD-01, DCAP-01, PLT-01" in dp[0] and "Summarise Products" in dp[0], "domain draft prompts: the Domain, the domain ID rule, summarise Products")
+    ok("# Domain Architecture Specification" in dp[0] and "Do not summarise the rest of the draft" in dp[0] and "Appendix B: Gaps and Vague Items" in dp[-1], "domain draft uses the domain skill; overview from the baseline only; gaps appendix last")
+    dtext = d1.inner_text("#draftBody")
+    pos = [dtext.find(h) for h in ["1. Domain Overview", "2. Domain Principles", "3. Products and Capabilities", "4. Shared Capabilities and Platforms", "5. Cross-Product Integrations", "6. Domain Data Strategy", "7. AI Strategy", "8. NFR Standards", "Appendix A", "Appendix C"]]
+    ok(dtext.startswith("Policy & Claims Operations — Domain Architecture Specification (baseline draft)") and all(x >= 0 for x in pos) and pos == sorted(pos), "domain draft document: title and sections 1 to 8 in order, then appendices")
+    ok("Domain\tPolicy & Claims Operations" in dtext and "Product\t" not in dtext and d1.query_selector("#draftBody .gm-missing") is not None, "domain draft: Document Control has the Domain, gaps highlighted")
+    d1.close()
+    p1 = ctx.new_page(); p1.route(re.compile(r"https://.*"), route); p1.add_init_script(MOCK)
+    p1.goto(URL + "#product"); p1.wait_for_function("/Connected|Manual/.test((document.getElementById('connStatus') || {}).textContent || '')")
+    p1.click("#resetBtn"); p1.click("#resetBtn")
+    p1.click("#loadSampleBtn"); p1.click("#sampleBaselineBtn"); p1.wait_for_selector("#baselineInfo:not([hidden])")
+    pp_ = run_draft(p1)
+    pt = [re.search(r"Now write: ([^.]+)\.", x).group(1) for x in pp_]
+    ptext = p1.inner_text("#draftBody")
+    ok(len(pp_) == 9 and pt[-2] == "Product Overview (from what was found)" and 'Product "Claims Management", Domain "Policy & Claims Operations".' in pp_[0] and "Keep the baseline's PRA, NFR and use case IDs" in pp_[0], "product draft unchanged: 9 calls, Product Overview written last, product ID rule")
+    ok(ptext.startswith("Claims Management — Product Architecture Specification (baseline draft)") and ptext.find("1. Product Overview") < ptext.find("2. Current State Product Area (PRA) Map") < ptext.find("8. Non-Functional Requirements"), "product draft document: Product Overview first")
+    p1.close()
+
     # Bookmark straight to a type skips the chooser.
     p2 = ctx.new_page(); p2.route(re.compile(r"https://.*"), route); p2.add_init_script(MOCK)
     p2.goto(URL + "#product")
@@ -266,7 +311,7 @@ with sync_playwright() as pw:
     p3.add_init_script("""if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1');
       localStorage.setItem('l3spec.state.v1', JSON.stringify({ intake: { domainName: 'Claims Management', parentL4: 'Policy & Claims Operations', scope: 'In scope: claims.', drivers: 'D1. Faster.' },
         phases: [{ approved: '## Intake Summary' }, { approved: '## 2. Old section' }, {}, {}, {}, {}, {}, { approved: '## 1. Executive Summary\\n\\nOld summary.' }, {}] })); }""")
-    p3.goto(URL + "#product"); p3.wait_for_function("/Connected|Manual/.test((document.getElementById('connStatus') || {}).textContent || '')"); p3.wait_for_timeout(300)
+    p3.goto(HTTP_URL + "#product"); p3.wait_for_function("/Connected|Manual/.test((document.getElementById('connStatus') || {}).textContent || '')"); p3.wait_for_timeout(300)
     ok(p3.input_value("input[name=domainName]") == "Claims Management" and p3.is_visible("#carriedNote") and "2 approved sections" in p3.inner_text("#carriedNote"), "browser: earlier single-type work carried into Product, with its draft offered")
     with p3.expect_download() as d3: p3.click("#carriedDraftBtn")
     draft = open(d3.value.path()).read()

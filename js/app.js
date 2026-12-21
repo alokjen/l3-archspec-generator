@@ -644,21 +644,12 @@
   }
 
   // ---- Baseline draft: one call per section, only from the baseline ----
-  const DRAFT_SECTIONS = [
-    { id: "s2", title: "Current State Product Area (PRA) Map", heading: "## 2. Current State Product Area (PRA) Map", phase: 1 },
-    { id: "s3", title: "Target State Product Area (PRA) Map", heading: "## 3. Target State Product Area (PRA) Map", phase: 2 },
-    { id: "s4", title: "Current State Application Landscape", heading: "## 4. Current State Application Landscape", phase: 3 },
-    { id: "s5", title: "Target State Application Landscape", heading: "## 5. Target State Application Landscape", phase: 4 },
-    { id: "s6", title: "Product Data Strategy", heading: "## 6. Product Data Strategy", phase: 5 },
-    { id: "s7", title: "AI Strategy", heading: "## 7. AI Strategy", phase: 6 },
-    { id: "s8", title: "Non-Functional Requirements", heading: "## 8. Non-Functional Requirements", phase: 7 },
-    { id: "s1", title: "Product Overview (from what was found)", heading: "## 1. Product Overview", phase: 8 },
-    { id: "app", title: "Appendices A–B: glossary and gaps", heading: "## Appendix A: Glossary", phase: 9 },
-  ];
+  const DRAFT = T.draft;                  // js/types.js: the type's sections, ID rule and per-section instructions
+  const DRAFT_SECTIONS = DRAFT.sections;
   const DRAFT_RULES = [
     "BASELINE DRAFT MODE. You are writing one section of a draft that shows what an existing specification already contains, in this skill's structure. It is not the validated specification.",
     "- Use ONLY the content of <baseline_specification>. Do not ask questions, do not propose anything, do not use MCP tools or outside knowledge, and never infer, complete or correct facts.",
-    "- Keep the skill's section headings, table columns and conventions. Keep the baseline's PRA, NFR and use case IDs (earlier capability IDs such as CAP-03 become PRA-03); where it gives no PRA IDs, assign PRA-01, PRA-02… as the skill says. Use the Domain, Product and PRA terms, also where the baseline uses L4 domain, L3 domain or L2 capability.",
+    "- Keep the skill's section headings, table columns and conventions. " + DRAFT.idRule,
     "- Application IDs: never number applications yourself (no APP01). If the appinfo_lookup tool is available (the architect's AppInfo spreadsheet), look up every application by name or by any ID the baseline gives. One match with an app_id: use that app_id, marked once in the cell as [From AppInfo: <app_id_from>], and if the baseline gave a different ID add (baseline: <its ID>). Several matches: keep the baseline's ID if any, else write [Vague: several AppInfo matches: <app_id application_name, …>]. Not found, or app_id is null: keep the baseline's ID if it gives one, else write [Not in baseline: application ID]. Without the tool: keep the baseline's ID if any, else write [Not in baseline: application ID].",
     "- Mark every gap in place, never leaving a cell empty: [Not in baseline: <what is missing>]. Keep approximate or qualitative content as written and flag it: [Vague: <why>].",
     "- Open items in the baseline ([OPEN-nn: …], or [TBC: …] in older specifications) are still unknown: keep each marker exactly as written, with its number, where it belongs (a [TBC] stays as it is). Count them as Missing in the gaps appendix. Keep any validation finding the baseline recorded as Fail, and list it in the gaps appendix as a correction still to make.",
@@ -669,14 +660,11 @@
     "- Reply with only the Markdown for this section, starting with its heading. No preamble.",
   ].join("\n");
   function draftPrompt(sec, done) {
-    const extra = {
-      s1: "Write the Product Overview (about one page: purpose, target state and key decisions, current to target state) ONLY from the draft sections in <draft_sections>, limited to what was found. End with a paragraph headed **What this draft cannot yet say.** that states the most important gaps and counts the [Not in baseline], [Vague] and [Diagram only] markers across the draft.",
-      app: "Write '## Appendix A: Glossary' (terms and acronyms that appear in the baseline, defined only as the baseline defines them; otherwise [Not in baseline: definition]) and '## Appendix B: Gaps and Vague Items' (a table: Section | Missing | Vague | Diagram only | From a diagram (verify) | From AppInfo | Supplied in (phase), counting the markers in <draft_sections>, with a total row; then list the diagrams that were and were not converted, and the applications still without an application ID). Do not write Appendix C.",
-    }[sec.id] || "Write section " + sec.heading.replace(/^## /, "") + " as the skill's Phase " + sec.phase + " defines it, from the baseline only.";
+    const extra = DRAFT.extra[sec.id] || "Write section " + sec.heading.replace(/^## /, "") + " as the skill's Phase " + sec.phase + " defines it, from the baseline only.";
     return [
       "<skill>\n" + SKILL + "\n</skill>",
       DRAFT_RULES,
-      "Product \"" + (state.intake.domainName || "[Not in baseline]") + "\", Domain \"" + (state.intake.parentL4 || "[Not in baseline]") + "\".",
+      NAME_FIELDS.map((k) => T.fields[k].doc + " \"" + (state.intake[k] || "[Not in baseline]") + "\"").join(", ") + ".",
       "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\">\n" + baselineText() + "\n</baseline_specification>",
       done.length ? "<draft_sections>\n" + done.join("\n\n") + "\n</draft_sections>" : "",
       "Now write: " + sec.title + ". " + extra,
@@ -688,15 +676,14 @@
     const i = state.intake;
     const src = state.baseline.name + (state.baseline.converted && state.baseline.converted.count ? " (" + state.baseline.converted.count + ")" : "");
     const dc = "## Document Control\n\n| Field | Value |\n|---|---|\n" +
-      [["Product", i.domainName || "[Not in baseline]"], ["Domain", i.parentL4 || "[Not in baseline]"], ["Baseline document", src],
-        ["Status", "Baseline draft: not validated, not for approval"], ["Date", (d.at || localDate()) + " (date of this draft)"]]
+      NAME_FIELDS.map((k) => [T.fields[k].doc, i[k] || "[Not in baseline]"]).concat([["Baseline document", src],
+        ["Status", "Baseline draft: not validated, not for approval"], ["Date", (d.at || localDate()) + " (date of this draft)"]])
         .map(([k, v]) => "| " + k + " | " + String(v).replace(/\|/g, "/") + " |").join("\n");
-    const head = "# " + (i.domainName || "Product") + " — Product Architecture Specification (baseline draft)\n\n" +
+    const head = "# " + (i.domainName || T.name) + " — " + T.docTitle + " (baseline draft)\n\n" +
       "> **Baseline draft: not validated, not for approval.** Generated only from " + src + ". Gaps are marked [Not in baseline: …], unclear content [Vague: …], " +
       "content converted from the baseline's diagrams [From diagram: …], and diagrams that couldn't be read [Diagram only: …]. Nothing was inferred, and no MCP tools were used." +
       (d.appinfoUsed ? " Application IDs were looked up in the architect's AppInfo spreadsheet and are marked [From AppInfo: …]." : "");
-    const order = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "app"];
-    const body = order.map((id) => d.sections[id] || (DRAFT_SECTIONS.find((s) => s.id === id).heading + "\n\n_Not generated._"));
+    const body = DRAFT.order.map((id) => d.sections[id] || (DRAFT_SECTIONS.find((s) => s.id === id).heading + "\n\n_Not generated._"));
     return [head, dc].concat(body, ["## Appendix C: Validation Results\n\nNot run. This is a baseline draft: the skill's validation checks run in the full generation, after every section is approved."]).join("\n\n");
   }
   async function generateDraft() {
@@ -759,7 +746,6 @@
     const canRun = live();
     $("analyzeBtn").disabled = baselineBusy || !canRun;
     $("draftBtn").disabled = baselineBusy || !canRun;
-    $("draftBtn").hidden = !T.baselineDraft;   // the baseline draft follows the product specification's sections
     $("analyzeBtn").textContent = b.coverage ? "Re-analyze baseline" : "Analyze baseline";
     $("viewDraftBtn").hidden = !b.draft;
     $("baselineToolsNote").textContent = canRun ? "" : "Analyze and draft need a Claude connection (not available in copy/paste mode).";

@@ -109,7 +109,7 @@ VSIX and its tests still work. **Keep it** until the owner asks to retire it.
   - `samples/claims-management/sample.js`, `samples/claims-management/claims-intake.md` and
     `js/intake-template.js` ← `node scripts/build-sample.js` (product sample, `templates/product-intake-template.md`).
   - `samples/policy-claims-domain/sample.js` and `js/domain-intake-template.js` ← `node scripts/build-domain-sample.js`
-    (domain sample, `templates/domain-intake-template.md`).
+    (domain sample, its `baseline-domain-spec-v1.0.md`, `templates/domain-intake-template.md`).
   - `vscode-extension*/media/web/` and `media/vendor/` ← the extension's `build.js` (gitignored).
 - **Saved work:** `l3spec.product.v1` and `l3spec.domain.v1` (one per type), `l3spec.lastType`. Work from the
   earlier single-type page (`l3spec.state.v1`; in VS Code the `l3spec.pageState` global state) is carried into
@@ -143,7 +143,8 @@ VSIX and its tests still work. **Keep it** until the owner asks to retire it.
   text ends with the marker `<!-- End of built material. Your own notes go below. -->`; the architect's notes
   under `## Added by the architect` are never overwritten.
 - The **Baseline coverage** panel stays separate from Source material (owner's choice). **Generate draft from
-  baseline** is Product only for now.
+  baseline** works for both types: each type's `draft` in `js/types.js` holds its sections, order, ID rule and
+  per-section instructions (Product Overview written last; Domain Overview drafted first, in document order).
 - The intake form has `autocomplete="off"` so the browser doesn't restore old values after a reload (switching
   type in the browser reloads the page).
 - OKF (Open Knowledge Format) was considered and not adopted for AppInfo.
@@ -161,11 +162,13 @@ The extension tests run both backends with a fake `claude` and a throw-away sand
 
 ```
 python3 tests/page/open-items-e2e.py     # product: open items, findings, update mode, imports (68 checks)
-python3 tests/page/domain-e2e.py         # chooser, domain spec, product overview / AI / section 9, carry-over (68)
+python3 tests/page/domain-e2e.py         # chooser, domain spec, product overview / AI / section 9, carry-over,
+                                         # baseline drafts for both types (77)
 ```
 
 Both need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model
-calls). For other page changes, also check in a browser with **Load sample data** (auto-answer on) for both types,
+calls). `domain-e2e.py` serves its carry-over check from a local web server: pages opened from disk can
+read storage as empty for a moment after a reload, which made that check fail now and then. For other page changes, also check in a browser with **Load sample data** (auto-answer on) for both types,
 and the sample documents and baseline in `samples/claims-management/`.
 
 ## Open items
