@@ -154,13 +154,6 @@ use `l3spec.tools.allow` to offer only the read-only lookups a skill needs.
 | `l3spec.tools.timeoutSeconds` | `120` | Seconds to wait for an MCP tool before falling back to your input |
 | `l3spec.tools.maxRounds` | `8` | Maximum rounds of tool calls in one generation step before the model must finish its reply |
 
-## Preview extension
-
-`vscode-extension-preview/` holds a separate preview build (`l3specPreview.*` settings, commands under
-**L3 Spec Generator (Preview)**) that installs next to this extension. It is kept for trying changes before they are
-released here. It was built for the single-type page: it can't be rebuilt from the current page (its build expects
-files that no longer exist), but its packaged VSIX still installs and runs as before. It is due to be retired.
-
 ## Rebuild after changing the page or the skill
 
 Needs Node.js and access to an npm registry. If you changed a skill part under `skill/`, rebuild the skills first

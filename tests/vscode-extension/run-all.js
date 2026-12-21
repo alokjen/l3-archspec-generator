@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Runs every VS Code extension test against the released extension, or the preview with:
-//   L3_TARGET=preview node tests/vscode-extension/run-all.js
+// Runs every VS Code extension test against the extension in vscode-extension/.
 // Exits with 1 if any check fails.
 "use strict";
 const cp = require("child_process"), path = require("path");

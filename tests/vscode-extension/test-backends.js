@@ -1,4 +1,4 @@
-// Drives the extension host (released or preview, see common.js) with a mocked vscode module and the fake claude.
+// Drives the extension host with a mocked vscode module and the fake claude.
 const Module = require("module"), path = require("path"), fs = require("fs");
 const C = require("./common");
 const EXT = C.EXT;

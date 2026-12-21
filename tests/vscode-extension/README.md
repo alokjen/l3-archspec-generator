@@ -5,8 +5,7 @@ Host-side tests for the VS Code extension's two backends (GitHub Copilot and Cla
 signed in to, and your own `~/.claude.json` and `~/.copilot/mcp-config.json` are never read.
 
 ```
-node tests/vscode-extension/run-all.js                         # the released extension (vscode-extension/)
-L3_TARGET=preview node tests/vscode-extension/run-all.js       # the preview (vscode-extension-preview/, built earlier)
+node tests/vscode-extension/run-all.js
 ```
 
 Run `npm run build` in the extension folder first to test with the real page; without it a stub page is used.
@@ -28,9 +27,7 @@ work before switching type, and carrying over work saved by the earlier single-t
 python3 tests/vscode-extension/webview-types-e2e.py
 ```
 
-The released extension only: the preview can no longer be built from the current page.
-
-Supporting files: `common.js` (chooses the extension, builds a throw-away sandbox in the temp folder with the
+Supporting files: `common.js` (builds a throw-away sandbox in the temp folder with the
 fixtures, puts the fake `claude` first on PATH, counts results) and `fake-claude.js` (speaks Claude Code's
 stream-json protocol, keeps running between messages like the real one, records its arguments and messages, and
 can simulate a slow reply, a sign-in error or a failure).

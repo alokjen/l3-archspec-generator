@@ -1,6 +1,5 @@
 // Shared set-up for the VS Code extension tests.
-// - Chooses the extension under test: the released one (vscode-extension/) by default, or the preview
-//   (vscode-extension-preview/) when L3_TARGET=preview.
+// - Tests the extension in vscode-extension/.
 // - Builds a throw-away sandbox in the system temp folder with fake Claude Code and MCP settings, so the tests
 //   never read your own ~/.claude.json or ~/.copilot/mcp-config.json and never call a real model.
 // - Puts a fake `claude` command (fake-claude.js) first on PATH.
@@ -8,11 +7,10 @@
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path");
 
-const PREVIEW = /^preview$/i.test(process.env.L3_TARGET || "");
 const REPO = path.resolve(__dirname, "..", "..");
-const EXT = path.join(REPO, PREVIEW ? "vscode-extension-preview" : "vscode-extension");
-const NS = PREVIEW ? "l3specPreview" : "l3spec";                       // command and setting prefix
-const WORKDIR = PREVIEW ? "l3spec-preview-claude-code" : "l3spec-claude-code";   // Claude Code's empty working folder
+const EXT = path.join(REPO, "vscode-extension");
+const NS = "l3spec";                       // command and setting prefix
+const WORKDIR = "l3spec-claude-code";      // Claude Code's empty working folder
 
 // The sandbox.
 const T = fs.mkdtempSync(path.join(os.tmpdir(), "l3spec-test-"));
@@ -58,9 +56,9 @@ if (!fs.existsSync(index)) {
 let pass = 0, fail = 0;
 function ok(c, m) { if (c) pass++; else fail++; console.log((c ? "PASS " : "FAIL ") + m); }
 process.on("exit", () => {
-  console.log("-- " + pass + " passed, " + fail + " failed (" + (PREVIEW ? "preview" : "released") + " extension)");
+  console.log("-- " + pass + " passed, " + fail + " failed");
   try { fs.rmSync(T, { recursive: true, force: true }); } catch (e) { /* left in the temp folder */ }
   if (fail) process.exitCode = 1;
 });
 
-module.exports = { EXT, NS, WORKDIR, T, WS, PREVIEW, ok };
+module.exports = { EXT, NS, WORKDIR, T, WS, ok };

@@ -23,9 +23,8 @@ The repo is still named `l3-archspec-generator` (the earlier "L3 domain specific
    (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
    when it offers a Claude model, else Claude Code). Both backends must give the same experience.
 
-`vscode-extension-preview/` is an older preview build (`l3specPreview.*` settings, commands under
-"L3 Spec Generator (Preview)") of the single-type page. It can't be rebuilt from the current page, but its packaged
-VSIX and its tests still work. **Keep it** until the owner asks to retire it.
+The older preview build (`vscode-extension-preview/`) was retired at the owner's request; anyone who installed it
+can uninstall it from VS Code.
 
 ## Working rules (from the project owner)
 
@@ -110,7 +109,7 @@ VSIX and its tests still work. **Keep it** until the owner asks to retire it.
     `js/intake-template.js` ← `node scripts/build-sample.js` (product sample, `templates/product-intake-template.md`).
   - `samples/policy-claims-domain/sample.js` and `js/domain-intake-template.js` ← `node scripts/build-domain-sample.js`
     (domain sample, its `baseline-domain-spec-v1.0.md`, `templates/domain-intake-template.md`).
-  - `vscode-extension*/media/web/` and `media/vendor/` ← the extension's `build.js` (gitignored).
+  - `vscode-extension/media/web/` and `media/vendor/` ← the extension's `build.js` (gitignored).
 - **Saved work:** `l3spec.product.v1` and `l3spec.domain.v1` (one per type), `l3spec.lastType`. Work from the
   earlier single-type page (`l3spec.state.v1`; in VS Code the `l3spec.pageState` global state) is carried into
   Product once (form, source material, baseline; its approved sections offered as an "earlier draft" download),
@@ -153,7 +152,6 @@ VSIX and its tests still work. **Keep it** until the owner asks to retire it.
 
 ```
 node tests/vscode-extension/run-all.js                     # released extension (53 checks)
-L3_TARGET=preview node tests/vscode-extension/run-all.js   # preview (its earlier build)
 python3 tests/vscode-extension/webview-types-e2e.py        # page inside VS Code: chooser, per-type store, carry-over
 ```
 
@@ -173,6 +171,6 @@ and the sample documents and baseline in `samples/claims-management/`.
 
 ## Open items
 
-- Retire `vscode-extension-preview/` (and the demo artifacts in claude.ai) when the owner asks.
+- Retire the demo artifacts in claude.ai when the owner asks.
 - Remove the old `l3-domain-architecture-spec` account skill once the two new ones are saved (the owner does this).
 - Knowledge OS and a domain-enriched AppInfo will become Source material inputs when they are ready.
