@@ -74,15 +74,24 @@ can uninstall it from VS Code.
 - **AI Strategy** (both types): table AI use case ID | Use case | Host application | AI platform | GALA ID | Human
   oversight | Data used | Status. In a product spec, every host application is in the application landscape.
 - **Product Overview** (product, written last, section 1), fixed sub-sections: 1.1 Product purpose, 1.2 Target
-  state in brief, 1.3 Current to target state (table; directly under it, with no heading, one diagram with a
+  state in brief (ending with the C4 System Context diagram from Phase 4, copied unchanged), 1.3 Current to target state (table; directly under it, with no heading, one diagram with a
   Current and a Target column, one row per table row, each row coloured by the PRA's change type from the Target
   PRA map; then key outcomes), 1.4 Application changes (diagram coloured by TIME), 1.5 Risks, dependencies and open
   items. Both diagrams are required. The owner rejected swimlane and per-step workflow diagrams for 1.3.
 - **Domain Overview** (domain, Phase 1, section 1): no separate executive summary; validation never edits it.
 - **Update mode** (existing spec uploaded): keep existing IDs, drop nothing silently, MCP > new input > baseline,
   and add **9. Changes Since Previous Version** (only when updating; never a placeholder): "Previous version · New
-  version" line, then a table Previous version | New version | Section | Change | Description | Source. A baseline
-  driver deleted from the drivers field is recorded as Retired. An uploaded spec of the other type is flagged.
+  version" line, then a table Previous version | New version | Section | Change | Description | Source, with at
+  most one row per section and change type (each row names every item affected). The full row-by-row log is a
+  separate file, `<name>-changes-v<version>.md`, named in section 9. A baseline driver deleted from the drivers
+  field is recorded as Retired. An uploaded spec of the other type is flagged.
+- **Diagrams:** C4 diagrams use Mermaid's native `C4Context` / `C4Container` (people and outside systems first,
+  then the boundary; about 12 elements at most; no `classDef`). A Product's Phase 4 draws a System Context and a
+  Container diagram of the target state; a Domain's Phase 1 draws a System Context diagram (no Container diagram
+  at Domain level). The skills mark the C4 rules with `<!-- C4 -->` … `<!-- /C4 -->`. Integration, data-flow and
+  data-model diagrams are colour-coded (TIME dispositions, new applications, shared platforms, neighbouring
+  Products, external parties, ADS data products, systems of record) and each has a one-line legend; Validation
+  checks the colours.
 - **Open items** (skill core rule 5): in Phases 0–7 (Product) or 0–8 (Domain) the architect may continue without
   every answer; each gap becomes `[OPEN-nn: what is needed — owner: …]` where it belongs, numbered across the spec,
   never reused, never filled by assumption. `[TBC]` is retired. References elsewhere carry the item's description

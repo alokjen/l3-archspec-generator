@@ -140,7 +140,7 @@ Read any attached material fully before asking questions, and do not ask for any
 Needed: the Domain's purpose, scope, business context, drivers and target-state horizon.
 
 - Write the overview: what the Domain is for and whom it serves, its scope boundary (and neighbouring Domains), its business context, and its drivers with their measurable targets and the target-state horizon.
-- Produce a Mermaid context diagram: the Domain with its Products, and the neighbouring Domains and external parties it works with, from the architect's input only.
+- Produce a C4 System Context diagram (see Diagram conventions): the Domain with its Products, the people and roles it serves, and the neighbouring Domains and external parties it works with, from the architect's input only. Ask for the people and roles, and the external parties, where the input does not say.
 - This section opens the document. It is the Domain's summary: there is no separate executive summary. Write it from the architect's input at intake; if later phases change what it says (for example the Products or the horizon), update it then, and say so at that phase's checkpoint.
 
 **Checkpoint 1.**
@@ -248,7 +248,7 @@ When updating an existing domain specification, also write **9. Changes Since Pr
 - Every `[OPEN-nn]` item is listed in Appendix B, numbers are unique, and everything that depends on one says so.
 
 **Diagrams**
-- Every Mermaid block is syntactically valid, and diagram content matches the corresponding tables exactly.
+- Every Mermaid block is syntactically valid, and diagram content matches the corresponding tables exactly, colours included (change types, TIME dispositions, and node roles in integration and data-flow diagrams, each with its legend). C4 diagrams: `C4Context` first, unique aliases without spaces, every element declared before a `Rel` uses it, balanced `{` `}` around boundaries, and no `classDef` or `style`; the System Context diagram's Products are exactly the Domain's Products.
 
 **Tone**
 - The text reads as an enterprise architect wrote it (see Tone).
@@ -260,7 +260,8 @@ Deliver only after the architect has seen the validation results, including any 
 When an existing specification is supplied as a baseline, add section **9. Changes Since Previous Version** after NFR Standards, before the appendices. Without a baseline there is no such section: leave it out entirely, with no heading or placeholder.
 
 - Start with one line stating the version change: **Previous version:** the baseline's version, from its Document Control; **New version:** this specification's version, from the architect's document metadata. If either is unknown, ask (or record an open item if the architect chooses).
-- Then a table: Previous version | New version | Section | Change (Added / Updated / Removed) | Description | Source (architect, MCP tool name, or standards alignment). One row per change, covering every change from the baseline across all sections, including term and ID conversions.
+- Then a table: Previous version | New version | Section | Change (Added / Updated / Removed) | Description | Source (architect, MCP tool name, or standards alignment). Keep it short: at most one row per section and change type. Combine every change of that type in that section into one row whose Description names each item affected, briefly (with its ID where it has one). Together the rows cover every change from the baseline across all sections, including term and ID conversions.
+- When the tool keeps the full change log (one row per change) as a separate file, name that file in one line under the table.
 - End with a short summary of the most significant changes.
 
 ## Tone
@@ -300,9 +301,66 @@ flowchart LR
   class PLT_04 migrate
 ```
 
-**Context and integration diagrams:** `flowchart LR`, with edges labelled by what flows or the integration pattern (e.g. `A -- "Event: Claim created" --> B`).
+<!-- C4 -->
+**C4 diagrams:** use Mermaid's native C4 syntax (`C4Context`, `C4Container`), following the C4 model's notation: `Person` for people and roles, `System` for the system in scope, `System_Ext` for systems outside the scope, `Container` / `ContainerDb` for applications and data stores, `Container_Ext` for shared platforms the scope uses but does not own, and `Enterprise_Boundary` / `System_Boundary` around what is in scope. Rules:
 
-**Data flows:** `flowchart LR` between Products, systems of record and ADS data products.
+- Start with a `title` that names the diagram and says "target state".
+- Aliases come from the IDs (`PRD_03`, `APP07`, `PLT_01`, replacing characters Mermaid does not allow); people and external parties without an ID get a short alias (`adjuster`). Labels give the ID and the name ("APP07 Guidewire ClaimCenter").
+- Every person, system and relationship comes from the architect's input or an approved section; never add a user role, external system or integration to complete the picture. If the people who use the system, or the systems it exchanges with, are not known, ask.
+- Relationships: `Rel(from, to, "what flows", "how")`, one per pair of elements (combine both directions into one), with short labels.
+- Declare elements in this order, because the order drives the layout: people first, then the systems outside the boundary, then the boundary with what is in scope; inside the boundary, declare elements that exchange data next to each other. Then the relationships, then `UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")`.
+- No `classDef` or `style` in C4 diagrams. Keep each one to about 12 elements; split a larger one (for example by area) with consistent aliases.
+
+**System Context diagram (C4 level 1, Domain Overview):** the Domain as an `Enterprise_Boundary` with its Products as `System`s inside it; the people and roles it serves; and the neighbouring Domains and external parties it works with as `System_Ext`. For example:
+
+```mermaid
+C4Context
+  title System Context: Policy & Claims Operations (Domain, target state)
+  Person(agent, "Insurance agent", "Sells and services policies")
+  Person(policyholder, "Policyholder", "Buys policies and reports claims")
+  System_Ext(bank, "Harbor Bank payments", "External party")
+  System_Ext(FIN, "Finance Domain", "Neighbouring Domain")
+  Enterprise_Boundary(DOM, "Policy & Claims Operations (Domain)") {
+    System(PRD_01, "PRD-01 Policy Administration", "Issues and services policies")
+    System(PRD_03, "PRD-03 Claims Management", "Handles claims")
+    System(PRD_02, "PRD-02 Billing", "Bills premiums")
+  }
+  Rel(agent, PRD_01, "Issues policies")
+  Rel(policyholder, PRD_03, "Reports claims")
+  Rel(PRD_03, PRD_01, "Checks coverage", "REST")
+  Rel(PRD_03, bank, "Sends claim payments", "SFTP")
+  Rel(PRD_02, FIN, "Posts premium income", "Batch")
+  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
+```
+
+A Container diagram belongs to a Product: each Product's specification has its own.
+<!-- /C4 -->
+
+**Integration diagrams:** `flowchart LR`, with edges labelled by what flows or the integration pattern (e.g. `A -- "Event: Claim created" --> B`). Colour every node by what it is, and add a one-line legend under the diagram: the Domain's Products `product`, shared platforms (PLT IDs) `platform`, neighbouring Domains `neighbour`, external parties and systems `external`, and ADS data products `data` (drawn as `[("…")]`).
+
+```mermaid
+flowchart LR
+  PRD_03["PRD-03 Claims Management"]
+  PLT_01["PLT-01 MuleSoft Anypoint"]
+  PRD_01["PRD-01 Policy Administration"]
+  FIN["Finance Domain"]
+  ADS_CT[("ADS Claims Transactions")]
+  PRD_03 -- "REST via PLT-01: Coverage check" --> PRD_01
+  PRD_03 -- "Event: Claim paid" --> PLT_01
+  PLT_01 -- "Event: Claim paid" --> FIN
+  PRD_03 -- "Publish: Claims" --> ADS_CT
+  classDef product fill:#e8eef7,stroke:#4a6fa5
+  classDef platform fill:#efe6f7,stroke:#7a4fa8
+  classDef neighbour fill:#f3f4f6,stroke:#4b5563
+  classDef external fill:#ffffff,stroke:#6b7280,stroke-dasharray:4 3
+  classDef data fill:#e0f2f1,stroke:#00796b
+  class PRD_03,PRD_01 product
+  class PLT_01 platform
+  class FIN neighbour
+  class ADS_CT data
+```
+
+**Data flows:** `flowchart LR` between Products, systems of record and ADS data products, coloured the same way (`product`, `platform`, `neighbour`, `external`, `data`), with systems of record `sor` (`classDef sor fill:#e3f4e1,stroke:#3c8a36,stroke-width:2px`) and a one-line legend.
 
 Keep each diagram readable. If a map exceeds about 40 nodes, split it per Product with consistent IDs and add an overview diagram.
 

@@ -22,7 +22,7 @@ Read any attached material fully before asking questions, and do not ask for any
 Needed: the Domain's purpose, scope, business context, drivers and target-state horizon.
 
 - Write the overview: what the Domain is for and whom it serves, its scope boundary (and neighbouring Domains), its business context, and its drivers with their measurable targets and the target-state horizon.
-- Produce a Mermaid context diagram: the Domain with its Products, and the neighbouring Domains and external parties it works with, from the architect's input only.
+- Produce a C4 System Context diagram (see Diagram conventions): the Domain with its Products, the people and roles it serves, and the neighbouring Domains and external parties it works with, from the architect's input only. Ask for the people and roles, and the external parties, where the input does not say.
 - This section opens the document. It is the Domain's summary: there is no separate executive summary. Write it from the architect's input at intake; if later phases change what it says (for example the Products or the horizon), update it then, and say so at that phase's checkpoint.
 
 **Checkpoint 1.**
@@ -130,7 +130,7 @@ When updating an existing domain specification, also write **9. Changes Since Pr
 - Every `[OPEN-nn]` item is listed in Appendix B, numbers are unique, and everything that depends on one says so.
 
 **Diagrams**
-- Every Mermaid block is syntactically valid, and diagram content matches the corresponding tables exactly.
+- Every Mermaid block is syntactically valid, and diagram content matches the corresponding tables exactly, colours included (change types, TIME dispositions, and node roles in integration and data-flow diagrams, each with its legend). C4 diagrams: `C4Context` first, unique aliases without spaces, every element declared before a `Rel` uses it, balanced `{` `}` around boundaries, and no `classDef` or `style`; the System Context diagram's Products are exactly the Domain's Products.
 
 **Tone**
 - The text reads as an enterprise architect wrote it (see Tone).
