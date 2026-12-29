@@ -13,33 +13,50 @@ Policy & Claims Operations
 
 **Scope boundary (in scope / out of scope)**
 ```
-In scope: the personal lines policy lifecycle from quote to renewal and cancellation, billing and collections, claims from first notice of loss to closure, and recoveries and subrogation, for personal auto and homeowners; the Domain's shared platforms; integrations between its Products.
-Out of scope: commercial lines (Commercial Insurance Domain); distribution and agency management (Distribution Domain); finance and general ledger (Finance Domain); reinsurance; enterprise data platform operations (Enterprise Data Platform team).
+**In scope**
+- The personal lines policy lifecycle from quote to renewal and cancellation, for personal auto and homeowners
+- Billing and collections
+- Claims from first notice of loss to closure
+- Recoveries and subrogation
+- The Domain's shared platforms, and integrations between its Products
+
+**Out of scope**
+- Commercial lines (Commercial Insurance Domain)
+- Distribution and agency management (Distribution Domain)
+- Finance and general ledger (Finance Domain)
+- Reinsurance
+- Enterprise data platform operations (Enterprise Data Platform team)
 ```
 
 **Business drivers, strategic objectives, target-state horizon**
 ```
-D1. Reduce the cost to serve a personal lines policy by 15% by end of 2028.
-D2. Retire all on-premises core platforms in the Domain by 31 December 2028.
-D3. Reduce the time to launch a product change (rates, forms, coverages) from 12 weeks to 4 weeks by end of 2028.
-D4. Improve the Domain's customer Net Promoter Score from +15 to +30 by end of 2028.
-Target-state horizon: 2026–2028.
+| Driver | What needs to change | Measurable target | By when |
+|---|---|---|---|
+| D1 | Reduce the cost to serve a personal lines policy | 15% lower | End of 2028 |
+| D2 | Retire all on-premises core platforms in the Domain | None left on premises | 31 December 2028 |
+| D3 | Reduce the time to launch a product change (rates, forms, coverages) | 12 weeks → 4 weeks | End of 2028 |
+| D4 | Improve the Domain's customer Net Promoter Score | +15 → +30 | End of 2028 |
+
+- Target-state horizon: 2026–2028.
 ```
 
 **Stakeholders**
 ```
-Domain owner: Elena Ruiz, SVP Policy & Claims Operations
-Business sponsor: James Okafor, Chief Operating Officer
-Product owners: Policy Administration — Mark Lin; Billing & Collections — Priya Nair; Claims Management — Sarah Patel; Recoveries & Subrogation — Ahmed Hassan
-Key consumers: customers and brokers, underwriters, claims adjusters, call centre agents, Finance, Actuarial, Model Risk Management
+| Role | Name | Notes |
+|---|---|---|
+| Domain owner | Elena Ruiz, SVP Policy & Claims Operations | Chairs the Domain architecture board |
+| Business sponsor | James Okafor, Chief Operating Officer | |
+| Main consumers | Customers and brokers, underwriters, claims adjusters, call centre agents, Finance, Actuarial, Model Risk Management | |
+
+Product owners are in the Products table.
 ```
 
 **Source material and domain knowledge**
-The full contents of `domain-source-material.md`.
+The full contents of `domain-architect-input.md`: the template's Source material tables, filled in as an architect would. (`domain-source-material.md` holds the same facts as a document.)
 
 **Additional conventions**
 ```
-Product IDs use the PRD-nn references, Domain capability IDs the DCAP-nn references, and platform IDs the PLT-nn references in the source material.
+None beyond the standards the page applies.
 ```
 
 **Document control**

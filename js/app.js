@@ -233,8 +233,10 @@
   // Which kind of specification a document is: "domain", "product" (also the earlier L3 domain specifications) or "".
   function detectType(text) {
     const h1 = ((text || "").match(/^#\s+(.+)$/m) || [])[1] || "";
-    if (/domain architecture specification/i.test(h1)) return "domain";
+    // Earlier specifications: an "L3 domain" is now a Product and an "L4 domain" a Domain, so check those first.
+    if (/\bL4\b/i.test(h1) && /domain architecture specification/i.test(h1)) return "domain";
     if (/product architecture specification|\bL3\b/i.test(h1)) return "product";
+    if (/domain architecture specification/i.test(h1)) return "domain";
     const head = (text || "").slice(0, 3000);
     if (/domain architecture specification/i.test(head) && !/product architecture specification/i.test(head)) return "domain";
     if (/product architecture specification|\bL3\b[^\n]*architecture specification|current state (product area|business capability) map/i.test(head + (text || "").slice(0, 20000))) return "product";
@@ -301,12 +303,14 @@
   }
   function parseIntake(text) {
     text = text.replace(/\r\n?/g, "\n");
+    if (window.SPEC_INTAKE) text = window.SPEC_INTAKE.stripExamples(text);   // the templates' example tables
     const out = { fields: {}, extra: [] };
     const lines = text.split("\n");
     let cur = null, buf = [], inFence = false;
     const flush = () => {
       if (!cur) return;
-      const value = cleanValue(buf.join("\n"));
+      let value = cleanValue(buf.join("\n"));
+      if (window.SPEC_INTAKE && cur.key !== "_meta") value = window.SPEC_INTAKE.stripEmpty(value);   // the templates' blank rows
       if (cur.key === "_meta") {
         value.split("\n").forEach((line) => {
           const m = line.match(/^\s*(?:[-*+]\s*|\|\s*)?\**\s*(version|author|status|reviewers?)\s*\**\s*[:|]\s*(.*?)\s*\|?\s*$/i);
@@ -355,7 +359,7 @@
     keys.forEach((k) => { if (f.elements[k]) { f.elements[k].value = parsed.fields[k]; f.elements[k].classList.remove("invalid"); } });
     state.intake = readForm();
     $("intakeError").hidden = true;
-    save(); updateAutoToggle();
+    save(); updateAutoToggle(); renderReady();
     const labels = { version: "Version", author: "Author", status: "Status", reviewers: "Reviewers" };
     IMPORT_FIELDS.forEach(([, k, label]) => { labels[k] = label; });
     const filled = keys.map((k) => labels[k] || k);
@@ -877,7 +881,8 @@
     };
   }
 
-  $("intakeForm").addEventListener("input", () => { state.intake = readForm(); save(); updateAutoToggle(); renderBaseTags(); });
+  let readyTimer = null;
+  $("intakeForm").addEventListener("input", () => { state.intake = readForm(); save(); updateAutoToggle(); renderBaseTags(); clearTimeout(readyTimer); readyTimer = setTimeout(renderReady, 400); });
   $("intakeForm").addEventListener("submit", (e) => {
     e.preventDefault();
     // Built source material not added to the form (or changed since): ask first. Also tidies empty outline headings.
@@ -895,8 +900,10 @@
     }
     err.hidden = true;
     // (Re)start from Phase 0 with the current context.
-    const files = state.files, baseline = state.baseline, src = state.src;
+    const files = state.files, baseline = state.baseline, src = state.src, workspace = state.workspace, domainContext = state.domainContext;
     state = freshState(); state.intake = o; state.files = files; state.baseline = baseline; state.src = src; state.started = true;
+    if (workspace) state.workspace = workspace;          // where this form came from, and its Domain context
+    if (domainContext) state.domainContext = domainContext;
     state.autoAnswer = $("autoAnswerChk").checked && isUnmodifiedSample(o);
     state.viewing = 0; save();
     if (state.baseline && pendingImages().length && baselineImages.length && live()) {
@@ -925,6 +932,24 @@
     if (extraAdds) L.push("### Architect additions to the baseline, by area (these take precedence over the baseline)\n\n" + extraAdds);
     state.files.forEach((f) => { if (meaningful(f.text)) L.push("### Attached file: " + f.name + "\n```\n" + f.text + "\n```"); });
     return L.join("\n\n");
+  }
+
+  // the Domain's latest specification, from the Domain folder of the shared workspace.
+  // Requests must stay within the hosted page's limit (256 KiB). If the rest of the request is already large, a
+  // shorter Domain context (principles, shared platforms, NFR standards) is sent, or none, and the phase says so.
+  const DOMAIN_BUDGET = 200000;   // characters for the whole request, leaving room for the conversation
+  let domainLevel = "full";
+  function domainContextBlock(rest) {
+    const d = T.key === "product" && state.domainContext;
+    if (!d || !d.text) return "";
+    const size = (rest || 0);
+    let body = d.text; domainLevel = "full";
+    if (size + body.length > DOMAIN_BUDGET && d.core) { body = d.core; domainLevel = "core"; }
+    if (size + body.length > DOMAIN_BUDGET) { domainLevel = "none"; return "<domain_specification_note>The Domain's specification (" + d.folder.replace(/[<>]/g, "") + " v" + (d.version || "") + ") was left out of this request to keep it within size limits. Ask the architect where this section depends on the Domain's principles, platforms or standards.</domain_specification_note>"; }
+    return "<domain_specification source=\"shared workspace\" folder=\"" + d.folder.replace(/"/g, "") + "\" file=\"" + d.file.replace(/"/g, "") + "\" version=\"" + (d.version || "") + "\">\n" +
+      "The latest domain architecture specification of this Product's Domain, from the Domain's folder in the shared workspace. It is supplied material: use it as the Domain context, as the skill says (inherit the Domain's principles, standards and shared platforms as constraints, and treat sibling Products as neighbouring products). Do not specify the Domain or other Products from it. Where it conflicts with the architect's input, ask.\n\n" +
+      (domainLevel === "core" ? "Only the Domain's principles, shared platforms and NFR standards are included here, to keep this request within size limits.\n\n" : "") +
+      body + "\n</domain_specification>";
   }
 
   // ---------- Open items ----------
@@ -1027,10 +1052,227 @@
     })).join("");
   }
 
-  function approvedBlock(upTo) {
+  function approvedBlock(upTo, full) {
     const parts = [];
-    for (let k = 0; k < upTo; k++) if (state.phases[k].approved) parts.push(state.phases[k].approved);
-    return parts.length ? parts.join("\n\n---\n\n") : "(none yet)";
+    for (let k = 0; k < upTo; k++) if (state.phases[k].approved) parts.push(full ? state.phases[k].approved : leanSection(state.phases[k].approved));
+    if (!parts.length) return "(none yet)";
+    const note = !full && parts.some((t) => t.includes(DIAGRAM_NOTE)) ? "Diagrams that only restate a table in the same section are shown as '" + DIAGRAM_NOTE + "', and styling lines are left out of the other diagrams. The tables carry the same content, and the finished document keeps every diagram as approved.\n\n" : "";
+    return note + parts.join("\n\n---\n\n");
+  }
+
+  // ---------- Lean phase requests ----------
+  // Each phase is sent only what it can use, so requests stay small (and faster) without losing information:
+  // the skill's shared rules plus this phase's instructions, and the approved sections without the diagrams that
+  // only restate their tables. Intake and Validation get the whole skill; Validation also gets every diagram,
+  // because it checks them. SPEC_TEST.setLean(false) restores the full requests, for comparison in tests.
+  let LEAN = true;   // tests can turn the lean requests off (SPEC_TEST.setLean) to compare both ways
+  const DIAGRAM_NOTE = "[Diagram: restates the table above]";
+  const STYLE_LINE = /^\s*(classDef|class|style|linkStyle)\s/;
+  const KEEP_KINDS = /^\s*(erDiagram|gantt|sequenceDiagram|stateDiagram|timeline|journey|mindmap|quadrantChart|pie)\b/m;
+  // A flowchart only restates its tables when its edges carry no labels: a PRA map, or a PRA-to-application or
+  // platform-to-product mapping. Integration and data-flow diagrams label their edges (what is exchanged, how),
+  // which a table may not say, so they are kept, without their styling lines. Other kinds are always kept.
+  function diagramOnlyRestates(body) {
+    if (KEEP_KINDS.test(body) || !/^\s*(flowchart|graph)\b/m.test(body)) return false;
+    return !body.split("\n").some((l) => /--\s*"[^"]*"\s*-?->|-->\s*\|[^|]*\||-\.\s*"[^"]*"\s*\.->|-\.->\s*\|[^|]*\||==\s*"[^"]*"\s*==>|==>\s*\|/.test(l) || /--\s+[^-">|][^>]*-->/.test(l));
+  }
+  function leanSection(md) {
+    return md.replace(/```mermaid\n([\s\S]*?)```/g, (m, body) => diagramOnlyRestates(body) ? DIAGRAM_NOTE
+      : "```mermaid\n" + body.split("\n").filter((l) => !STYLE_LINE.test(l)).join("\n") + "```");
+  }
+  // The skill, split at its '## ' sections and, inside Workflow and Updating, at its '### ' sections.
+  function skillFor(p) {
+    if (!LEAN) return SKILL;
+    if (p.id === 0) return intakeSkill();
+    if (p.id === VALID) return validationSkill();
+    const out = [], lines = SKILL.split("\n");
+    let top = "", sub = "", keep = true;
+    const keepSub = (t, h) => {
+      if (t === "Workflow") return new RegExp("^### Phase (0|" + p.id + "):").test(h) || (!!state.baseline && /^### Changes Since Previous Version/.test(h));
+      if (/^Updating an existing specification/.test(t)) return /^### Source material built/.test(h);
+      return true;
+    };
+    for (const l of lines) {
+      if (/^## /.test(l)) { top = l.slice(3).trim(); sub = ""; keep = true; out.push(l); continue; }
+      if (/^### /.test(l)) { sub = l; keep = keepSub(top, l); }
+      else if (!sub && /^Updating an existing specification/.test(top) && !state.baseline) { continue; } // the update rules apply only with a baseline
+      if (keep) out.push(l);
+    }
+    const c4 = (T.c4Phases || []).includes(p.id);
+    let text = out.join("\n").replace(/\n{3,}/g, "\n\n");
+    text = c4 ? text.replace(/<!-- \/?C4 -->\n?/g, "") : text.replace(/<!-- C4 -->[\s\S]*?<!-- \/C4 -->\n?/, "");
+    return "This is the part of the skill that applies to " + p.title + ". The Workflow shows Phase 0 for context and this phase" + (c4 ? "" : "; the C4 diagram conventions are left out because this phase draws no C4 diagram") +
+      (state.baseline ? "" : "; the rules for updating an existing specification are left out because none was supplied") +
+      ". The other phases' instructions are left out: they apply in their own steps. Everything else is the complete skill.\n\n" + text;
+  }
+  // The existing specification: a section whose updated version the architect has already approved is left out
+  // (that version, in <approved_sections>, carries forward everything still valid from it). Sections are matched
+  // by their title; any that can't be matched, Document Control, and every later section stay. Intake and
+  // Validation get the whole existing specification (Validation checks nothing was dropped).
+  const normTitle = (t) => " " + t.toLowerCase().replace(/^[#\s]*(appendix\s+\w+:?)?\s*\d+(\.\d+)*\.?\s*/, "")
+    .replace(/\((pra|l\d)\)/g, "").replace(/\s+/g, " ").replace(/(business )?capability map|product area map/g, "pra map").replace(/executive summary|(product|domain) overview/g, "overview")
+    .replace(/(product|domain) data strategy/g, "data strategy").replace(/non-functional requirements|nfr standards|nfrs/g, "nfr").replace(/l\d domains and capabilities/g, "products and capabilities")
+    .replace(/^shared platforms$/, "shared capabilities and platforms").replace(/^(cross-product )?integrations$/, "cross-product integrations").replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim() + " ";
+  // The existing specification in units: each '## ' section, or, where it has '### ' sub-sections, its opening
+  // text and each sub-section. Each unit is matched to the phase whose section it is.
+  function baselineUnits(text) {
+    const units = [];
+    text.split(/\n(?=## )/).forEach((sec) => {
+      const h = sec.match(/^## (.+)/);
+      if (!h || !/\n### /.test(sec)) { units.push({ head: h ? h[1].trim() : "", level: h ? 2 : 0, text: sec }); return; }
+      const subs = sec.split(/\n(?=### )/);
+      units.push({ head: h[1].trim(), level: 2, text: subs[0], intro: true });
+      subs.slice(1).forEach((t) => units.push({ head: t.match(/^### (.+)/)[1].trim(), level: 3, text: t, parent: h[1].trim() }));
+    });
+    return units;
+  }
+  // Mapping the existing specification's headings to phases: one small request per existing specification (only
+  // headings and their first lines), kept with it. Title matching is the fallback (copy/paste mode, or a heading
+  // the request didn't map).
+  // "m2": maps that list every phase of a mixed section (earlier maps are redone once).
+  const mapKey = () => state.baseline ? "m2:" + state.baseline.name + ":" + baselineText().length : "";
+  async function mapBaseline(signal) {
+    const b = state.baseline;
+    if (!b || !live() || (b.sectionMap && b.sectionMap.key === mapKey())) return;
+    const units = baselineUnits(baselineText()).filter((u) => u.head);
+    if (!units.length) return;
+    const list = units.map((u, n) => (n + 1) + ". " + (u.level === 3 ? u.parent + " › " : "") + u.head + " — " + u.text.replace(/^#+ .*\n/, "").replace(/```[\s\S]*?```/g, "[diagram]").replace(/\s+/g, " ").trim().slice(0, 160)).join("\n");
+    const phases = PHASES.filter((p) => p.id > 0 && p.id !== VALID).map((p) => p.id + ": " + p.heading.replace(/^\d+\.\s*/, "") + " — " + p.needs).join("\n");
+    $("streamText").textContent = "Matching the existing specification's sections to the phases (once)…";
+    let res;
+    try { res = await sample([{ role: "user", content: "An enterprise architect is updating an existing " + T.key + " architecture specification. Match each of its sections below to the phase of the new specification that covers the same content. Old terms map to new ones (business capabilities or L2 capabilities are PRAs; an executive summary is the overview; as-is is current state, to-be is target state). Use 0 for a section that is no phase's content (document control, appendices, glossary, open items, change history). For a section that holds the content of several phases, give a list of those phases, for example [4, 5].\n\nPhases:\n" + phases + "\n\nSections (number. heading — first words):\n" + list +
+      "\n\nReply with ONLY a JSON object mapping each section number to a phase number or a list of phase numbers, for example {\"1\": 0, \"2\": 1, \"3\": [4, 5]}." }], { modelTier: "default", cache: false, hostTools: false, signal }); }
+    catch (e) { if (signal && signal.aborted) throw e; res = { text: "" }; }   // never blocks the phase: titles are matched instead
+    let obj = {}; try { obj = extractJson(res.text || "") || {}; } catch (e) { obj = {}; }
+    const map = {};
+    // Only what the reply actually maps is kept; anything else falls back to title matching.
+    const okPhase = (v) => PHASES.some((p) => p.id === v && v > 0 && v !== VALID);
+    units.forEach((u, n) => { const raw = obj[n + 1] ?? obj[String(n + 1)], key = (u.level === 3 ? u.parent + " › " : "") + u.head;
+      if (Array.isArray(raw)) { const l = [...new Set(raw.map((x) => parseInt(x, 10)).filter(okPhase))].sort((a, z) => a - z); if (l.length === 1) map[key] = l[0]; else if (l.length) map[key] = l; return; }
+      const v = parseInt(raw, 10); if (v === 0) map[key] = 0; else if (okPhase(v)) map[key] = v; });
+    b.sectionMap = { key: mapKey(), map }; save();
+  }
+  // All the phases a unit belongs to (several for a section that mixes phases).
+  function unitPhases(u) {
+    const m = state.baseline && state.baseline.sectionMap && state.baseline.sectionMap.key === mapKey() ? state.baseline.sectionMap.map : null;
+    const key = (u.level === 3 ? u.parent + " › " : "") + u.head;
+    if (m && Array.isArray(m[key])) return m[key];
+    const k = unitPhase(u); return k > 0 ? [k] : [];
+  }
+  function unitPhase(u) {
+    const m = state.baseline && state.baseline.sectionMap && state.baseline.sectionMap.key === mapKey() ? state.baseline.sectionMap.map : null;
+    const key = (u.level === 3 ? u.parent + " › " : "") + u.head;
+    if (m && key in m) return Array.isArray(m[key]) ? -1 : (m[key] || -1);
+    return baselinePhaseOf(u.head);
+  }
+  function baselinePhaseOf(title) {
+    const t = normTitle(title);
+    if (t.trim().length < 3) return -1;
+    const hits = PHASES.filter((p) => p.id > 0 && p.id !== VALID && normTitle(p.heading) === t);
+    return hits.length === 1 ? hits[0].id : -1;
+  }
+  function baselineFor(i) {
+    const full = baselineText();
+    if (!LEAN || i === VALID) return full;
+    // Diagrams that only restate a table in their section are replaced by a note (as in approved sections).
+    const lean = leanSection(full);
+    const text = lean === full ? full : "Diagrams that only restate a table in the same section are shown as '" + DIAGRAM_NOTE + "', and styling lines are left out of the other diagrams; neither holds content the tables don't.\n\n" + lean;
+    if (i === 0) return text;
+    if (i === T.summary) {
+      // The overview is written from the approved sections: only its own section of the existing specification
+      // and Document Control are sent (Validation gets all of it).
+      const units = baselineUnits(text), left = [];
+      const keep = units.filter((u) => !u.head || /^document control/i.test(u.level === 3 ? u.parent : u.head) || unitPhase(u) === i || (u.intro && units.some((v) => v.parent === u.head && unitPhase(v) === i)));
+      units.forEach((u) => { if (!keep.includes(u) && u.head && !u.intro) left.push(u.head); });
+      return keep.map((u) => u.text).join("\n") + (left.length ? "\n\n[Left out of this request: " + left.join("; ") + ". Their updated versions are in <approved_sections>, which the " + PHASES[i].title.replace(/^Phase \d+ — /, "") + " is written from; the Validation phase checks them against the existing specification.]" : "");
+    }
+    const done = (k) => k >= 1 && k < i && state.phases[k].status === "approved" && !!state.phases[k].approved;
+    return baselineUnits(text).map((u) => {
+      const hd = (u.level === 3 ? "### " : "## ") + u.head;
+      const app = appendixKind(u);
+      // Document Control: phases 1–8 don't write it, so only its first table goes (Validation gets all of it).
+      if (u.level === 3 && /^document control/i.test(u.parent || "")) return hd + "\n\n[Left out of this request: Validation writes Document Control and gets all of it.]\n";
+      if (/^document control/i.test(u.head) && u.level === 2 && u.text.length > 2500) {
+        const lines = u.text.split("\n"), out = [];
+        let seenTable = false;
+        for (const l of lines) { if (/^\|/.test(l)) seenTable = true; else if (seenTable && l.trim() && !/^\|/.test(l)) break; out.push(l); if (out.join("\n").length > 2500) break; }
+        return out.join("\n").trim() + "\n\n[The rest of Document Control (revision history, approvals and the like) is left out of this request: Validation writes Document Control and gets all of it.]\n";
+      }
+      if (app === "drop") return hd + "\n\n[Left out of this request: Validation writes this appendix new, and gets the existing specification's version.]\n";
+      if (app === "fails") { const rows = u.text.split("\n").filter((l) => /^\|/.test(l)); const head = rows.slice(0, 2), fails = rows.slice(2).filter((l) => /\|\s*[*_`]*\s*(?:❌|✗|✘|⛔)?\s*(?:fail(?:ed|s|ure)?|not met|non-compliant)\b[^|]*\|/i.test(l) || /\|\s*(?:❌|✗|✘)\s*[^|]*\|/.test(l));
+        return hd + "\n\n" + (fails.length ? "Only the checks that failed in the existing specification (the passes are left out of this request):\n\n" + head.concat(fails).join("\n") : "[No failed checks in the existing specification's validation results; the passes are left out of this request.]") + "\n"; }
+      const ks = unitPhases(u);
+      // A section for later phases only: each later phase gets it in full in its own step.
+      if (u.head && ks.length && ks.every((k) => k > i && k !== VALID) && !(u.intro && u.text.replace(/^## .*\n/, "").trim().length < 400))
+        return hd + "\n\n[Left out of this request: it belongs to " + ks.map((k) => PHASES[k].title).join(" and ") + ", which get" + (ks.length > 1 ? "" : "s") + " it in full.]\n";
+      if (!u.head || u.intro && u.text.replace(/^## .*\n/, "").trim().length < 400 || !ks.length || !ks.every(done)) return u.text;
+      return hd + "\n\n[Left out of this request: its updated version, approved in " + ks.map((k) => PHASES[k].title).join(" and ") + ", is in <approved_sections>. The Validation phase checks it against this section.]\n";
+    }).join("\n");
+  }
+  // Appendices of the existing specification in phases 1–8: the glossary and the change history are rewritten by
+  // Validation (which gets them); of the validation results only the failed checks matter; open items stay.
+  function appendixKind(u) {
+    const h = (u.level === 3 ? u.parent + " " : "") + u.head;
+    if (/glossary|changes since previous version|change history|revision history|version history|change log/i.test(h) && !/document control/i.test(h)) return "drop";
+    if (/validation results/i.test(h)) return "fails";
+    return "";
+  }
+  // Fallback only: the existing specification's sections for later phases (each is sent in full in its own phase).
+  function dropLaterBaseline(content, i) {
+    const a = content.indexOf("<baseline_specification file="), z = content.indexOf("</baseline_specification>", a);
+    if (a < 0 || z < a) return { content, left: [] };
+    const open = content.indexOf(">", a) + 1, inner = content.slice(open, z), left = [];
+    const out = baselineUnits(inner.replace(/^\n/, "")).map((u) => {
+      const ks = unitPhases(u);
+      if (!u.head || !ks.length || ks.some((k) => k <= i || k === VALID) || /\[Left out of this request/.test(u.text)) return u.text;
+      left.push(u.head);
+      return (u.level === 3 ? "### " : "## ") + u.head + "\n\n[Left out of this request to keep it within size limits: it belongs to " + ks.map((k) => PHASES[k].title).join(" and ") + ", which get" + (ks.length > 1 ? "" : "s") + " it in full.]\n";
+    }).join("\n");
+    return { content: content.slice(0, open) + "\n" + out + content.slice(z), left };
+  }
+  // Intake gets the shared rules and its own instructions: not the other phases' instructions, the diagram
+  // conventions (it draws none), section 9's rules or the "Baseline draft" instructions (a separate task).
+  function intakeSkill() {
+    const out = []; let top = "", drop = false;
+    for (const l of SKILL.split("\n")) {
+      if (/^## /.test(l)) { top = l; drop = /^## Diagram conventions/.test(l); }
+      else if (/^### /.test(l)) drop = /^## Diagram conventions/.test(top) || (/^## Workflow/.test(top) && !/^### Phase 0:/.test(l)) || /^### Baseline draft/.test(l);
+      if (!drop) out.push(l);
+    }
+    return "This is the part of the skill that applies to " + PHASES[0].title + ". Left out because Intake doesn't use them: the other phases' instructions (they apply in their own steps), the diagram conventions, the rules for section 9 and the 'Baseline draft' instructions. Everything else is the complete skill.\n\n" + out.join("\n").replace(/<!-- \/?C4 -->\n?/g, "").replace(/\n{3,}/g, "\n\n");
+  }
+  // Validation gets the whole skill except the Intake instructions and the "Baseline draft" instructions (a
+  // separate task), and, once section 9's comparison was done in its own step, the rules for updating.
+  function validationSkill() {
+    const pre = !!state.phases[VALID].changeLog, out = [];
+    let top = "", drop = false;
+    for (const l of SKILL.split("\n")) {
+      if (/^## /.test(l)) { top = l; drop = pre && /^## Updating an existing specification/.test(l); if (drop) continue; }
+      else if (/^### /.test(l)) drop = /^### (Phase 0:|Baseline draft)/.test(l) || (pre && /^## Updating an existing specification/.test(top) && !/^### Source material built/.test(l));
+      if (!drop) out.push(l);
+    }
+    // The C4 rules stay; their two example diagrams go (Validation checks against the rules).
+    const text = out.join("\n").replace(/<!-- C4 -->[\s\S]*?<!-- \/C4 -->/, (blk) => blk.replace(/For example:\n\n```mermaid\nC4\w+[\s\S]*?```\n?/g, "").replace(/<!-- \/?C4 -->\n?/g, ""));
+    return "This is the skill for " + PHASES[VALID].title + ". Left out because this phase doesn't use them: the Intake instructions, the 'Baseline draft' instructions and the example C4 diagrams (their rules are kept)" +
+      (pre ? ", and the rules for updating an existing specification (the comparison with it was done in a separate step, given below)" : "") + ". Everything else is the complete skill.\n\n" + text;
+  }
+  // Earlier rounds of this phase: their questions stay (the architect's answers refer to them), but their drafts
+  // are replaced by a note, because each new draft supersedes the last. The latest draft is always sent in full,
+  // and the page still shows every draft.
+  function leanTurns(turns, i) {
+    if (!LEAN) return turns;
+    let last = -1; turns.forEach((t, k) => { if (t.role === "assistant") last = k; });
+    return turns.map((t, k) => {
+      if (t.role === "assistant" && k === last && i === VALID) {
+        // Validation's latest reply: Appendix C (the results being answered) stays; the glossary and the open items
+        // list are rebuilt from the approved sections every round.
+        return { role: "assistant", content: String(t.content).replace(/(## Appendix (A|B)[^\n]*\n)[\s\S]*?(?=\n## |$)/g, "$1\n[Left out of this request: rebuilt from the approved sections in this round.]\n") };
+      }
+      if (t.role === "assistant" && k === last) { const si = String(t.content).indexOf("===SECTION==="); return si < 0 ? t : { role: "assistant", content: t.content.slice(0, si + 13) + leanSection(t.content.slice(si + 13)) }; }
+      if (t.role !== "assistant") return t;
+      const si = String(t.content).indexOf("===SECTION===");
+      return si < 0 ? t : { role: "assistant", content: t.content.slice(0, si + 13) + "\n[Earlier draft left out: the latest draft, further below, supersedes it.]" };
+    });
   }
 
   // The baseline's version: as it was before the form proposed the next one, else from its Document Control.
@@ -1063,6 +1305,7 @@
       "Put diagrams in ```mermaid fenced blocks that follow the skill's diagram conventions and are syntactically valid.",
       "If tools are available to you (for example MCP tools for Knowledge OS, AppInfo or the enterprise NFR standards), use them as the skill requires: where the skill makes a tool the first source (Knowledge OS for current-state application data and data classification, Knowledge OS and then the AppInfo lookup for application IDs, the enterprise NFR standards for NFRs), use the tool first; otherwise use tools to look up what the architect has not supplied. Cite the tool as the source. Never call a tool to change or create anything. If no suitable tool is available, ask the architect. If a tool returns an error or does not respond within 2 minutes, do not call it again in this step: fall back to the architect's input for that data and note in the section that the tool was unavailable; where the architect's input does not provide the data, reply with STATUS: NEEDS_INPUT and ask for it rather than assuming.",
       extra,
+      state.baseline && p.id === VALID && state.phases[VALID].changeLog ? "UPDATE MODE: the architect supplied an existing specification. It was compared with the approved sections in a separate step; section 9, Changes Since Previous Version, is written by the tool from that comparison and added before the appendices. Do not write section 9: SECTION starts with '## Appendix A: Glossary'. Use <changes_since_previous_version> for the update-mode checks." :
       state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently. The baseline may be incomplete" + (state.baseline.converted ? ", and here it was converted to text from a " + state.baseline.converted.kind + ": layout, diagrams, images and charts were not read" : "") + ". Use only what it actually states. Where it is missing, vague, ambiguous or contradictory for anything this phase needs, or where something is only referenced in a diagram, ask the architect (NEEDS_INPUT); never infer from slide or page titles alone, layout, or content you cannot see. [DIAGRAM …] blocks were rebuilt from the baseline's diagrams: use them as baseline content, cite the slide or page, and ask the architect to confirm anything read from an image or any unlabelled connection before relying on it. [Diagram only …] means a diagram could not be read. Draw this specification's own diagrams from its tables, not by copying the baseline's." + (baselineOpenCount() ? " The baseline marks unfinished information as [OPEN-nn: …] (or [TBC: …] in older specifications): treat each as an open item, ask about the ones that belong to this phase first, and keep their numbers (a [TBC] item gets the next free number)." : "") +
         (/\|\s*\**fail\**\s*\|/i.test(state.baseline.text) && p.id >= 1 && p.id <= LAST_OPEN ? " The baseline's validation appendix records findings marked Fail: corrections that were left for later. Where one concerns this section, propose the recorded correction and ask the architect to confirm it (NEEDS_INPUT), then apply it." : "") + (state.baseline.prefill && state.baseline.prefill.drivers != null ? " The Business drivers field was filled from the baseline and then edited by the architect: a baseline driver that is no longer in it was deleted on purpose, so record it as Retired in the change log without asking." : "") + (p.id === VALID ? " " + T.changeLog.rule(baselineVersion(), state.intake.version) : "") : "",
       AI && AI.info() && live() ? "APPINFO: the architect uploaded their AppInfo spreadsheet (" + AI.info().rows.toLocaleString() + " applications). Use the appinfo_lookup tool for every application whose App ID you need and that Knowledge OS did not provide, by name or by any ID you have, following the skill's Application IDs standard. It returns app_id already chosen by the rule; when app_id is null the application has no official ID, so ask the architect for it; when several rows match, ask which one is meant." : "",
@@ -1071,23 +1314,412 @@
     ].join("\n");
   }
 
+  const enc = new TextEncoder();
+  let baseParts = {};
   function buildBase(i) {
     const p = PHASES[i];
-    return [
-      "You are running the skill below inside a web tool used by an enterprise architect. Follow it exactly, especially the core rules: never assume, separate facts from proposals, and stop to ask when information is missing.",
-      "<skill>\n" + SKILL + "\n</skill>",
-      phaseRules(p),
-      "<architect_context>\n" + contextBlock() + "\n</architect_context>",
-      state.baseline ? "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\"" + (state.baseline.converted ? " format=\"" + state.baseline.converted.kind + " converted to text\"" : "") + ">\n" + baselineText() + "\n</baseline_specification>" : "",
-      state.baseline && state.baseline.coverage && i === 0 ? "<baseline_coverage analyzed=\"" + (state.baseline.coverageAt || "") + "\">\nThe architect already reviewed this analysis of the baseline's coverage. In the intake summary, show it as the Baseline coverage table (updated for the architect's additions) instead of analysing the baseline again.\n\n" + coverageTable() + "\n</baseline_coverage>" : "",
-      "<approved_sections>\n" + approvedBlock(i) + "\n</approved_sections>",
-      "Begin " + p.title + " now.",
-    ].join("\n\n");
+    const named = [
+      ["", "You are running the skill below inside a web tool used by an enterprise architect. Follow it exactly, especially the core rules: never assume, separate facts from proposals, and stop to ask when information is missing."],
+      ["skill", "<skill>\n" + skillFor(p) + "\n</skill>"],
+      ["instructions", phaseRules(p)],
+      ["Source material and form", "<architect_context>\n" + (LEAN && i === T.summary ? formBlock() + "\n\n(The Source material is left out of this request: the " + PHASES[i].title.replace(/^Phase \d+ — /, "") + " is written only from the approved sections and introduces no new facts.)" : contextBlock()) + "\n</architect_context>"],
+      ["", "\u0000DOMAIN\u0000"],
+      ["change log", i === VALID && state.phases[i].changeLog ? changeLogBlock(state.phases[i].changeLog) : ""],
+      ["existing specification", state.baseline && !(i === VALID && state.phases[i].changeLog) ? "<baseline_specification file=\"" + state.baseline.name.replace(/"/g, "") + "\"" + (state.baseline.converted ? " format=\"" + state.baseline.converted.kind + " converted to text\"" : "") + ">\n" + baselineFor(i) + "\n</baseline_specification>" : ""],
+      ["existing specification", state.baseline && state.baseline.coverage && i === 0 ? "<baseline_coverage analyzed=\"" + (state.baseline.coverageAt || "") + "\">\nThe architect already reviewed this analysis of the baseline's coverage. In the intake summary, show it as the Baseline coverage table (updated for the architect's additions) instead of analysing the baseline again.\n\n" + coverageTable() + "\n</baseline_coverage>" : ""],
+      ["approved sections", "<approved_sections>\n" + (i === VALID && state.phases[i].diagramChecks ? approvedNoDiagrams() : approvedBlock(i, !LEAN || i === VALID)) + "\n</approved_sections>"],
+      ["diagram checks", i === VALID && state.phases[i].diagramChecks ? diagramChecksBlock(state.phases[i].diagramChecks) : ""],
+      ["", "Begin " + p.title + " now."],
+    ];
+    const base = named.map((x) => x[1]).join("\n\n");
+    // the Domain context goes where the placeholder is, sized to what the rest leaves room for.
+    const rest = base.length - "\u0000DOMAIN\u0000".length;
+    const dc = domainContextBlock(rest);
+    baseParts = {};
+    named.concat([["Domain context", dc || ""]]).forEach(([n, t]) => { if (n) baseParts[n] = (baseParts[n] || 0) + enc.encode(t).length; });
+    return dc ? base.replace("\u0000DOMAIN\u0000", dc) : base.replace("\n\n\u0000DOMAIN\u0000", "");
   }
 
   function messagesFor(i) {
     const ph = state.phases[i];
-    return [{ role: "user", content: ph.base }].concat(ph.turns);
+    // Built fresh for every request, so a phase started before a change to the page still gets the current rules.
+    ph.base = buildBase(i);
+    return [{ role: "user", content: ph.base }].concat(leanTurns(ph.turns, i));
+  }
+
+  // keep a phase request within the hosted page's limit (256 KiB of text per request; a little is kept spare).
+  // Large phases (Data Strategy carries both application landscapes) and several rounds of questions could pass it.
+  // In order, until it fits: earlier drafts of this section (your answers are always kept), diagrams in the
+  // approved sections and in the existing specification (their tables say the same), and the Domain context.
+  // Up to 250 KiB of text per request. If the hosted page still rejects a request as too large (it may count a
+  // request differently), the page retries once at 232 KiB and keeps that limit for the session.
+  // 254 KiB, stepping down to 244 and then 232 KiB if the hosted page rejects a request as too large.
+  let REQUEST_LIMIT = 254 * 1024, retriedTight = false;
+  const LIMIT_STEPS = [244 * 1024, 232 * 1024];
+  const bytesOf = (msgs) => msgs.reduce((n, m) => n + enc.encode(String(m.content)).length, 0);
+  const NO_DIAGRAM = "[Diagram left out to keep this request within size limits: the tables say the same.]";
+  // The real block: "<tag>" or "<tag attr…>" at the start of a line (notes and instructions mention the tag too).
+  function stripDiagrams(text, tag) {
+    const re = new RegExp("(\\n<" + tag + "(?: [^>]*)?>\\n)([\\s\\S]*?)(</" + tag + ">)");
+    return text.replace(re, (m, a, body, b) => a + body.replace(/```mermaid[\s\S]*?```/g, NO_DIAGRAM) + b);
+  }
+  function trimSourceTopics(text, i) {
+    const left = [];
+    const parts = text.split(/\n(?=## )/);
+    const out = parts.map((sec) => {
+      const h = sec.match(/^## (.+)/);
+      if (!h) return sec;
+      const t = (T.topics || []).find((x) => x.title.toLowerCase() === h[1].trim().toLowerCase());
+      if (!t || t.phase < 1 || t.phase >= i || state.phases[t.phase].status !== "approved") return sec;
+      const body = sec.slice(h[0].length).trim();
+      if (!body) return sec;
+      left.push(t.title);
+      return "## " + h[1].trim() + "\n\n[Left out to keep this request within size limits: what this topic says is in the approved " + PHASES[t.phase].title.replace(/^Phase \d+ — /, "") + " section.]";
+    });
+    return { text: out.join("\n"), left };
+  }
+  // ---------- Validation in two steps (update mode, when one request would be too big) ----------
+  // Step 1 compares the existing specification with the approved sections and writes section 9 plus findings on
+  // carried-forward content. It is sent the existing specification in full apart from diagrams that only restate
+  // a table, the approved sections in the same form (changes show in tables and text), and the skill's rules for
+  // updating and for section 9. Step 2 is the usual Validation request, with step 1's result instead of the
+  // existing specification. The result is kept for this Validation run (answers to its questions reuse it); it
+  // is prepared again whenever Validation starts again.
+  function skillParts(tops, subs) {
+    const out = []; let keep = false, inSub = false;
+    for (const l of SKILL.split("\n")) {
+      if (/^## /.test(l)) { keep = tops.some((t) => l.startsWith("## " + t)); inSub = false; }
+      else if (/^### /.test(l)) { inSub = true; keep = subs.some((t) => l.startsWith("### " + t)) || (keep && !/^### (Source material|Baseline draft|Phase )/.test(l) && !subs.length); }
+      if (keep) out.push(l);
+    }
+    return out.join("\n");
+  }
+  // The existing specification and the approved sections, paired by section (matched by title, as above).
+  // A baseline section with no match goes with the two approved sections it shares most IDs and terms with
+  // (Validation then checks any "dropped" finding against every approved section). Document Control and the
+  // appendices are left out: Validation writes them new.
+  function changeUnits() { return changeUnitsFor(PHASES.filter((p) => p.id !== 0 && p.id !== VALID && state.phases[p.id].approved).map((p) => p.id), true); }
+  function changeUnitsFor(ids, withUnmatched) {
+    const secs = baselineUnits(baselineText()).filter((u) => u.head && !(u.intro && u.text.replace(/^## .*\n/, "").trim().length < 400) && !/^(document control|appendix)/i.test(u.level === 3 ? u.parent : u.head));
+    const units = [], used = new Set();
+    for (const p of PHASES) {
+      if (p.id === 0 || p.id === VALID || !state.phases[p.id].approved) continue;
+      const old = secs.filter((u) => unitPhase(u) === p.id);
+      if (!ids.includes(p.id)) { old.forEach((u) => used.add(u)); continue; }
+      old.forEach((u) => used.add(u));
+      units.push({ phase: p.id, heading: p.heading, old: old.map((u) => leanSection(u.text)).join("\n\n"), now: leanSection(state.phases[p.id].approved) });
+    }
+    const words = (t) => new Set((t.toLowerCase().match(/[a-z]+-?\d+|[a-z]{5,}/g) || []));
+    const approved = PHASES.filter((p) => p.id > 0 && p.id !== VALID && state.phases[p.id].approved);
+    if (withUnmatched) secs.filter((u) => !used.has(u)).forEach((su) => {
+      const t = su.text, w = words(t);
+      const listed = unitPhases(su).filter((k) => state.phases[k].approved).map((k) => PHASES[k]);   // a section that mixes phases
+      const best = listed.length > 1 ? listed : approved.map((p) => { const a = words(state.phases[p.id].approved); let n = 0; w.forEach((x) => { if (a.has(x)) n++; }); return { p, n }; })
+        .sort((a, z) => z.n - a.n).slice(0, 2).filter((x) => x.n > 0).map((x) => x.p);
+      units.push({ heading: (su.level === 3 ? su.parent + " › " : "") + su.head + (unitPhases(su).length > 1 ? " (covers " + unitPhases(su).map((k) => PHASES[k].heading).join(" and ") + ")" : " (no section of that name in the new version)"), old: leanSection(t),
+        now: best.length ? best.map((p) => leanSection(state.phases[p.id].approved)).join("\n\n---\n\n") : "(No approved section shares its content.)", unmatched: true });
+    });
+    return units;
+  }
+  function changeLogRules() {
+    return skillParts(["Core rules", "Enterprise architecture standards", "Domain, Product and Product Area hierarchy", "Updating an existing specification", "Tone"], []) + "\n\n" +
+      skillParts([], ["Changes Since Previous Version"]);
+  }
+  function changeLogMessages(units) {
+    const v = [baselineVersion() || "the baseline's version", state.intake.version || "this specification's version"];
+    const pairs = units.map((u, k) => "<pair section=\"" + u.heading.replace(/"/g, "") + "\">\n<baseline_part>\n" + (u.old || "(No corresponding section in the existing specification.)") + "\n</baseline_part>\n<new_part>\n" + u.now + "\n</new_part>\n</pair>").join("\n\n");
+    const base = [
+      "You are preparing one part of the Validation phase of the " + T.skillName + " skill, inside a web tool used by an enterprise architect: the rows of section 9, Changes Since Previous Version, for the sections given here. Other steps cover the other sections and the other checks; do only this part.",
+      "<skill_rules>\n" + changeLogRules() + "\n</skill_rules>",
+      "<architect_form>\n" + formBlock() + "\n</architect_form>",
+      "Each pair below holds a section of the existing specification (version " + v[0] + ", in <baseline_part>) and the same section of the new version (" + v[1] + ", approved by the architect, in <new_part>). Diagrams that only restate a table are shown as '" + DIAGRAM_NOTE + "', and styling lines are left out of the others; neither holds content the tables don't.",
+      pairs,
+      "TASK: for each pair, list every change from the baseline part to the new part, including term and ID conversions, as rows of this table: Previous version | New version | Section | Change (Added / Updated / Removed) | Description | Source (architect, MCP tool name, or standards alignment). Use " + v[0] + " and " + v[1] + " as the versions. Then give the same changes shortened for section 9: at most one row per section and change type (Added, Updated, Removed), combining every change of that type in that section into one row whose Description names each item affected, briefly, with its ID where it has one; drop nothing. Then list every piece of baseline content that the new part dropped without it being a recorded change, and every baseline ID that changed, each with its section; write None if there are none. Never assume: where something can't be decided from the material, say so in the findings.",
+      "Reply in EXACTLY this format, with nothing before the first marker:\n===ROWS===\n<every change: table rows only, one per line, starting with '|', no header row>\n===SHORT===\n<the shortened rows for section 9, same columns, no header row>\n===CARRY_FORWARD===\n<findings, one per line, or None>",
+    ].join("\n\n");
+    return [{ role: "user", content: base }];
+  }
+  // The form only (no Source material): enough to name sources; the approved sections cite their own sources.
+  function formBlock() { return contextBlock().split("\n### " + T.sourcesLabel + "\n")[0]; }
+  // Pairs are packed into as few requests as fit, sent at the same time.
+  function changeLogBatches(units) {
+    units = units || changeUnits(); const groups = [];
+    let cur = [];
+    for (const u of units) {
+      if (bytesOf(changeLogMessages([u])) > REQUEST_LIMIT) {
+        const e = new Error("The " + u.heading + " section and its earlier version are too large together for one request (" + Math.round(bytesOf(changeLogMessages([u])) / 1024) + " KiB, over the 256 KiB limit). Run this specification in the VS Code extension.");
+        e.code = "too_large"; throw e;
+      }
+      if (cur.length && bytesOf(changeLogMessages(cur.concat([u]))) > REQUEST_LIMIT * 0.7) { groups.push(cur); cur = []; }
+      cur.push(u);
+    }
+    if (cur.length) groups.push(cur);
+    return groups;
+  }
+  const tableRows = (t) => t.split("\n").map((l) => l.trim()).filter((l) => /^\|/.test(l) && !/^\|\s*-{3}/.test(l) && !/^\|\s*Previous version\s*\|/i.test(l));
+  async function compareUnits(units, signal) {
+    const res = await sample(changeLogMessages(units), { modelTier: "complex", cache: false, hostTools: false, signal });
+    const t = res.text || "", a = t.indexOf("===ROWS==="), m = t.indexOf("===SHORT==="), b = t.indexOf("===CARRY_FORWARD===");
+    if (a < 0 || b < a) throw new Error("The step that compares the existing specification with the approved sections did not come back in the expected format. Retry to run it again.");
+    const rows = tableRows(t.slice(a + 10, m > a && m < b ? m : b));
+    const short = m > a && m < b ? tableRows(t.slice(m + 11, b)) : [];
+    return { rows, short: short.length ? short : rows, findings: t.slice(b + 19).split("\n").map((l) => l.trim()).filter((l) => l && !/^none\.?$/i.test(l)) };
+  }
+  // Each approved section is compared in the background as soon as it's approved (update mode); Validation then
+  // only compares what's missing or changed. Results are kept with the existing specification, keyed by the
+  // approved text, so a reopened and changed section is compared again.
+  const strHash = (t) => { let h = 5381; for (let k = 0; k < t.length; k++) h = ((h << 5) + h + t.charCodeAt(k)) | 0; return (h >>> 0).toString(36) + ":" + t.length; };
+  const cmpKey = (id) => strHash(state.phases[id].approved || "") + "|" + mapKey() + "|" + (baselineVersion() || "") + "|" + (state.intake.version || "");
+  const inflight = {};
+  function compareSoon(id) {
+    if (!state.baseline || !LEAN || mode !== "live" || id === 0 || id === VALID || inflight[id]) return;
+    const key = cmpKey(id), units = changeUnitsFor([id], false);
+    if (state.baseline.cmp && state.baseline.cmp[id] && state.baseline.cmp[id].key === key) return;   // already compared
+    if (!units.length || bytesOf(changeLogMessages(units)) > REQUEST_LIMIT) return;
+    inflight[id] = (async () => {
+      try { await mapBaseline(); const r = await compareUnits(changeUnitsFor([id], false), null);
+        if (state.phases[id].status === "approved" && cmpKey(id) === key) { state.baseline.cmp = state.baseline.cmp || {}; state.baseline.cmp[id] = Object.assign({ key }, r); save(); } }
+      catch (e) { /* Validation compares it instead */ }
+      finally { delete inflight[id]; }
+    })();
+  }
+  async function prepareChangeLog(signal) {
+    const ids = PHASES.filter((p) => p.id !== 0 && p.id !== VALID && state.phases[p.id].approved).map((p) => p.id);
+    for (const id of ids) if (inflight[id]) await inflight[id];   // a background comparison still running
+    const cache = (state.baseline && state.baseline.cmp) || {};
+    const reuse = ids.filter((id) => cache[id] && cache[id].key === cmpKey(id)), todo = ids.filter((id) => !reuse.includes(id));
+    // Unmatched baseline sections need every approved section to be known, so they're always compared here.
+    const units = changeUnitsFor(todo, true);
+    const groups = units.length ? changeLogBatches(units) : [];
+    let done = 0;
+    $("streamText").textContent = reuse.length ? reuse.length + " section" + (reuse.length > 1 ? "s were" : " was") + " already compared in the background." : "";
+    const results = await Promise.all(groups.map(async (g) => {
+      const r = await compareUnits(g, signal);
+      done++; $("streamText").textContent = (reuse.length ? reuse.length + " compared earlier; " : "") + "compared " + done + " of " + groups.length + " group" + (groups.length > 1 ? "s" : "") + " now.";
+      if (g.length === 1 && g[0].phase != null) { state.baseline.cmp = state.baseline.cmp || {}; state.baseline.cmp[g[0].phase] = Object.assign({ key: cmpKey(g[0].phase) }, r); }
+      return r;
+    }));
+    const all = reuse.map((id) => cache[id]).concat(results);
+    return { rows: all.flatMap((r) => r.short), allRows: all.flatMap((r) => r.rows), findings: all.flatMap((r) => r.findings), summary: null, condensed: 2,
+      requests: groups.length, reused: reuse.length, at: localDate() };
+  }
+  // The summary of changes, written from the short rows while Validation runs.
+  async function writeSummary(rows, signal) {
+    const res = await sample([{ role: "user", content: "Write a short summary of the most significant changes from version " + (baselineVersion() || "the previous version") + " to version " + (state.intake.version || "the new version") + " of a " + T.key + " architecture specification, from these change rows (Previous version | New version | Section | Change | Description | Source):\n\n" + rows.join("\n") +
+      "\n\nWrite 2 to 5 sentences of plain prose, formal and declarative, in the third person, using only what these rows say. No heading, no list, no table." }], { modelTier: "default", cache: false, hostTools: false, signal });
+    return (res.text || "").trim();
+  }
+
+  // Condense the comparison's rows (like changes in a section become one row that names every item) and write
+  // the summary. One small request over the rows; nothing is dropped.
+  async function condenseChanges(rows, signal) {
+    $("streamText").textContent = "Condensing the changes and writing their summary…";
+    const res = await sample([{ role: "user", content: "These are the changes from version " + (baselineVersion() || "the previous version") + " to version " + (state.intake.version || "the new version") + " of a " + T.key + " architecture specification, one per row (Previous version | New version | Section | Change | Description | Source):\n\n" + rows.join("\n") +
+      "\n\nTASK 1: shorten these rows for section 9, Changes Since Previous Version: at most one row per section and change type (Added, Updated, Removed). Combine every change of that type in that section into one row whose Description names each item affected, briefly, with its ID where it has one (for example 'PRA IDs CAP-01 to CAP-09 converted to PRA-01 to PRA-09; APP04 Smart Communications added'). Drop nothing: every change above must be named in a row. Keep the same columns and versions; where combined changes have different sources, name each source." +
+      "\nTASK 2: write a short summary of the most significant changes, in 2 to 5 sentences of plain prose, formal and declarative, in the third person, using only what the rows say." +
+      "\n\nReply in EXACTLY this format, with nothing before the first marker:\n===ROWS===\n<the condensed rows, one per line, starting with '|', no header row>\n===SUMMARY===\n<the summary>" }],
+      { modelTier: "complex", cache: false, hostTools: false, signal });
+    const t = res.text || "", a = t.indexOf("===ROWS==="), b = t.indexOf("===SUMMARY===");
+    if (a < 0 || b < a) throw new Error("Condensing the changes for section 9 did not come back in the expected format. Retry to run it again.");
+    const out = t.slice(a + 10, b).split("\n").map((l) => l.trim()).filter((l) => /^\|/.test(l) && !/^\|\s*-{3}/.test(l));
+    return { rows: out.length ? out : rows, summary: t.slice(b + 13).trim() };
+  }
+
+  function changeLogBlock(c) {
+    const removed = c.rows.filter((r) => /^\|[^|]*\|[^|]*\|[^|]*\|\s*removed\s*\|/i.test(r));
+    return "<changes_since_previous_version prepared=\"in a separate step that compared each section of the existing specification (" + state.baseline.name.replace(/[<>"]/g, "") + ") with the same approved section\">\n" +
+      "The existing specification is not in this request: together with the approved sections it was too large. A separate step compared it with the approved sections, section by section, and found " + (c.allRows || c.rows).length + " changes; the tool writes them into section 9 (like changes combined). For the update-mode checks (every change recorded in section 9, no baseline content dropped without being recorded, carried-forward IDs kept), use the findings below: each one is a Fail unless the approved sections show the content elsewhere. For each change marked Removed below, check the approved sections: if its content moved to another section, add a Fail row to Appendix C saying so, with the section it moved to and that it should be recorded as Updated there. Do not try to re-derive the baseline.\n\n" +
+      "Findings on carried-forward content:\n" + (c.findings.length ? c.findings.map((f) => "- " + f).join("\n") : "None") +
+      "\n\nChanges marked Removed:\n" + (removed.length ? "| Previous version | New version | Section | Change | Description | Source |\n|---|---|---|---|---|---|\n" + removed.join("\n") : "None") + "\n</changes_since_previous_version>";
+  }
+  // Section 9, written by the page from the comparison's rows, in document order, and the summary.
+  function section9(c) {
+    const rows = inDocOrder(c.rows);
+    const all = c.allRows || c.rows;
+    return "## " + T.changeLog.heading + "\n\n**Previous version:** " + (baselineVersion() || "[not known]") + " · **New version:** " + (state.intake.version || "[not known]") + "\n\n" +
+      "| Previous version | New version | Section | Change | Description | Source |\n|---|---|---|---|---|---|\n" + rows.join("\n") + "\n\n" +
+      (all.length > rows.length ? "The full change log, one row per change (" + all.length + " changes), is kept in `" + changeLogFileName() + "`.\n\n" : "") + (c.summary || "");
+  }
+  function inDocOrder(rows) {
+    const order = (T.docOrder || []).map((k) => PHASES[k].heading.replace(/^\d+\.\s*/, "").toLowerCase());
+    const pos = (r) => { const sec = (r.split("|")[3] || "").replace(/^\s*\d+\.\s*/, "").trim().toLowerCase(); const k = order.findIndex((h) => sec.startsWith(h) || h.startsWith(sec)); return k < 0 ? order.length : k; };
+    return rows.map((r, k) => ({ r, k, p: pos(r) })).sort((a, z) => a.p - z.p || a.k - z.k).map((x) => x.r);
+  }
+  // The full change log, one row per change, kept next to the specification.
+  function changeLogFileName() { return (state.intake.domainName || T.key).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + (T.key === "domain" ? "domain-" : "") + "changes-v" + ((state.intake.version || "").trim() || "draft") + ".md"; }
+  function changeLogFile() {
+    const c = state.phases[VALID] && state.phases[VALID].changeLog;
+    if (!c || !state.phases[VALID].approved) return null;
+    const all = inDocOrder(c.allRows || c.rows);
+    return { name: changeLogFileName(), text: "# " + (state.intake.domainName || "") + ": full change log\n\n**Previous version:** " + (baselineVersion() || "[not known]") + " · **New version:** " + (state.intake.version || "[not known]") + "\n\n" +
+      "Every change from the previous version, one row per change, found by comparing each section of " + state.baseline.name + " with the approved sections. Section 9 of the specification summarises them.\n\n" +
+      "| Previous version | New version | Section | Change | Description | Source |\n|---|---|---|---|---|---|\n" + all.join("\n") + "\n" };
+  }
+
+
+  // ---------- Diagram checks in their own step (Validation, when one request would be too big) ----------
+  // Each approved section with diagrams is checked on its own: the section in full (diagrams and their tables),
+  // and, where its diagrams use IDs its own text doesn't define (for example an overview diagram), the tables of
+  // the sections that define them. Validation then gets the results instead of the diagrams.
+  const FENCE = /```mermaid\n[\s\S]*?```/g;
+  const ID_RE = /\b(PRA|PRD|DCAP|PLT|DP|INT|AI|NFR)-\d+\b|\bAPP\d+\b/g;
+  const noDiagrams = (md) => { let n = 0; return md.replace(FENCE, () => "[Diagram " + (++n) + " of this section: checked in a separate step, see <diagram_checks>]"); };
+  function approvedNoDiagrams() {
+    const parts = [];
+    for (let k = 0; k < VALID; k++) if (state.phases[k].approved) parts.push(noDiagrams(state.phases[k].approved));
+    return "The diagrams of these sections were checked in a separate step, each with its section's tables; see <diagram_checks>. The finished document keeps every diagram as approved.\n\n" + parts.join("\n\n---\n\n");
+  }
+  function diagramUnits() {
+    const ph = PHASES.filter((p) => p.id > 0 && p.id !== VALID && state.phases[p.id].approved);
+    return ph.filter((p) => state.phases[p.id].approved.includes("```mermaid")).map((p) => {
+      const md = state.phases[p.id].approved, text = md.replace(FENCE, "");
+      const used = new Set((md.match(FENCE) || []).join("\n").match(ID_RE) || []);
+      const missing = [...used].filter((id) => !text.includes(id));
+      const related = ph.filter((q) => q.id !== p.id && missing.some((id) => state.phases[q.id].approved.replace(FENCE, "").includes(id)));
+      return { phase: p, md, related: related.map((q) => noDiagrams(state.phases[q.id].approved)) };
+    });
+  }
+  function diagramMessages(units) {
+    const rules = skillParts(["Diagram conventions", "Enterprise architecture standards"], []) + "\n\n" +
+      skillParts([], ["Phase 9:"].concat(units.map((u) => "Phase " + u.phase.id + ":")));
+    const body = units.map((u) => "<section_to_check heading=\"" + u.phase.heading.replace(/"/g, "") + "\">\n" + u.md + "\n</section_to_check>" +
+      (u.related.length ? "\n<related_tables for=\"" + u.phase.heading.replace(/"/g, "") + "\">\nOther approved sections whose IDs this section's diagrams use (their diagrams left out):\n\n" + u.related.join("\n\n---\n\n") + "\n</related_tables>" : "")).join("\n\n");
+    return [{ role: "user", content: [
+      "You are running one part of the Validation phase of the " + T.skillName + " skill, inside a web tool used by an enterprise architect: the checks of the diagrams in the sections below. Other steps run the other checks; do only this part.",
+      "<skill_rules>\n" + rules + "\n</skill_rules>", body,
+      "TASK: for each section, check: every diagram its phase requires is present; every Mermaid block is syntactically valid (the Diagrams checks of Phase 9); and every diagram matches the tables exactly (IDs, names, links, and colours by change type or TIME disposition, using the related tables where given, and the other diagram rules of Phase 9 that apply to this section). Never assume: a diagram that can't be checked against a table is reported as such.",
+      "Reply in EXACTLY this format, with nothing before the marker:\n===ROWS===\n<rows of a Check | Result | Notes table, one per line, starting with '|', no header row; name the section and the diagram in Check; Result is Pass or Fail; for a Fail, Notes gives the exact correction>",
+    ].join("\n\n") }];
+  }
+  const diagKey = (u) => strHash(u.md + "\u0000" + u.related.join("\u0000"));
+  const diagInflight = {};
+  async function checkDiagramUnits(units, signal) {
+    const res = await sample(diagramMessages(units), { modelTier: "complex", cache: false, hostTools: false, signal });
+    const t = res.text || "", a = t.indexOf("===ROWS===");
+    if (a < 0) throw new Error("The diagram checks did not come back in the expected format. Retry to run them again.");
+    return t.slice(a + 10).split("\n").map((l) => l.trim()).filter((l) => /^\|/.test(l) && !/^\|\s*-{3}/.test(l));
+  }
+  // Large specs only: each approved section's diagrams are checked in the background, so Validation can reuse them.
+  function diagramsSoon(id) {
+    if (!LEAN || mode !== "live" || diagInflight[id]) return;
+    const u = diagramUnits().find((x) => x.phase.id === id);
+    if (!u || bytesOf(diagramMessages([u])) > REQUEST_LIMIT) return;
+    const key = diagKey(u);
+    state.diagCache = state.diagCache || {};
+    if (state.diagCache[id] && state.diagCache[id].key === key) return;
+    diagInflight[id] = (async () => {
+      try { const rows = await checkDiagramUnits([u], null); const now = diagramUnits().find((x) => x.phase.id === id);
+        if (now && diagKey(now) === key) { state.diagCache[id] = { key, rows }; save(); } }
+      catch (e) { /* Validation checks it instead */ }
+      finally { delete diagInflight[id]; }
+    })();
+  }
+  async function checkDiagrams(signal) {
+    for (const id of Object.keys(diagInflight)) await diagInflight[id];
+    const all = diagramUnits(), cache = state.diagCache || {};
+    const reused = all.filter((u) => cache[u.phase.id] && cache[u.phase.id].key === diagKey(u));
+    const units = all.filter((u) => !reused.includes(u)), groups = [];
+    let cur = [];
+    for (const u of units) {
+      if (bytesOf(diagramMessages([u])) > REQUEST_LIMIT) { const e = new Error("The diagrams of " + u.phase.heading + " can't be checked in one request: the section and its related tables are " + Math.round(bytesOf(diagramMessages([u])) / 1024) + " KiB. Run this specification in the VS Code extension."); e.code = "too_large"; throw e; }
+      if (cur.length && bytesOf(diagramMessages(cur.concat([u]))) > REQUEST_LIMIT * 0.6) { groups.push(cur); cur = []; }
+      cur.push(u);
+    }
+    if (cur.length) groups.push(cur);
+    let done = 0;
+    const rows = await Promise.all(groups.map(async (g) => {
+      const r = await checkDiagramUnits(g, signal);
+      done++; $("streamText").textContent = (reused.length ? reused.length + " checked earlier; " : "") + "checked the diagrams of " + done + " of " + groups.length + " group" + (groups.length > 1 ? "s" : "") + " now.";
+      if (g.length === 1) { state.diagCache = state.diagCache || {}; state.diagCache[g[0].phase.id] = { key: diagKey(g[0]), rows: r }; }
+      return r;
+    }));
+    return { rows: reused.flatMap((u) => cache[u.phase.id].rows).concat(rows.flat()), requests: groups.length, reused: reused.length, sections: all.map((u) => u.phase.heading), at: localDate() };
+  }
+  // ---------- Size estimate for the hosted page ----------
+  // Validation is the largest request: the skill, the form and Source material, every approved section, the change
+  // log and the instructions. Sections not yet approved are estimated from the existing specification's matching
+  // sections, or from the average approved section.
+  const HOSTED = !window.L3_HOST_STORE;
+  function projectedValidationKiB() {
+    const kib = (t) => enc.encode(t || "").length / 1024;
+    const content = PHASES.filter((p) => p.id > 0 && p.id !== VALID);
+    const approved = content.filter((p) => state.phases[p.id].approved);
+    const avg = approved.length ? approved.reduce((n, p) => n + kib(state.phases[p.id].approved), 0) / approved.length : 15;
+    const units = state.baseline ? baselineUnits(baselineText()) : [];
+    const est = (p) => { if (state.phases[p.id].approved) return kib(state.phases[p.id].approved);
+      const own = units.filter((u) => unitPhases(u).includes(p.id)).reduce((n, u) => n + kib(u.text), 0);
+      return own > 0 ? own : avg; };
+    // Before anything is approved, a new version is assumed to be about the size of the existing one.
+    const sections = !approved.length && state.baseline ? kib(baselineText()) : content.reduce((n, p) => n + est(p), 0);
+    return Math.round(kib(validationSkill()) + kib(contextBlock()) + sections + (state.baseline ? sections * 0.15 : 0) + 6);
+  }
+  function sizeWarning() {
+    if (!HOSTED || mode !== "live") return "";
+    const k = projectedValidationKiB();
+    if (k < 236) return "";
+    return "<strong>This specification looks large for this page.</strong> Validation will need a request of about " + k + " KiB (" +
+      (PHASES.some((p) => p.id > 0 && state.phases[p.id].approved) ? "estimated from the sections approved so far" : "estimated from " + (state.baseline ? "the existing specification and " : "") + "the Source material") +
+      "). This page can send at most 256 KiB in one request, so later phases may need extra steps or fail. For a specification this size, the VS Code extension is the better route: it runs the same steps without this limit.";
+  }
+
+  function diagramChecksBlock(c) {
+    return "<diagram_checks sections=\"" + c.sections.join("; ").replace(/"/g, "") + "\">\nThe diagrams of the approved sections were checked in a separate step, each section with its own tables (and the tables of sections whose IDs its diagrams use). Use these results as the Diagrams checks, and for the diagram parts of the other checks (for example the Product Overview's diagrams, and IDs and names identical across tables and diagrams); include them in Appendix C. A Fail is an error in approved content: handle it as the rule above says for errors.\n\n| Check | Result | Notes |\n|---|---|---|\n" + (c.rows.join("\n") || "(no rows)") + "\n</diagram_checks>";
+  }
+  // What a request is made of, largest first (shown when it can't fit, and to tests).
+  function requestParts(msgs) {
+    // Sizes as built (before any fallback trimming), plus this phase's rounds.
+    const parts = Object.entries(baseParts).concat([["this phase's questions, answers and latest draft", bytesOf(msgs.slice(1))]]);
+    return parts.filter((p) => p[1]).map(([name, n]) => ({ name, kib: Math.round(n / 1024) })).sort((a, z) => z.kib - a.kib);
+  }
+  function fitMessages(i) {
+    let msgs = messagesFor(i).map((m) => Object.assign({}, m));
+    const notes = [];
+    const fits = () => bytesOf(msgs) <= REQUEST_LIMIT;
+    if (fits()) return { msgs, notes };
+    const apIn = (c) => { const a = c.lastIndexOf("\n<approved_sections>\n"), z = c.lastIndexOf("</approved_sections>"); return a >= 0 && z > a ? c.slice(a, z) : ""; };
+    if (/```mermaid/.test(apIn(msgs[0].content))) {
+      msgs[0].content = stripDiagrams(msgs[0].content, "approved_sections");
+      notes.push("the remaining diagrams in the approved sections");
+      if (fits()) return { msgs, notes };
+    }
+    msgs[0].content = stripDiagrams(msgs[0].content, "baseline_specification");
+    notes.push("diagrams in the existing specification");
+    if (fits()) return { msgs, notes };
+    const d = state.domainContext;
+    if (d && /<domain_specification source=/.test(msgs[0].content)) {
+      msgs[0].content = msgs[0].content.replace(/<domain_specification source=[\s\S]*?<\/domain_specification>/, d.core && !/Only the Domain's principles/.test(msgs[0].content)
+        ? "<domain_specification source=\"shared workspace\" version=\"" + (d.version || "") + "\">\nOnly the Domain's principles, shared platforms and NFR standards are included here, to keep this request within size limits.\n\n" + d.core + "\n</domain_specification>"
+        : "<domain_specification_note>The Domain's specification was left out of this request to keep it within size limits. Ask the architect where this section depends on the Domain's principles, platforms or standards.</domain_specification_note>");
+      notes.push("most of the Domain context");
+      if (fits()) return { msgs, notes };
+    }
+    // Then: the existing specification's sections for later phases.
+    if (state.baseline && i > 0 && i < VALID) {
+      const d = dropLaterBaseline(msgs[0].content, i);
+      if (d.left.length) { msgs[0].content = d.content; notes.push("the existing specification's sections for later phases (" + d.left.join(", ") + "; each is used in full in its own phase)"); if (fits()) return { msgs, notes }; }
+    }
+    // Last step: Source material topics of phases already approved (their facts are in those approved sections).
+    // This phase's topics, later phases' topics, the Domain context topic and the architect's own notes stay.
+    const src = state.intake.sources || "", trimmed = trimSourceTopics(src, i);
+    if (trimmed.text !== src && msgs[0].content.includes(src)) {
+      msgs[0].content = msgs[0].content.replace(src, () => trimmed.text);
+      notes.push("the Source material topics of approved phases (" + trimmed.left.join(", ") + "; their facts are in those approved sections)");
+      if (fits()) return { msgs, notes };
+    }
+    // Very last step: the latest draft of this section (its questions and the architect's answers stay).
+    let lastA = -1; msgs.forEach((m, k) => { if (k > 0 && m.role === "assistant") lastA = k; });
+    if (lastA > 0) { const c = String(msgs[lastA].content), si = c.indexOf("===SECTION===");
+      if (si >= 0 && c.length - si > 200) { msgs[lastA] = { role: "assistant", content: c.slice(0, si + 13) + "\n[The latest draft is left out of this request to keep it within size limits: write the section again from the material, the questions above and the architect's answers.]" };
+        notes.push("the latest draft of this section (its questions and your answers are kept; the section is written again from them)"); if (fits()) return { msgs, notes }; } }
+    const kib = Math.round(bytesOf(msgs) / 1024), top = requestParts(msgs).slice(0, 4).map((p) => p.name + " " + p.kib + " KiB").join(", ");
+    let blTop = "";
+    { const c = msgs[0].content, a = c.indexOf("<baseline_specification file="), z = c.indexOf("</baseline_specification>", a);
+      if (a >= 0 && z > a) { const kept = baselineUnits(c.slice(c.indexOf(">", a) + 1, z).replace(/^\n/, "")).filter((u) => u.head && !/\[Left out of this request/.test(u.text))
+          .map((u) => ({ u, kib: enc.encode(u.text).length / 1024 })).sort((x, y) => y.kib - x.kib).slice(0, 3);
+        const label = (u) => { const ks = unitPhases(u); return ks.length ? ks.map((k) => "Phase " + k).join(" and ") : "no phase"; };
+        if (kept.length) blTop = " The largest sections of the existing specification it still sends: " + kept.map((x) => "'" + x.u.head + "' " + Math.max(1, Math.round(x.kib)) + " KiB (" + label(x.u) + ")").join(", ") + "."; } }
+    const e = new Error("This phase's request is " + kib + " KiB even after leaving out diagrams, over the page's limit of " + Math.round(REQUEST_LIMIT / 1024) + " KiB per request (the hosted page allows 256 KiB; a little room is kept for how the request is sent). Its largest parts: " + top + "." + blTop + (notes.length ? " Already left out: " + notes.join("; ") + "." : "") + " Shorten the largest one you can (for example remove from Source material what the existing specification already says), or run this specification in the VS Code extension.");
+    e.code = "too_large"; throw e;
   }
 
   // ---------- Response parsing ----------
@@ -1108,7 +1740,7 @@
   function startPhase(i) {
     const ph = state.phases[i];
     ph.base = buildBase(i); ph.turns = []; ph.parsed = null; ph.approved = "";
-    ph.autoAnswers = []; ph.autoRounds = 0; ph.toolsUsed = [];
+    ph.autoAnswers = []; ph.autoRounds = 0; ph.toolsUsed = []; ph.changeLog = null; ph.diagramChecks = null;
     state.current = Math.max(state.current, i); state.viewing = i;
     generate(i);
   }
@@ -1123,14 +1755,53 @@
     abortCtl = new AbortController();
     try {
       const tools = phaseTools(ph);
-      const res = await sample(messagesFor(i), Object.assign(tools ? { tools } : { cache: false }, {
+      ph.timings = []; const lap = (step, from) => ph.timings.push({ step, ms: Date.now() - from });
+      if (i === VALID && state.baseline && LEAN && !ph.changeLog) {
+        $("streamLabel").textContent = "Step 1 of 2: comparing each section of the existing specification with the approved section, for section 9…";
+        const tc = Date.now();
+        ph.changeLog = await prepareChangeLog(abortCtl.signal);
+        lap("comparison with the existing specification" + (ph.changeLog.reused ? " (" + ph.changeLog.reused + " section" + (ph.changeLog.reused > 1 ? "s" : "") + " compared earlier, in the background)" : ""), tc);
+        save();
+        $("streamLabel").textContent = "Step 2 of 2: running the validation checks…";
+        $("streamText").textContent = "";
+      }
+      if (state.baseline && LEAN && i > 0) await mapBaseline(abortCtl.signal);
+      if (ph.changeLog && ph.changeLog.condensed !== 2) {   // 2: at most one row per section and change type
+        const all = ph.changeLog.allRows || ph.changeLog.rows, tq = Date.now(), c = await condenseChanges(all, abortCtl.signal); lap("condensing section 9", tq);
+        Object.assign(ph.changeLog, { rows: c.rows, allRows: all, summary: c.summary, condensed: 2 }); save();
+      }
+      if (i === VALID && LEAN && !ph.diagramChecks && bytesOf(messagesFor(i)) > REQUEST_LIMIT && diagramUnits().length) {
+        $("streamLabel").textContent = "Checking the diagrams, section by section…";
+        const td = Date.now(); ph.diagramChecks = await checkDiagrams(abortCtl.signal);
+        lap("diagram checks" + (ph.diagramChecks.reused ? " (" + ph.diagramChecks.reused + " section" + (ph.diagramChecks.reused > 1 ? "s" : "") + " checked earlier, in the background)" : ""), td);
+        save();
+        $("streamLabel").textContent = "Running the other validation checks…";
+        $("streamText").textContent = "";
+      }
+      const fit = fitMessages(i);
+      if (ph.diagramChecks) fit.notes.unshift("the diagrams from the approved sections, because with them the request was over the limit: they were checked first, section by section with their tables (" + ph.diagramChecks.requests + " request" + (ph.diagramChecks.requests > 1 ? "s" : "") + "), and those results were used");
+      if (ph.changeLog) fit.notes.unshift("the existing specification, because together with the approved sections it was over the limit: for section 9 and the check of carried-forward content, each of its sections was compared with the same approved section first (" + ph.changeLog.requests + " request" + (ph.changeLog.requests > 1 ? "s" : "") + ")");
+      ph.fitNotes = fit.notes;
+      // Section 9's summary is written while Validation runs.
+      const tsum = Date.now(), sumP = i === VALID && ph.changeLog && ph.changeLog.summary == null && ph.changeLog.rows.length
+        ? writeSummary(ph.changeLog.rows, abortCtl.signal).then((t) => { lap("summary of changes (at the same time)", tsum); return t; }, () => "") : null;
+      const tmain = Date.now();
+      const res = await sample(fit.msgs, Object.assign(tools ? { tools } : { cache: false }, {
         modelTier: "complex", signal: abortCtl.signal,
         onText: ({ text }) => { $("streamText").textContent = text; const pre = $("streamText"); pre.scrollTop = pre.scrollHeight; },
       }));
       if (res.toolsUsed && res.toolsUsed.length) ph.toolsUsed = (ph.toolsUsed || []).concat(res.toolsUsed.filter((n) => n !== "AppInfo lookup"));
+      lap(i === VALID ? "validation checks" : "this phase", tmain);
+      if (sumP) { ph.changeLog.summary = await sumP; save(); }
       accept(i, res.text);
     } catch (err) {
       busy = false;
+      // The hosted page rejected the request as too large: retry once with a tighter limit, kept for the session.
+      const nextLimit = LIMIT_STEPS.find((l) => l < REQUEST_LIMIT);
+      if (nextLimit && err && err.code !== "too_large" && /256\s*KiB|exceed/i.test((err && err.message) || "")) {
+        retriedTight = true; REQUEST_LIMIT = nextLimit;
+        return generate(i);
+      }
       if (err && err.code === "not_granted") { mode = "manual"; $("connStatus").className = "conn conn-manual"; $("connStatus").textContent = "Manual mode (copy / paste)"; }
       ph.status = ph.parsed ? (ph.parsed.status === "READY_FOR_REVIEW" ? "review" : "needs_input") : "not_started";
       // Drop the unanswered user turn so it can be resent.
@@ -1157,6 +1828,7 @@
     busy = false;
     ph.turns.push({ role: "assistant", content: raw });
     ph.parsed = parse(raw);
+    if (i === VALID && ph.changeLog && !ph.parsed.malformed && ph.parsed.section && !/^## 9\./m.test(ph.parsed.section)) ph.parsed.section = section9(ph.changeLog) + "\n\n" + ph.parsed.section;
     ph.status = ph.parsed.status === "READY_FOR_REVIEW" ? "review" : "needs_input";
     save(); render();
     if (ph.status === "needs_input" && state.autoAnswer && mode === "live" && !ph.parsed.malformed &&
@@ -1209,11 +1881,61 @@
     }
   }
 
-  function sendReply() {
+  // ---------- Attachments in the reply box ----------
+  // Each file is read like Source material, added to the Source material under "Added by the architect" (so later
+  // phases and Validation can trace facts to it), and named in the reply. A file over ATTACH_INLINE characters, or
+  // with pictures, goes through the Source material extraction first (one call per part). In a workspace, the
+  // file is also saved to the folder's input/.
+  const ATTACH_INLINE = 40000;
+  let replyFiles = [];
+  function renderReplyFiles() {
+    $("replyFileList").innerHTML = replyFiles.map((f, k) => "<li>" + esc(f.name) + ' <button type="button" data-k="' + k + '" title="Remove" aria-label="Remove ' + esc(f.name) + '">×</button></li>').join("");
+    $("replyFileList").querySelectorAll("button").forEach((b) => { b.onclick = () => { replyFiles.splice(+b.dataset.k, 1); renderReplyFiles(); }; });
+    document.body.classList.toggle("has-ws", !!state.workspace);
+  }
+  $("replyAttachBtn").onclick = () => $("replyFiles").click();
+  $("replyFiles").onchange = () => { replyFiles = replyFiles.concat(Array.from($("replyFiles").files)); $("replyFiles").value = ""; renderReplyFiles(); };
+  function appsTable(list) {
+    return "| Application | ID | Owner | Platform | Lifecycle |\n|---|---|---|---|---|\n" + list.map((a) => "| " + [a.name, a.givenId || "", a.owner || "", a.platform || "", a.lifecycle || ""].map((x) => String(x).replace(/\|/g, "/")).join(" | ") + " |").join("\n");
+  }
+  async function readAttachments(files, i) {
+    const msg = (t) => { $("replyAttachMsg").hidden = !t; $("replyAttachMsg").textContent = t || ""; };
+    const out = [], when = localDate();
+    for (const f of files) {
+      msg("Reading " + f.name + "…");
+      const r = await SRC.readFile(f);
+      let text, how;
+      if (r.apps) { text = appsTable(r.apps.apps); how = "application list"; }
+      else if ((r.text || "").length <= ATTACH_INLINE && !(r.images || []).length) { text = r.text.trim(); how = "as written"; }
+      else {
+        if (mode !== "live") throw new Error(f.name + " is too large to attach in copy/paste mode (" + Math.round(r.text.length / 1000) + "k characters" + ((r.images || []).length ? ", with pictures" : "") + "). Add it to Source material and build it there instead.");
+        msg("Reading " + f.name + ": pulling out what it states, like Build source material (one model call per part)…");
+        text = await SRC.extractDoc(f.name, r.kind || "document", r.text || "", r.images || []);
+        how = "what it states, extracted";
+        if (!text.trim()) throw new Error("Nothing could be read from " + f.name + ".");
+      }
+      let saved = null;
+      if (state.workspace && window.SPEC_WS && window.SPEC_WS.saveInput) {
+        msg("Saving " + f.name + " to the workspace's input/…");
+        try { saved = await window.SPEC_WS.saveInput(f); } catch (e) { saved = { error: (e && e.message) || String(e) }; }
+      }
+      out.push({ name: f.name, text, how, saved });
+    }
+    // Add to Source material, under the architect's own heading (never overwritten by Build source material).
+    let src = (state.intake.sources || "").replace(/\s+$/, "");
+    if (!/^## Added by the architect\s*$/m.test(src)) src += (src ? "\n\n" : "") + "## Added by the architect";
+    out.forEach((a) => { src += "\n\n### From " + a.name + " (attached while reviewing " + PHASES[i].title.replace(/^Phase \d+ — /, "") + ", " + when + "; " + a.how + ")\n\n" + a.text; });
+    const fld = $("intakeForm").elements.sources; if (fld) fld.value = src + "\n";
+    state.intake = readForm(); save(); if (SRC) SRC.render();
+    msg("");
+    return out;
+  }
+
+  async function sendReply() {
     const i = state.viewing, ph = state.phases[i];
     const txt = $("replyText").value.trim();
     const err = $("replyError");
-    if (!txt) {
+    if (!txt && !replyFiles.length) {
       err.hidden = false;
       err.textContent = ph.status === "needs_input"
         ? (i <= LAST_OPEN ? "Answer the questions above, or choose Continue with open items to leave the rest open and finish them later." : i === VALID ? "Reopen the phase concerned to correct it, or choose Continue with validation findings to record them and correct them later." : "Please answer the questions above before the skill can continue.")
@@ -1221,7 +1943,21 @@
       return;
     }
     err.hidden = true;
-    ph.turns.push({ role: "user", content: txt });
+    let content = txt;
+    if (replyFiles.length) {
+      $("sendReplyBtn").disabled = $("replyAttachBtn").disabled = true;
+      let got;
+      try { got = await readAttachments(replyFiles.slice(), i); }
+      catch (e) { err.hidden = false; err.textContent = (e && e.message) || String(e); $("replyAttachMsg").hidden = true; return; }
+      finally { $("sendReplyBtn").disabled = $("replyAttachBtn").disabled = false; }
+      const review = ph.status === "review";
+      content = (txt || (review ? "Make the changes the attached files call for." : "The answers are in the attached files.")) +
+        "\n\n[Attached: " + got.map((a) => a.name).join(", ") + ". What they say was added to the Source material in <architect_context>, under 'Added by the architect', in the sub-sections 'From <file name>'. Use it for this reply" + (review ? ": work out the requested changes from it" : ": take the answers from it") + ", and treat it as source material like the rest (it may also answer questions of later phases).]";
+      const ws = got.filter((a) => a.saved);
+      if (ws.length) $("replyAttachMsg").hidden = false, $("replyAttachMsg").textContent = ws.map((a) => a.saved.error ? a.name + " was not saved to the workspace: " + a.saved.error : a.name + " saved to input/ as " + a.saved.name).join(". ") + ".";
+      replyFiles = []; renderReplyFiles();
+    }
+    ph.turns.push({ role: "user", content });
     $("replyText").value = "";
     generate(i);
   }
@@ -1230,10 +1966,16 @@
     const i = state.viewing, ph = state.phases[i];
     if (ph.status !== "review" || !ph.parsed) return;
     ph.approved = ph.parsed.section; ph.status = "approved";
+    if (i !== VALID) {
+      // update mode compares sections with the existing spec in the background: this one, and any approved
+      // earlier that hasn't been compared yet. For large specs, diagrams are checked in the background too.
+      PHASES.forEach((p) => { if (p.id > 0 && p.id !== VALID && state.phases[p.id].approved) compareSoon(p.id); });
+      if (HOSTED && projectedValidationKiB() > REQUEST_LIMIT / 1024) PHASES.forEach((p) => { if (p.id > 0 && p.id !== VALID && state.phases[p.id].approved) diagramsSoon(p.id); });
+    }
     state.openMax = Math.max(state.openMax || 0, nextOpenNumber() - 1);
     const next = PHASES.findIndex((p, k) => state.phases[k].status !== "approved");
     save();
-    if (next === -1) { state.viewing = "doc"; save(); render(); return; }
+    if (next === -1) { state.viewing = "doc"; save(); render(); if (window.SPEC_WS) window.SPEC_WS.onFinished(); return; }
     if (state.phases[next].status === "not_started") startPhase(next);
     else { state.viewing = next; save(); render(); }
   }
@@ -1289,7 +2031,24 @@
     $("carriedDraftBtn").onclick = () => saveText((state.intake.domainName || "product").toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-earlier-draft.md", c.draft, () => {});
     $("carriedDismissBtn").onclick = () => { c.dismissed = true; save(); render(); };
   }
+  // what the template tables still leave open, per phase, shown above Start generation (js/intake-tables.js).
+  function renderReady() {
+    const box = $("readyBox");
+    if (!box || !window.SPEC_INTAKE) return;
+    const f = readForm(), items = state.started ? [] : window.SPEC_INTAKE.readiness(T.key, f.sources || "", !!state.baseline);
+    box.hidden = !items.length;
+    if (!items.length) return;
+    const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const empty = items.filter((x) => x.kind === "empty"), gaps = items.filter((x) => x.kind === "gaps");
+    box.innerHTML = "<strong>Before you start: what the phases will still ask about</strong>" +
+      '<p class="hint" style="margin:4px 0 6px">From the tables in Source material. Fill these in now to get fewer questions and open items, or start anyway: each phase asks.</p>' +
+      (gaps.length ? "<ul>" + gaps.map((x) => "<li><strong>Phase " + x.phase + " · " + esc(x.topic) + ":</strong> " + esc(x.msg) + "</li>").join("") + "</ul>" : "") +
+      (empty.length ? '<p style="margin:4px 0 0">Not filled in: ' + empty.map((x) => esc(x.topic) + " (Phase " + x.phase + ")").join(", ") + ".</p>" : "");
+  }
   function render() {
+    renderReady();
+    document.body.classList.toggle("has-ws", !!state.workspace);   // workspace wording in the reply box
+    { const w = sizeWarning(); ["sizeWarnIntake", "sizeWarnPhase"].forEach((id) => { const el = $(id); if (el) { el.hidden = !w; el.innerHTML = w; } }); }
     renderTracker();
     renderCarried();
     const v = state.viewing;
@@ -1300,6 +2059,7 @@
     if (v === "draft") renderDraft();
     if (typeof v === "number") renderPhase(v);
     if (v === "doc") renderDoc();
+    if (window.SPEC_WS) window.SPEC_WS.renderDoc(v === "doc");
   }
 
   function renderTracker() {
@@ -1353,13 +2113,13 @@
         '<button class="btn btn-primary" type="button" id="resolveAutoBtn">Resolve automatically</button>';
       $("resolveAutoBtn").onclick = () => resolveAutomatically(i);
     }
-    const used = ph.toolsUsed || [];
-    $("toolsNote").hidden = generating || !used.length;
-    if (used.length) {
-      const counts = {};
-      used.forEach((n) => { counts[n] = (counts[n] || 0) + 1; });
-      $("toolsNote").textContent = "Tools used in this phase: " + Object.entries(counts).map(([n, c]) => n + (c > 1 ? " ×" + c : "")).join(", ");
-    }
+    const used = ph.toolsUsed || [], fitNotes = ph.fitNotes || [];
+    $("toolsNote").hidden = generating || (!used.length && !fitNotes.length && !(ph.timings || []).length);
+    const counts = {};
+    used.forEach((n) => { counts[n] = (counts[n] || 0) + 1; });
+    $("toolsNote").textContent = [used.length ? "Tools used in this phase: " + Object.entries(counts).map(([n, c]) => n + (c > 1 ? " ×" + c : "")).join(", ") + "." : "",
+      fitNotes.length ? "To stay within the 256 KiB request limit, the last request left out " + fitNotes.join(", ") + "." : "",
+      (ph.timings || []).length ? "Time taken: " + ph.timings.map((t) => t.step + " " + Math.floor(t.ms / 60000) + ":" + String(Math.round(t.ms / 1000) % 60).padStart(2, "0")).join("; ") + "." : ""].filter(Boolean).join(" ");
     const sec = ph.status === "approved" ? ph.approved : parsed && parsed.section;
     $("sectionBox").hidden = generating || !sec;
     if (sec && !generating) renderMd($("sectionBody"), i === VALID ? sec : describeRefs(sec), markOpen);
@@ -1412,6 +2172,7 @@
     return [title, dc, banner, fbanner].filter(Boolean).concat(body).join("\n\n");
   }
   function renderDoc() {
+    $("downloadLogBtn").hidden = !changeLogFile();
     const allDone = state.phases.every((p) => p.status === "approved");
     const n = allOpenItems().length;
     $("docMsg").textContent = (allDone ? "All phases approved and validated." : "Draft — some phases are not yet approved.") +
@@ -1501,6 +2262,7 @@
       document.body.appendChild(a); a.click(); a.remove();
     } catch (e) { report("Download is not available here."); }
   }
+  $("downloadLogBtn").onclick = () => { const f = changeLogFile(); if (f) saveText(f.name, f.text, (m) => { $("docMsg").textContent = m; }); };
   $("downloadDocBtn").onclick = () => {
     const name = (state.intake.domainName || T.key).toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + T.fileSlug + ".md";
     saveText(name, assembleDoc(), (m) => { $("docMsg").textContent = m; });
@@ -1570,5 +2332,29 @@
   // A generation interrupted by closing the page cannot resume; mark it for retry.
   state.phases.forEach((ph) => { if (ph.status === "generating") ph.status = ph.parsed ? (ph.parsed.status === "READY_FOR_REVIEW" ? "review" : "needs_input") : "not_started"; });
   if (state.viewing === null) state.viewing = "intake";
+  // what js/workspace.js uses to fill the form, load files and save the specification.
+  window.SPEC_APP = {
+    type: T.key, typeName: T.name, fileSlug: T.fileSlug, changeLogFile: () => changeLogFile(),
+    state: () => state, busy: () => busy || baselineBusy,
+    started: () => state.started || !!state.baseline || formHasInput(),
+    reset() {
+      if (abortCtl) abortCtl.abort();
+      state = freshState(); busy = false; save(); $("intakeForm").reset(); $("importInfo").hidden = true; $("sampleMsg").hidden = true;
+      if (AI) { AI.clear(); renderAppinfo(); } if (SRC) SRC.reset(); fillForm(); renderBaseline(); updateAutoToggle(); render();
+    },
+    parseIntake, importIntake,
+    setBaseline(name, text) { setBaseline(name, text, null, []); },
+    async loadAppinfo(file) { await AI.load(file); renderAppinfo(); },
+    appinfo: () => AI && AI.info(),
+    addSourceDocs: (files) => SRC.addFiles(files),
+    setField(k, v) { const f = $("intakeForm"); if (f.elements[k]) { f.elements[k].value = v; f.elements[k].classList.remove("invalid"); } state.intake = readForm(); save(); updateAutoToggle(); if (SRC) SRC.render(); },
+    field: (k) => ($("intakeForm").elements[k] || {}).value || "",
+    setDomainContext(d) { state.domainContext = d || null; save(); },
+    finished: () => state.phases.every((p) => p.status === "approved"),
+    openCount: () => allOpenItems().length,
+    assembleDoc, save, render,
+  };
+  window.SPEC_TEST = { base: (i) => buildBase(i), fit: (i) => fitMessages(i), bytes: (m) => bytesOf(m), messages: (i) => messagesFor(i),
+    setLean: (v) => { LEAN = !!v; }, ready: () => { renderReady(); return window.SPEC_INTAKE ? window.SPEC_INTAKE.readiness(T.key, readForm().sources || "", !!state.baseline) : []; }, projected: () => projectedValidationKiB(), sizeWarning: () => sizeWarning(), diagramsSoon: (id) => diagramsSoon(id), checkDiagrams: () => checkDiagrams(null), diagInflight: () => Object.keys(diagInflight).length, limit: () => REQUEST_LIMIT, setLimit: (kib) => { REQUEST_LIMIT = kib * 1024; retriedTight = false; }, mapBaseline: () => mapBaseline(), baselineUnits: (t) => baselineUnits(t), intakeSkill: () => intakeSkill(), diagramUnits: () => diagramUnits().map((u) => ({ heading: u.phase.heading, related: u.related.length })), diagramMessages: () => diagramMessages(diagramUnits()), validationSkill: () => validationSkill(), compareSoon: (id) => compareSoon(id), unitsFor: (ids, u) => changeUnitsFor(ids, u).map((x) => x.heading), inflight: () => Object.keys(inflight).length, changeLogBatches: () => changeLogBatches().map((g) => ({ sections: g.map((u) => u.heading), kib: bytesOf(changeLogMessages(g)) / 1024 })), start: (i) => startPhase(i), generate: (i) => generate(i), section9: () => section9(window.SPEC_APP.state().phases[VALID].changeLog), changeLogFile: () => changeLogFile(), parts: (i) => requestParts(messagesFor(i)), baselineFor: (i) => baselineFor(i), baselinePhaseOf: (t) => baselinePhaseOf(t), skillFor: (i) => skillFor(PHASES[i]), lean: (md) => leanSection(md), skill: () => SKILL, VALID };   // tests only: the request a phase would send
   fillForm(); renderBaseline(); updateAutoToggle(); render(); connect();
 })();

@@ -43,7 +43,20 @@ async function sample(messages, opts) {
   const isDomain = /Begin Phase 9/.test(all) || /this specification covers one Domain/.test(all);
   const valid = 9;
   let text;
-  if (/BASELINE DRAFT MODE/.test(all)) {
+  if (/Match each of its sections below to the phase/.test(all)) {
+    text = "{}";   // no mapping: the page matches sections by title
+  } else if (/You are preparing one part of the Validation phase/.test(all)) {
+    // Validation's comparison step: one row per pair of sections, an AI Strategy row where it is new.
+    const v = all.match(/\(version ([^,]+), in <baseline_part>\) and the same section of the new version \(([^,]+), approved/) || [0, "?", "?"];
+    const secs = [...all.matchAll(/<pair section="([^"]+)">\n<baseline_part>\n([\s\S]*?)\n<\/baseline_part>/g)];
+    text = "===ROWS===\n" + secs.map((m) => "| " + v[1] + " | " + v[2] + " | " + m[1] + " | " + (/^\(No corresponding section/.test(m[2]) ? "Added | New section" : "Updated | Carried forward and aligned to current standards") + " | " + (/^\(No corresponding section/.test(m[2]) ? "architect" : "standards alignment") + " |").join("\n") + "\n===CARRY_FORWARD===\nNone";
+  } else if (/^Write a short summary of the most significant changes/.test(all)) {
+    text = "The update carries the existing specification forward and adds the AI Strategy.";
+  } else if (/^These are the changes from version/.test(all)) {
+    text = "===ROWS===\n" + (all.match(/^\|.*\|$/gm) || []).filter((r) => !/^\| Previous version/.test(r)).join("\n") + "\n===SUMMARY===\nThe update carries the existing specification forward and adds the AI Strategy.";
+  } else if (/You are running one part of the Validation phase/.test(all)) {
+    text = "===ROWS===\n| Diagrams | Pass | |";
+  } else if (/BASELINE DRAFT MODE/.test(all)) {
     text = "Drafted from the baseline only. [Not in baseline: something the baseline lacks] [Vague: stated qualitatively]";
   } else if (/You are analysing an existing/.test(all)) {
     text = JSON.stringify({ areas: [], form: {} });
@@ -132,12 +145,13 @@ with sync_playwright() as pw:
     pg.click("button[type=submit]")
     pg.wait_for_function("window.__prompts.some(p => p.includes('Begin Phase 0'))")
     q0 = pg.evaluate("window.__prompts.filter(p => p.includes('Begin Phase 0'))[0]")
-    skill = q0.split("<skill>")[1].split("</skill>")[0]
+    ok("### Phase 0: Intake" in q0.split("<skill>")[1].split("</skill>")[0] and "### Phase 7:" not in q0.split("<skill>")[1], "domain Intake request: the skill's shared parts and Phase 0")
+    skill = pg.evaluate("window.SPEC_SKILLS.domain")  # the whole skill (the Intake request carries only its part)
     proto = q0.split("<tool_protocol>")[1].split("</tool_protocol>")[0]
     ctxb = q0.split("<architect_context>")[1].split("</architect_context>")[0]
     ok('name: "domain-architecture-spec"' in skill and "# Domain Architecture Specification" in skill and "### Phase 7: AI Strategy" in skill, "domain skill sent")
     ok("GALA ID | Human oversight | Data used | Status" in skill, "skill asks for the AI use case table columns")
-    ok("Classification (source) | Published to ADS" in skill and "Every data entity has YES or NO under Published to ADS" in skill and "Published to ADS: YES (ADS Claims Transactions)" in pg.input_value("textarea[name=sources]"), "domain data ownership table has Published to ADS (YES / NO); sample supplies it")
+    ok("Classification (source) | Published to ADS" in skill and "Every data entity has YES or NO under Published to ADS" in skill and "| Claim | Guidewire ClaimCenter, moving to ClaimCenter Cloud | Claims Management | Recoveries & Subrogation, Finance | YES |" in pg.input_value("textarea[name=sources]"), "domain data ownership table has Published to ADS (YES / NO); sample supplies it")
     ok("Phase 1: Current State Product Area" not in skill and "Executive Summary" not in skill, "no product phases or Executive Summary in the domain skill")
     ok("this specification covers one Domain" in proto and "DCAP" in proto, "protocol describes the Domain spec")
     ok("### Domain name (the Domain this specification covers)\nPolicy & Claims Operations" in ctxb and "Product name" not in ctxb, "context names the Domain")
@@ -202,7 +216,8 @@ with sync_playwright() as pw:
     ok(rows and rows["aligned"] and rows["leftRight"] and rows["ordered"], "current to target diagram renders in the page: current on the left, each row level with its target: " + str(rows))
     ok(pdoc.find("6. Product Data Strategy") < pdoc.find("7. AI Strategy") < pdoc.find("8. Non-Functional Requirements") < pdoc.find("Appendix A") and "Changes Since Previous Version" not in pdoc, "product document: AI Strategy after data, NFRs 8, no section 9 without a baseline")
     ok("Write the Product Overview ONLY from the approved sections" in p7p and "colour-coded by TIME disposition" in p7p and "one row per table row" in p7p and "coloured by the PRA's approved change type" in p7p and "Both diagrams are required" in p7p and "'### 1.3 Current to target state' (the current to target table; directly under it, inside 1.3 and with no heading of its own" in p7p and "'### 1.5 Risks, dependencies and open items'" in p7p, "product Phase 8: Product Overview with table, application diagram and a required current to target diagram coloured by PRA change type")
-    pskill = p7p.split("<skill>")[1].split("</skill>")[0]
+    pskill = pg.evaluate("window.SPEC_SKILLS.product")  # the whole skill (a phase request carries only its part)
+    ok(p7p.split("<skill>")[1].split("</skill>")[0].count("### Phase ") == 2 and "### Phase 8: Product Overview (write last)" in p7p, "product Phase 8 request: the skill's shared parts with Phase 0 and Phase 8")
     ok("Entity | Target system of record | Key attributes | Published to ADS | Notes" in pskill and '"Published to ADS" is YES or NO for every entity' in pskill and "every entity has YES or NO under Published to ADS" in pskill, "product skill: key entities table has Published to ADS (YES / NO), checked in validation")
     ok("| Claim | APP07 ClaimCenter Cloud | Claim number, loss date, cause of loss, status | YES |" in pg.evaluate("JSON.stringify(window.L3_SAMPLE)").replace("\\n", "\n") or "Published to ADS" in pg.evaluate("JSON.stringify(window.L3_SAMPLE)"), "product sample supplies Published to ADS")
     ok("- **1.3 Current to target state**: in this order:" in pskill and "directly under the table, the current to target state diagram (not a sub-section of its own)" in pskill and "- **1.4 Application changes**:" in pskill, "product skill: fixed sub-sections 1.1 to 1.5, diagram inside 1.3")
@@ -223,9 +238,11 @@ with sync_playwright() as pw:
     ok(run_to_doc(pg, lambda: (pg.fill("#replyText", "1. Seven years."), pg.click("#sendReplyBtn"))), "product update run completes")
     p9u = pg.evaluate("window.__prompts.filter(p => p.includes('Begin Phase 9') && p.includes('covers one Product')).pop()")
     newv = pg.input_value("input[name=version]")
-    ok("**Previous version:** 1.0 · **New version:** " + newv in p9u and "Previous version | New version | Section" in p9u, "product update: validation told the previous (1.0) and new (" + newv + ") versions")
+    c9u = pg.evaluate("window.__prompts.filter(p => p.includes('You are preparing one part of the Validation phase')).pop() || ''")
+    ok("version 1.0, in <baseline_part>" in c9u and "(" + newv + ", approved by the architect" in c9u and "Previous version | New version | Section" in c9u and "Do not write section 9" in p9u, "product update: the comparison step is told the previous (1.0) and new (" + newv + ") versions; the page writes section 9")
     udoc = pg.inner_text("#docBody")
-    ok(udoc.find("8. Non-Functional Requirements") < udoc.find("9. Changes Since Previous Version") < udoc.find("Appendix A") and "Previous version: 1.0" in udoc, "product document: section 9 after NFRs, before the appendices, with the versions")
+    ok(udoc.find("8. Non-Functional Requirements") < udoc.find("9. Changes Since Previous Version") < udoc.find("Appendix A") and "Previous version: 1.0" in udoc and "7. AI Strategy" in udoc.split("9. Changes Since Previous Version")[1].split("Appendix A")[0] and "adds the AI Strategy" in udoc, "product document: section 9 after NFRs, before the appendices, with the versions, the condensed rows and the summary")
+    ok(pg.is_visible("#downloadLogBtn"), "product update: the full change log can be downloaded")
     pg.goto(URL + "#domain"); pg.wait_for_function("!!document.getElementById('connStatus') && document.getElementById('connStatus').textContent.includes('Connected')")
 
     # ---- Uploads ----
@@ -247,7 +264,8 @@ with sync_playwright() as pw:
     pg.click("button[type=submit]")
     ok(run_to_doc(pg), "update run completes")
     p9b = pg.evaluate("window.__prompts.filter(p => p.includes('Begin Phase 9')).pop()")
-    ok("SECTION must start with '## 9. Changes Since Previous Version'" in p9b and "**Previous version:** 1.0 · **New version:**" in p9b, "update mode: validation writes Changes Since Previous Version, from version 1.0")
+    c9b = pg.evaluate("window.__prompts.filter(p => p.includes('You are preparing one part of the Validation phase')).pop() || ''")
+    ok("version 1.0, in <baseline_part>" in c9b and "Do not write section 9" in p9b and "**Previous version:** 1.0 · **New version:**" in pg.evaluate("window.SPEC_APP.state().phases[9].approved"), "update mode: section 9 is written by the page from the comparison, from version 1.0")
     md2 = pg.inner_text("#docBody")
     ok(md2.find("9. Changes Since Previous Version") > md2.find("8. NFR Standards") and md2.find("9. Changes Since Previous Version") < md2.find("Appendix A"), "Changes Since Previous Version is section 9, before the appendices")
     usk = p9b.split("<skill>")[1].split("</skill>")[0]
@@ -256,7 +274,7 @@ with sync_playwright() as pw:
     # ---- Template and Markdown import ----
     pg.click("#resetBtn"); pg.click("#resetBtn")
     tpl = pg.evaluate("window.DOMAIN_INTAKE_TEMPLATE")
-    ok("## Domain name" in tpl and "## AI use cases" in tpl and "Leave blank and Phase 7 asks" in tpl and "## Product name" not in tpl, "domain template headings")
+    ok("## Domain name" in tpl and "## AI use cases" in tpl and "<!-- Phase 7." in tpl and "## Product name" not in tpl, "domain template headings")
     ip = os.path.join(tempfile.mkdtemp(), "intake.md")
     open(ip, "w").write("## Domain name\n\nMoney Movement\n\n## Scope boundary\n\nIn scope: payments.\n\n## Source material and domain knowledge\n\n### AI use cases\n\nAI-01 something.\n")
     pg.set_input_files("#intakeInput", ip)

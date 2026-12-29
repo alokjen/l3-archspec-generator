@@ -107,7 +107,10 @@ can uninstall it from VS Code.
 - Page: `index.html`, `css/styles.css`, `js/types.js` (everything that differs by type: phases, labels, coverage
   areas, source topics, rules, document order, storage keys; plus `SPEC_STORE`, the saved-work layer for the
   browser or the VS Code host), `js/app.js` (the shared phase engine, gates, prompts, rendering),
-  `js/sources.js` (Build source material), `js/appinfo.js`, `js/doc-extract.js` (pptx/pdf/diagrams).
+  `js/sources.js` (Build source material), `js/appinfo.js`, `js/doc-extract.js` (pptx/pdf/diagrams),
+  `js/workspace.js` (shared workspaces, through `window.SPEC_APP` hooks in `app.js`; folder and SharePoint access
+  come from the extension as `window.L3_HOST_WS`), `js/intake-tables.js` (`window.SPEC_INTAKE`: drops the
+  templates' examples and blank rows, and the readiness check).
 - **Skills:** built from parts. `skill/shared/` (both types), `skill/product/` and `skill/domain/` (each type's own;
   `SKILL.src.md` lists the parts with `@include`), `skill/vars.json` (`{{NAME}}` wording that differs inside shared
   parts). If a phase or section changes, change the type's `phases` in `js/types.js` too; the page tests check they
@@ -118,11 +121,15 @@ can uninstall it from VS Code.
     `js/intake-template.js` ← `node scripts/build-sample.js` (product sample, `templates/product-intake-template.md`).
   - `samples/policy-claims-domain/sample.js` and `js/domain-intake-template.js` ← `node scripts/build-domain-sample.js`
     (domain sample, its `baseline-domain-spec-v1.0.md`, `templates/domain-intake-template.md`).
+  - `samples/workspace/sample-workspace.js` and `tests/page/fixtures/sample-baselines.js` ←
+    `node scripts/build-workspace-sample.js` (after either sample changes); `samples/workspace/AppInfo.xlsx` ←
+    `python3 scripts/make-appinfo.py`; `tests/page/fixtures/large-spec.json` ← `make-large-spec.js` there.
   - `vscode-extension/media/web/` and `media/vendor/` ← the extension's `build.js` (gitignored).
 - **Saved work:** `l3spec.product.v1` and `l3spec.domain.v1` (one per type), `l3spec.lastType`. Work from the
   earlier single-type page (`l3spec.state.v1`; in VS Code the `l3spec.pageState` global state) is carried into
   Product once (form, source material, baseline; its approved sections offered as an "earlier draft" download),
-  marked `l3spec.state.v1.carried`, and otherwise left untouched.
+  marked `l3spec.state.v1.carried`, and otherwise left untouched. Workspaces: `l3spec.ws.*` keys and the
+  `l3spec-ws` IndexedDB (the sample workspace and an opened zip).
 - Extension: `extension.js` (host, Copilot backend, backend choice, per-type page store under
   `l3spec.page:<key>`, `switchType` redraws the webview on the chosen type after pending writes),
   `claude-code.js` (Claude Code backend), `page-tools-mcp.js` (tiny MCP server that offers the page's AppInfo
@@ -130,12 +137,30 @@ can uninstall it from VS Code.
   `L3_INITIAL_STORE` and `L3_INITIAL_TYPE`), `media/host-bridge.js` (page ↔ host messages, `L3_HOST_STORE` by key,
   `L3_HOST_SWITCH`).
 - Templates: each type's `##` topic headings under Source material match its `topics` in `js/types.js` (the
-  Source material outline and built material use the same list); keep them in step.
+  Source material outline and built material use the same list); keep them in step. Each topic is a table whose
+  columns match its phase's skill table, with an example above it marked `_Example (removed before generation):_`.
+  If a skill table gains a column, add it to the template and to `CHECKS` in `js/intake-tables.js`.
 - Samples: both are the fictional Harbor Point Insurance and agree with each other (Claims Management is PRD-03 in
-  the Policy & Claims Operations Domain). Keep names, IDs and AI use cases consistent when editing either.
+  the Policy & Claims Operations Domain). Keep names, IDs and AI use cases consistent when editing either. Their
+  form input is a filled-in template (`claims-architect-input.md`, `domain-architect-input.md`, by name, no IDs);
+  `claims-source-material.md` is the same facts as a document, split into the "Build source material" sample
+  documents.
 
 ## Decisions worth knowing before changing things
 
+- **Hosted request limit:** the claude.ai artifact rejects a request over 256 KiB, and the page can't change that.
+  Phase requests are kept lean (shared rules plus this phase's; C4 rules only for `c4Phases`; table-restating
+  diagrams and earlier drafts replaced by notes; only this phase's and uncovered parts of an existing spec, mapped
+  by one small request) and trimmed in a fixed order if still too big (`fitMessages`); the owner chose to keep all
+  trims, lossy ones included. An early warning suggests the VS Code extension for very large specs. The demo's
+  `?full=1` switch was dropped; tests can still compare with `SPEC_TEST.setLean(false)`.
+- **Validation in update mode** is fast because each approved section is compared with the existing spec in the
+  background on approval (`compareSoon`); the page writes section 9 from those comparisons and keeps the full log.
+- **Workspaces** (owner's design): the entry point is only on "What are you specifying?"; in the form a one-line
+  bar shows the open workspace. `_shared` sits next to the workspaces so several share one AppInfo; it's a
+  prerequisite the architect sets up, read without asking and never written. A browser offers the sample and zips;
+  VS Code adds Open a folder, and SharePoint only when `l3spec.sharepoint.enabled` is on (needs an app registered
+  by IT for Microsoft Graph; the owner chose to keep it hidden until then).
 - **One page, type chosen at the start** (owner's choice over two tools). Each type keeps its own saved work, so
   switching is always allowed; the type is not locked once generation starts.
 - **Claude Code backend:** `claude -p` with stream-json in and out, `--tools ""` (no file/shell access),
@@ -170,10 +195,14 @@ The extension tests run both backends with a fake `claude` and a throw-away sand
 ```
 python3 tests/page/open-items-e2e.py     # product: open items, findings, update mode, imports (68 checks)
 python3 tests/page/domain-e2e.py         # chooser, domain spec, product overview / AI / section 9, carry-over,
-                                         # baseline drafts for both types (77)
+                                         # baseline drafts for both types (80)
+python3 tests/page/lean-requests-e2e.py  # lean requests, the 256 KiB limit, existing-spec mapping, Validation (112)
+python3 tests/page/workspace-e2e.py      # workspaces: sample, zips, loading, saving, the bar, _shared (92)
+python3 tests/page/attach-c4-e2e.py      # attachments in the reply box, C4 diagrams (34)
+python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (25)
 ```
 
-Both need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model
+All need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model
 calls). `domain-e2e.py` serves its carry-over check from a local web server: pages opened from disk can
 read storage as empty for a moment after a reload, which made that check fail now and then. For other page changes, also check in a browser with **Load sample data** (auto-answer on) for both types,
 and the sample documents and baseline in `samples/claims-management/`.

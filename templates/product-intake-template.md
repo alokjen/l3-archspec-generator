@@ -2,23 +2,26 @@
 
 <!--
 Fill in this file and upload it with "Fill the form from a Markdown file" on the Architecture Spec Generator page,
-with Product chosen.
+with Product chosen. In a workspace, this file is the folder's input/intake.md.
+
 How it works:
-- Each "## " heading below fills one form field. Keep the headings as they are; you can delete the guidance comments.
-- Write the values in plain Markdown: paragraphs, bullet lists, tables and bold text all work.
-- Inside a field, use "###" or smaller for sub-headings.
-- "Source material and product knowledge" must be the last section. Everything after its heading goes into the
-  source material box, including its own "##" headings, so you can paste a whole document there.
-- Any other "## " section before it is added to the source material, so nothing you write is lost.
-Required: Product name, Domain, Scope boundary and Business drivers
-(with an existing specification uploaded as a baseline, only the Product and Domain are required).
-Source material is optional: anything you leave out is asked for in its phase. To build it from your documents
-(decks, Word, PDFs, Confluence pages, application spreadsheets), upload them in the form's Source material section.
+- Each "## " heading fills one form field. Keep the headings as they are; you can delete the guidance comments.
+- Required: Product name, Domain, Scope boundary and Business drivers (with an existing specification, only the
+  Product and Domain).
+- Under "Source material and product knowledge", each topic has a table with the columns its phase needs.
+  A row with every column filled in means that phase has nothing to ask about it. Leave a cell blank if you don't
+  know: the phase asks about it, or you can continue and it becomes an open item.
+- Add as many rows as you need. Delete a table you don't need: its phase asks instead.
+- Each table has an example row above it (marked "Example"), from the fictional Harbor Point sample. Examples are
+  removed before generation, so leave them or delete them.
+- Prose still works: write under a heading instead of using its table if that's easier.
+- Don't fill in application IDs, data classification or enterprise NFRs: they come from Knowledge OS, AppInfo and
+  the enterprise NFR standards.
 -->
 
 ## Product name
 
-<!-- The Product this specification covers, for example: Claims Management -->
+<!-- For example: Claims Management -->
 
 ## Domain
 
@@ -26,32 +29,50 @@ Source material is optional: anything you leave out is asked for in its phase. T
 
 ## Scope boundary
 
-<!-- What this Product covers and what it doesn't. Name neighbouring Products in the Domain for anything out of scope,
-so the specification can reference them. For example:
+<!-- What this Product covers and what it doesn't. Name the neighbouring Product for anything out of scope. -->
+
 **In scope**
-- First notice of loss through settlement and closure
+- 
 
 **Out of scope**
-- Policy administration (Policy Administration product)
--->
+- 
 
 ## Business drivers
 
-<!-- Why the Product is changing. Number each driver (D1, D2…) and give a measurable target and date where you
-have one, so PRA and application changes can be linked to them. End with the target-state horizon. For example:
-- D1. Reduce average claim cycle time from 18 days to 10 days by end of 2028.
-- Target-state horizon: 2026–2028.
--->
+<!-- Number each driver so PRA and application changes can be linked to it. Give a measurable target and a date
+where you have one. For example: D1 | Reduce average claim cycle time | 18 days → 10 days | End of 2028 -->
+
+_Example (removed before generation):_
+
+| Driver | What needs to change | Measurable target | By when |
+|---|---|---|---|
+| D1 | Reduce average claim cycle time | 18 days → 10 days | End of 2028 |
+
+| Driver | What needs to change | Measurable target | By when |
+|---|---|---|---|
+| D1 |  |  |  |
+| D2 |  |  |  |
+
+- Target-state horizon: 
 
 ## Stakeholders
 
-<!-- Product owner, business sponsor (name and role), and the main consumers of the Product's PRAs. -->
+_Example (removed before generation):_
+
+| Role | Name | Notes |
+|---|---|---|
+| Product owner | Sarah Patel, VP Claims Operations | Approves the specification |
+
+| Role | Name | Notes |
+|---|---|---|
+| Product owner |  |  |
+| Business sponsor |  |  |
+| Main consumers |  |  |
 
 ## Additional conventions
 
-<!-- Optional. TOGAF, TIME, the Domain, Product and PRA terms with WFCM naming conventions, Markdown output, application data and data classification
-from Knowledge OS, application IDs from Knowledge OS or the AppInfo spreadsheet (when uploaded), and NFR standards
-are applied automatically. Add anything else, for example naming standards. -->
+<!-- Optional. TOGAF, TIME, WFCM naming, Knowledge OS, AppInfo and enterprise NFR standards are applied
+automatically. Add anything else, for example naming standards. -->
 
 ## Document control
 
@@ -60,60 +81,209 @@ are applied automatically. Add anything else, for example naming standards. -->
 - Status: Draft
 - Reviewers:
 
-<!-- When updating an existing specification, give the new version here. The previous version is read from the
-uploaded specification, and both appear in section 9, Changes Since Previous Version. -->
+<!-- When updating an existing specification, give the new version here. -->
 
 ## Source material and product knowledge
 
-<!-- Optional. Jot down only what you know under each heading; leave a heading blank and its phase asks you.
-Empty headings are removed before generation. You can also paste whole documents here ("##" headings are fine
-in this section), or build this section from your documents on the form instead. -->
+<!-- Everything below goes into Source material. Fill in what you know; empty tables are removed before
+generation. You can also paste whole documents at the end, or build this section from your documents on the form. -->
 
 ## Domain context and principles
-<!-- Sibling Products in the Domain, Domain architecture principles and shared platforms. Leave blank and Phase 0 asks. -->
+
+<!-- Phase 0. Sibling Products in the Domain, the Domain's principles and the shared platforms this Product uses. -->
+
+**Sibling Products**
+
+_Example (removed before generation):_
+
+| Product | What it covers | Relationship to this Product |
+|---|---|---|
+| Policy Administration | Policies, endorsements, renewals | System of record for policy data; Claims checks coverage against it |
+
+| Product | What it covers | Relationship to this Product |
+|---|---|---|
+|  |  |  |
+
+**Domain principles** (one per line)
+
+_Example (removed before generation):_
+
+- Cloud-first: new workloads are hosted on Microsoft Azure or delivered as SaaS.
+- API-first integration: all cross-system integration goes through MuleSoft Anypoint; no new point-to-point file transfers.
+
+Your principles:
+
 - 
+
+**Shared platforms used**
+
+_Example (removed before generation):_
+
+| Platform | What this Product uses it for |
+|---|---|
+| MuleSoft Anypoint | All integration with PolicyCore, SAP and the portal |
+
+| Platform | What this Product uses it for |
+|---|---|
+|  |  |
 
 ## Product areas (PRAs)
-<!-- One per line, with a description and the owner if you know them. Leave blank and Phase 1 asks. -->
-- 
+
+<!-- Phase 1, current state. Maturity: Low, Medium or High. -->
+
+_Example (removed before generation):_
+
+| PRA | Description | Owner | Maturity | Pain points |
+|---|---|---|---|---|
+| First Notice of Loss | Capture of a new loss reported by a customer or broker | Maria Lopez, Head of Claims Intake | Low | Phone and email only; agents re-key data into ClaimCenter |
+
+| PRA | Description | Owner | Maturity | Pain points |
+|---|---|---|---|---|
+|  |  |  |  |  |
 
 ## Pain points and maturity
-<!-- Per PRA, only where you know them. Leave blank and Phase 1 asks. -->
+
+<!-- Phase 1. Anything that doesn't fit the PRA table, for example pain points that cross several PRAs. -->
 - 
 
 ## Target-state changes
-<!-- Which PRAs are new, enhanced, consolidated or retired, and why. Leave blank and Phase 2 asks. -->
-- 
+
+<!-- Phase 2. Change type: Retained, Enhanced, New, Consolidated or Retired. Driver: D1, D2… from Business drivers.
+For Consolidated, say into which PRA in the rationale. New PRAs go here too. -->
+
+_Example (removed before generation):_
+
+| PRA | Change type | Rationale | Driver |
+|---|---|---|---|
+| First Notice of Loss | Enhanced | Digital FNOL through the customer portal and mobile, removing re-keying | D1, D4 |
+
+| PRA | Change type | Rationale | Driver |
+|---|---|---|---|
+|  |  |  |  |
 
 ## Applications
-<!-- Names only: IDs come from Knowledge OS or AppInfo. Leave blank and Phase 3 asks. -->
-- 
+
+<!-- Phase 3, current state. Names only: IDs and data classification come from Knowledge OS or AppInfo.
+PRAs supported: names from the PRA table. Build type: Vendor, Custom or SaaS.
+Lifecycle status: for example Strategic, Contained, Sunset. -->
+
+_Example (removed before generation):_
+
+| Application | PRAs supported | Owner | Platform / hosting | Build type | Lifecycle status | Known issues |
+|---|---|---|---|---|---|---|
+| Guidewire ClaimCenter v8 | Coverage Verification, Claim Triage & Assignment, Reserve Management | Raj Mehta, Claims IT Manager | On premises, Oracle DB | Vendor | Sunset: vendor support ends Sep 2028 | Customisations block upgrades |
+
+| Application | PRAs supported | Owner | Platform / hosting | Build type | Lifecycle status | Known issues |
+|---|---|---|---|---|---|---|
+|  |  |  |  |  |  |  |
 
 ## Integrations
-<!-- From → to: what flows, and how if you know. Leave blank and Phase 3 asks. -->
-- 
+
+<!-- Phase 3 (current) and Phase 4 (target). Pattern: for example REST, event, file, batch; "via" a shared platform
+where one is used. State: Current, Target or Both. -->
+
+_Example (removed before generation):_
+
+| From | To | What flows | Pattern | Frequency | State |
+|---|---|---|---|---|---|
+| Guidewire ClaimCenter v8 | SAP S/4HANA | Claim payments | File via SFTP | Daily | Current |
+
+| From | To | What flows | Pattern | Frequency | State |
+|---|---|---|---|---|---|
+|  |  |  |  |  |  |
 
 ## Application dispositions
-<!-- Which applications stay, grow, move or go (TIME), and why. Leave blank and Phase 4 asks. -->
-- 
+
+<!-- Phase 4. TIME: Tolerate, Invest, Migrate or Eliminate; "New" for an application that doesn't exist yet.
+For Migrate and Eliminate, name the receiving application in Target platform or Rationale. -->
+
+_Example (removed before generation):_
+
+| Application | TIME | Target PRAs | Target platform | Rationale | Dependencies / sequencing |
+|---|---|---|---|---|---|
+| Guidewire ClaimCenter v8 | Migrate | Coverage Verification, Claim Triage & Assignment | Guidewire ClaimCenter Cloud | Vendor support ends; cloud-first principle | All claims moved by 31 Aug 2028 |
+
+| Application | TIME | Target PRAs | Target platform | Rationale | Dependencies / sequencing |
+|---|---|---|---|---|---|
+|  |  |  |  |  |  |
 
 ## Data entities and systems of record
-<!-- Key entities and where each is mastered, and whether each is published to ADS (YES or NO); classification and
-retention if known. Leave blank and Phase 5 asks. -->
-- 
+
+<!-- Phase 5. Published to ADS: YES or NO in the target state. Classification and retention come from
+Knowledge OS; add them in Notes only if you know something it doesn't. -->
+
+_Example (removed before generation):_
+
+| Entity | Target system of record | Key attributes | Published to ADS | Notes |
+|---|---|---|---|---|
+| Claim | Guidewire ClaimCenter Cloud | Claim number, loss date, status, reserve | YES |  |
+
+| Entity | Target system of record | Key attributes | Published to ADS | Notes |
+|---|---|---|---|---|
+|  |  |  |  |  |
 
 ## Reporting and analytics
-<!-- Reports and analytics, regulatory or not, and any ADS data products used. Leave blank and Phase 5 asks. -->
-- 
+
+<!-- Phase 5. Type: Regulatory or Non-regulatory. Regulation: only for regulatory use cases.
+ADS data product: its name, or "None" and the source in Notes. -->
+
+_Example (removed before generation):_
+
+| Use case | Type | Regulation or obligation | Consumers | Data required | ADS data product | Frequency / latency |
+|---|---|---|---|---|---|---|
+| Statutory claims reporting | Regulatory | State insurance department filings | Finance, Actuarial | Claims, payments, reserves | Claims Financials | Quarterly |
+
+| Use case | Type | Regulation or obligation | Consumers | Data required | ADS data product | Frequency / latency |
+|---|---|---|---|---|---|---|
+|  |  |  |  |  |  |  |
 
 ## AI use cases
-<!-- Per use case: what it does, host application, AI platform, GALA ID, human oversight, data used, status. Leave blank and Phase 6 asks. -->
-- 
+
+<!-- Phase 6. There's no enterprise source for these: only what you write here is used.
+Host application: from the Applications table. Status: for example Idea, Pilot, Production.
+Leave GALA ID blank if there isn't one yet: it's never invented. -->
+
+_Example (removed before generation):_
+
+| Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status |
+|---|---|---|---|---|---|---|
+| Scores each new claim for fraud risk at FNOL | FraudShield | Vendor model in FraudShield | GALA-1042 | SIU analyst reviews every referral | Claim, policy, claimant history | Pilot |
+
+| Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status |
+|---|---|---|---|---|---|---|
+|  |  |  |  |  |  |  |
 
 ## NFR targets
-<!-- Only targets that differ from enterprise standards. Leave blank and Phase 7 asks. -->
-- 
+
+<!-- Phase 7. Only targets that differ from the enterprise NFR standards, or that the standards don't cover.
+Category: for example Availability, Performance, Security, Resilience (RTO / RPO). -->
+
+_Example (removed before generation):_
+
+| Category | Requirement | Measurable target | Applies to (applications / PRAs) | Source / rationale |
+|---|---|---|---|---|
+| Availability | Customer portal available for FNOL | 99.9% monthly | Customer Claims Portal | Higher than the enterprise standard: customers report losses 24/7 |
+
+| Category | Requirement | Measurable target | Applies to (applications / PRAs) | Source / rationale |
+|---|---|---|---|---|
+|  |  |  |  |  |
 
 ## Roadmap and decisions already made
-<!-- Dates, waves, risks, dependencies and anything already agreed. Leave blank and Phase 4 asks. -->
--
+
+<!-- Phase 4. Waves and dates only where they're agreed: the roadmap is never invented. -->
+
+_Example (removed before generation):_
+
+| Wave | Dates | What changes | Dependencies |
+|---|---|---|---|
+| Wave 1 | Jan–Jun 2027 | Digital FNOL live on the customer portal | PolicyCore coverage API |
+
+| Wave | Dates | What changes | Dependencies |
+|---|---|---|---|
+|  |  |  |  |
+
+**Decisions already made** (one per line)
+- 
+
+**Known risks**
+- 
