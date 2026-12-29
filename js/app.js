@@ -2346,7 +2346,7 @@
   $("resetBtn").onclick = () => {
     if (!resetArmed) { resetArmed = true; $("resetBtn").textContent = "Click again to confirm"; setTimeout(() => { resetArmed = false; $("resetBtn").textContent = "Start over"; }, 3000); return; }
     if (abortCtl) abortCtl.abort();
-    state = freshState(); busy = false; save(); $("intakeForm").reset(); $("importInfo").hidden = true; if (AI) { AI.clear(); renderAppinfo(); } if (SRC) SRC.reset(); fillForm(); renderBaseline(); updateAutoToggle(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
+    state = freshState(); busy = false; save(); $("intakeForm").reset(); $("importInfo").hidden = true; if (AI) { AI.clear(); renderAppinfo(); } if (SRC) SRC.reset(); { const mo = $("moreOpts"); mo.open = false; delete mo.dataset.closed; delete mo.dataset.auto; } fillForm(); renderBaseline(); updateAutoToggle(); render(); resetArmed = false; $("resetBtn").textContent = "Start over";
   };
 
   if (!SKILL) {

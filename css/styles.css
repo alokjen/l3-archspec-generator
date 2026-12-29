@@ -181,14 +181,6 @@ legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
 .appinfo-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .appinfo-cols { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
 .appinfo-cols .ok { background: #eaf6ef; color: #23704a; border: 1px solid #a9d8bd; border-radius: 10px; padding: 1px 8px; font-weight: 600; }
-.appinfo-try { border-top: 1px solid var(--line); margin-top: 12px; }
-.appinfo-try input { flex: 1; min-width: 220px; margin: 0; }
-.appinfo-try table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13px; }
-.appinfo-try th, .appinfo-try td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
-.appinfo-try th { background: #f2f4f8; }
-.appinfo-try .hit { background: #fff3c4; font-weight: 600; }
-.appinfo-try .chosen { color: #23704a; font-weight: 600; }
-.appinfo-try .ask { color: #6d48a6; font-weight: 600; }
 .baseline-info.ai-error { background: var(--stop-bg); border-color: var(--stop-line); }
 .appinfo-top > span { flex: 1; min-width: 240px; }
 .gm-appinfo { background: #eaf6ef; color: #23704a; border: 1px solid #a9d8bd; }
@@ -210,8 +202,6 @@ legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
 .doclist li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; margin-top: 4px; background: #fafbfd; }
 .doclist li.err { border-color: #eab3aa; background: #fffafa; }
 .doclist .doc-st { white-space: nowrap; color: var(--muted); }
-.later { font-size: 12px; margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.chip-off { border-radius: 10px; padding: 1px 8px; font-size: 12px; background: #f0f1f4; color: #8a91a0; border: 1px dashed #c6cbd4; }
 .apps-wrap { overflow-x: auto; }
 table.apps { border-collapse: collapse; width: 100%; margin: 10px 0 4px; font-size: 13px; }
 table.apps th, table.apps td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; }
