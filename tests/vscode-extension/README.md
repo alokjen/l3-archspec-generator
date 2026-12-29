@@ -17,6 +17,8 @@ its `#!` line).
 | `test-backends.js` | Commands; `auto` picks Copilot when it has a Claude model, else Claude Code; the AppInfo lookup through the built-in MCP server; MCP servers from Claude Code's settings and `tools.allow`; `--tools ""`, empty working folder, MCP time limit; images; sign-in error; cancel before and during a request; Claude Code not found |
 | `test-process-reuse.js` | One Claude Code process per phase: follow-ups reuse it and send only the new answer; timing lines; a changed conversation starts a new process; at most two kept; one-off requests end; a failed kept process is retried; cancel; processes closed when VS Code closes |
 | `test-copilot-mcp.js` | Servers read from Copilot's `mcp-config.json`: `local` → `stdio`, `http` with headers, `tools` lists, `cwd` not passed, Claude Code's server wins on a name clash, skipped entries logged, `tools.allow`, `copilotMcp.enabled`, `copilotMcpConfig`, an invalid file, no file |
+| `test-folder.js` | Open a folder on a real temporary folder: listing, the `_shared` folder next to the workspace read without asking (and read only), reading, writing new files and refusing to overwrite, binary writes, staying inside the folder, reopening a remembered folder |
+| `test-sharepoint.js` | `sharepoint.js` against a simulated Microsoft Graph and sign-in: resolving a folder URL, listing (with `_shared` next to the workspace), reading, writing, conflicts, sign-in errors |
 
 `webview-types-e2e.py` (Python and Playwright, run on its own) loads the page inside VS Code's webview exactly as
 the extension builds it, with a simulated host: the Domain / Product chooser, per-type saved work, saving pending
@@ -25,6 +27,8 @@ work before switching type, and carrying over work saved by the earlier single-t
 
 ```
 python3 tests/vscode-extension/webview-types-e2e.py
+python3 tests/vscode-extension/webview-folder-e2e.py       # a workspace folder, through the real folder.js
+python3 tests/vscode-extension/webview-sharepoint-e2e.py   # SharePoint turned on, with a simulated host
 ```
 
 Supporting files: `common.js` (builds a throw-away sandbox in the temp folder with the

@@ -18,7 +18,7 @@ The repo is still named `l3-archspec-generator` (the earlier "L3 domain specific
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.11.0, extension id still `l3-archspec-generator`, settings still
+3. **VS Code extension** (`vscode-extension/`, 0.12.0, extension id still `l3-archspec-generator`, settings still
    `l3spec.*`): for networks where claude.ai is blocked. Model requests go to Claude through **GitHub Copilot**
    (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
    when it offers a Claude model, else Claude Code). Both backends must give the same experience.
@@ -135,7 +135,9 @@ can uninstall it from VS Code.
   `claude-code.js` (Claude Code backend), `page-tools-mcp.js` (tiny MCP server that offers the page's AppInfo
   lookup to Claude Code over a localhost bridge with a token), `webview-html.js` (CSP, no public CDNs; injects
   `L3_INITIAL_STORE` and `L3_INITIAL_TYPE`), `media/host-bridge.js` (page ↔ host messages, `L3_HOST_STORE` by key,
-  `L3_HOST_SWITCH`).
+  `L3_HOST_SWITCH`, and `L3_HOST_WS` for workspaces), `folder.js` (Open a folder: reads and writes only the chosen
+  folder, and reads the `_shared` folder next to it), `sharepoint.js` (Microsoft Graph; used only when
+  `l3spec.sharepoint.enabled` is on, which `extension.js` checks and passes to the page as `L3_SHAREPOINT`).
 - Templates: each type's `##` topic headings under Source material match its `topics` in `js/types.js` (the
   Source material outline and built material use the same list); keep them in step. Each topic is a table whose
   columns match its phase's skill table, with an example above it marked `_Example (removed before generation):_`.
@@ -185,8 +187,10 @@ can uninstall it from VS Code.
 ## Tests
 
 ```
-node tests/vscode-extension/run-all.js                     # released extension (53 checks)
+node tests/vscode-extension/run-all.js                     # released extension, folder.js, sharepoint.js
 python3 tests/vscode-extension/webview-types-e2e.py        # page inside VS Code: chooser, per-type store, carry-over
+python3 tests/vscode-extension/webview-folder-e2e.py       # page inside VS Code with a workspace folder
+python3 tests/vscode-extension/webview-sharepoint-e2e.py   # page inside VS Code with SharePoint turned on
 ```
 
 The extension tests run both backends with a fake `claude` and a throw-away sandbox (see

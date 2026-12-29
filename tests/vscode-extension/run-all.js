@@ -3,7 +3,7 @@
 // Exits with 1 if any check fails.
 "use strict";
 const cp = require("child_process"), path = require("path");
-const tests = ["test-backends.js", "test-process-reuse.js", "test-copilot-mcp.js"];
+const tests = ["test-backends.js", "test-process-reuse.js", "test-copilot-mcp.js", "test-folder.js", "test-sharepoint.js"];
 let failed = false;
 for (const t of tests) {
   console.log("== " + t);

@@ -33,6 +33,7 @@ function safeJson(value) {
  * @param {object} o.initialStore saved page work, by the page's storage keys
  * @param {string|null} o.initialType  the specification type to open on (null: the page shows the chooser)
  * @param {string} o.label       connection label shown in the page header
+ * @param {boolean} o.sharepoint whether the SharePoint route is turned on (l3spec.sharepoint.enabled)
  */
 function buildWebviewHtml(o) {
   let html = o.indexHtml;
@@ -60,7 +61,8 @@ function buildWebviewHtml(o) {
   const inject =
     '<script nonce="' + o.nonce + '">window.L3_INITIAL_STORE = ' + safeJson(o.initialStore || {}) +
     "; window.L3_INITIAL_TYPE = " + safeJson(o.initialType || null) +
-    "; window.L3_HOST_LABEL = " + safeJson(o.label) + ";</script>\n" +
+    "; window.L3_HOST_LABEL = " + safeJson(o.label) +
+    "; window.L3_SHAREPOINT = " + safeJson(!!o.sharepoint) + ";</script>\n" +
     '<script src="' + o.toUri("host-bridge.js") + '"></script>\n';
   const firstScript = html.indexOf("<script");
   html = html.slice(0, firstScript) + inject + html.slice(firstScript);

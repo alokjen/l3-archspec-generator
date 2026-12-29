@@ -2,7 +2,7 @@
   "name": "l3-archspec-generator",
   "displayName": "Architecture Spec Generator",
   "description": "Generates Domain and Product architecture specifications with the domain-architecture-spec and product-architecture-spec skills, using Claude through GitHub Copilot or Claude Code.",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "publisher": "local-enterprise-architecture",
   "license": "UNLICENSED",
   "private": true,
@@ -105,6 +105,31 @@
           "default": 8,
           "minimum": 1,
           "description": "Maximum rounds of MCP tool calls in one generation step before the model must finish its reply."
+        },
+        "l3spec.sharepoint.enabled": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Open shared workspaces straight from SharePoint (a folder URL), through Microsoft Graph. Turn on only once your IT has registered an app for this extension and you've entered its client ID below. Without it, use **Open a folder** on a SharePoint library synced by OneDrive."
+        },
+        "l3spec.sharepoint.clientId": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Client ID of the app your IT registered in Microsoft Entra ID for this extension (delegated Microsoft Graph permission to read and write SharePoint files). Used when `l3spec.sharepoint.enabled` is on."
+        },
+        "l3spec.sharepoint.tenant": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Tenant ID (or domain) for that app. Needed with a client ID for a single-tenant app."
+        },
+        "l3spec.sharepoint.scopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "Files.ReadWrite.All"
+          ],
+          "markdownDescription": "Microsoft Graph permissions to ask for when signing in. `Files.ReadWrite.All` reads and writes the SharePoint files you can already open. Your IT may prefer `Sites.Selected`."
         }
       }
     }
