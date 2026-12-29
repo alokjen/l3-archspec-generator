@@ -60,12 +60,13 @@ Needed: application inventory with the PRAs each supports, plus key attributes (
 
 ### Phase 4: Target State Application Landscape
 
-Needed: target application set, the disposition of every current application and the target PRA mapping.
+Needed: target application set, the disposition of every current application, the target PRA mapping, and, for the C4 diagrams, the people and roles who use the Product and the external systems it exchanges with.
 
 - Assign every current application a TIME disposition (Tolerate, Invest, Migrate, Eliminate); TIME is mandatory. Propose dispositions only as proposals, and ask for confirmation.
 - Produce a table: App ID | Application | Disposition | Target PRAs | Target platform | Rationale | Dependencies / sequencing notes.
 - Produce a Mermaid target-state PRA-to-application diagram, color-coded by disposition.
 - Produce a Mermaid target integration diagram where integration information is available.
+- Produce a C4 System Context diagram and a C4 Container diagram of the target state (see Diagram conventions). Ask for the people and roles who use the Product, and the external systems it exchanges with, where the input does not say.
 - If the architect supplies a transition plan, include a Mermaid `gantt` or phased flowchart for the transition roadmap. Do not invent dates or phases.
 
 **Checkpoint 4.**
@@ -117,7 +118,7 @@ Needed: the NFRs and measurable targets from a matching enterprise NFR standards
 Write it after all other sections are approved, only from the approved sections. It is section 1 and opens the document. Use exactly these sub-sections, numbered and in this order:
 
 - **1.1 Product purpose**: what the Product is for, its scope, and the Domain it belongs to.
-- **1.2 Target state in brief**: the target state in a few sentences, and the most important decisions with the drivers they serve.
+- **1.2 Target state in brief**: the target state in a few sentences, and the most important decisions with the drivers they serve; then the C4 System Context diagram from the Target State Application Landscape, copied unchanged.
 - **1.3 Current to target state**: in this order:
   - a table (Area or step | Current state | Target state), one row per area or workflow step;
   - directly under the table, the current to target state diagram (not a sub-section of its own): one Mermaid diagram of the same table: a "Current state" column and a "Target state" column, with one row per table row, in the same order. Each row is a current-state box with an arrow to its target-state box; each box has the area or step name (with its PRA ID) in bold and a short summary of that cell, in at most 15 words, with no facts that aren't in the table. Colour both boxes in a row by the PRA's approved change type from the Target State PRA Map (Retained, Enhanced, New, Consolidated, Retired). A row that isn't one PRA (for example integration and hosting) is grey (cross-cutting). Where something doesn't exist in the current state, the current box says "Not delivered", with a dashed outline and no fill; where a retired PRA has no target state, the target box says "Retired", in red with a dashed outline. Add a one-line legend under the diagram. This diagram is required: draw it from the table, never leave it out or replace it with text.
@@ -161,8 +162,8 @@ Run every check below and report the results to the architect as a short validat
 - Every `[OPEN-nn]` item is listed in Appendix B, numbers are unique, and everything that depends on one says so.
 
 **Diagrams**
-- Every Mermaid block is syntactically valid: correct diagram keyword, unique node IDs without spaces, labels containing special characters wrapped in double quotes, balanced `subgraph` / `end`, `classDef` defined before use. If a Mermaid renderer or CLI is available (e.g. `npx @mermaid-js/mermaid-cli`), render each diagram to confirm.
-- Diagram content matches the corresponding tables exactly.
+- Every Mermaid block is syntactically valid: correct diagram keyword, unique node IDs without spaces, labels containing special characters wrapped in double quotes, balanced `subgraph` / `end`, `classDef` defined before use. C4 diagrams: `C4Context` or `C4Container` first, unique aliases without spaces, every element declared before a `Rel` uses it, balanced `{` `}` around boundaries, and no `classDef` or `style`. If a Mermaid renderer or CLI is available (e.g. `npx @mermaid-js/mermaid-cli`), render each diagram to confirm.
+- Diagram content matches the corresponding tables exactly, colours included: change types, TIME dispositions, node roles in integration and data-flow diagrams, and Published to ADS in the data model, each with its legend. The C4 Container diagram holds exactly the target-state applications of the Target State Application Landscape, and the System Context diagram in the Product Overview is the same as the one in the Target State Application Landscape.
 
 **Tone**
 - The text reads as an enterprise architect wrote it (see Tone).
