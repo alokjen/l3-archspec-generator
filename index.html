@@ -46,6 +46,7 @@
       </button>
     </div>
     <p class="hint">A Domain has one or more Products; a Product's capabilities are its Product Areas (PRAs). Each type keeps its own saved work, so you can switch at any time without losing anything. Bookmark <code>#domain</code> or <code>#product</code> to open a type directly.</p>
+    <div class="ws-chooser"><strong>Working with colleagues?</strong> Open a shared workspace: it chooses the type from the folder you pick. <button type="button" id="wsChooserBtn" class="btn">Open a workspace</button></div>
     <button type="button" id="chooserClose" class="btn btn-ghost" hidden>Cancel</button>
   </div>
 </div>
@@ -82,6 +83,10 @@
         <button id="carriedDismissBtn" class="btn btn-ghost" type="button">Dismiss</button>
       </div>
       <div id="sampleMsg" class="alert alert-info" hidden></div>
+      <fieldset class="baseline ws" id="wsBox">
+        <legend>Workspace</legend>
+        <div id="wsBody"></div>
+      </fieldset>
       <fieldset class="baseline">
         <legend>AppInfo spreadsheet (optional)</legend>
         <p class="hint">Upload this first: your AppInfo export (.xlsx or .csv), to look up official application IDs. Only its "AppInfo" sheet is used. It's read on your machine and kept in memory for this session only, so upload it each session. While generating, the model searches it with a lookup tool, and only the rows a search returns are sent. Knowledge OS (MCP) is still searched first.</p>
@@ -154,6 +159,7 @@
       </label>
       <form id="intakeForm" novalidate autocomplete="off">
         <div id="modeBanner" class="mode-banner" hidden></div>
+        <div id="sizeWarnIntake" class="alert alert-size" hidden></div>
         <div class="grid2">
           <label><span data-t="nameLabel">Product name</span> <span class="req">*</span>
             <span class="hint"><span class="h-new" data-t="nameNew">The Product this specification covers.</span><span class="h-upd" data-t="nameUpd">From the existing specification. Correct it only if the Product was renamed.</span></span>
@@ -242,6 +248,7 @@
           </div>
         </fieldset>
         <div id="intakeError" class="alert alert-stop" hidden></div>
+        <div id="readyBox" class="alert alert-info ready-box" hidden></div>
         <div id="startWarn" class="start-warn" hidden></div>
         <div class="actions">
           <button class="btn btn-primary" type="submit">Start generation</button>
@@ -251,6 +258,7 @@
 
     <!-- Phase work view -->
     <section id="phaseView" class="card" hidden>
+      <div id="sizeWarnPhase" class="alert alert-size" hidden></div>
       <div class="phase-head">
         <div>
           <p class="eyebrow" id="phaseEyebrow"></p>
@@ -302,6 +310,13 @@
       <div id="replyBox" class="reply" hidden>
         <label id="replyLabel" for="replyText">Your answers</label>
         <textarea id="replyText" rows="6"></textarea>
+        <div class="reply-attach">
+          <input id="replyFiles" type="file" multiple hidden accept=".pptx,.ppsx,.potx,.ppt,.pdf,.docx,.doc,.html,.htm,.mht,.mhtml,.md,.markdown,.txt,.xlsx,.xlsm,.csv">
+          <button id="replyAttachBtn" class="btn btn-small" type="button">Attach files</button>
+          <span class="hint">Word, PDF, PowerPoint, Markdown, text or a spreadsheet: what they say is used for this reply and added to your Source material<span class="ws-only-inline"> (and the file is saved to the workspace folder's input/)</span>.</span>
+          <ul id="replyFileList" class="reply-files"></ul>
+          <p id="replyAttachMsg" class="hint" hidden></p>
+        </div>
         <div id="replyError" class="alert alert-stop" hidden></div>
         <div class="actions">
           <button id="sendReplyBtn" class="btn" type="button">Submit answers</button>
@@ -337,10 +352,12 @@
         <div><p class="eyebrow">Deliverable</p><h2 data-t="docTitle">Product Architecture Specification</h2></div>
         <div class="actions">
           <button id="copyDocBtn" class="btn" type="button">Copy Markdown</button>
+          <button id="downloadLogBtn" class="btn" type="button" hidden>Download full change log</button>
           <button id="downloadDocBtn" class="btn btn-primary" type="button">Download .md</button>
         </div>
       </div>
       <p id="docMsg" class="hint"></p>
+      <div id="wsDocBar" class="ws-docbar" hidden></div>
       <details id="openPanel" class="open-panel" open hidden>
         <summary><strong>Open items (<span id="openCount">0</span>)</strong>: fill in what you now know</summary>
         <p class="hint">Answer any open items you now have the information for, and leave the rest empty. <strong>Update specification</strong> revises only the phases that raised or refer to the items you answered, keeps every other item open with the same number, then runs <span data-t="tailNames">the Product Overview and Validation</span> again for you to approve. Your answers are saved here until you update. To finish another time or on another machine, download the specification and later upload it under <strong>Start from an existing specification</strong>: its open items are asked about first.</p>
@@ -364,7 +381,10 @@
 <script src="js/domain-intake-template.js"></script>
 <script src="js/doc-extract.js"></script>
 <script src="js/appinfo.js"></script>
+<script src="js/intake-tables.js"></script>
 <script src="js/sources.js"></script>
 <script src="js/app.js"></script>
+<script src="samples/workspace/sample-workspace.js"></script>
+<script src="js/workspace.js"></script>
 </body>
 </html>

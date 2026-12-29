@@ -22,16 +22,21 @@ l3-archspec-generator/
 ├── scripts/build-skill.js  Builds skill/dist and skill/skill.js from the parts
 ├── scripts/build-sample.js Regenerates the product sample, claims-intake.md and js/intake-template.js
 ├── scripts/build-domain-sample.js  Regenerates the domain sample and js/domain-intake-template.js
+├── scripts/build-workspace-sample.js  Regenerates the sample workspace (and the test fixture of its v1.0 specs)
+├── scripts/make-appinfo.py The sample workspace's AppInfo.xlsx
 ├── templates/product-intake-template.md, templates/domain-intake-template.md
 │                           Blank Markdown files for filling the form from a file
 ├── js/intake-template.js, js/domain-intake-template.js  The templates for Download template (generated)
 ├── js/doc-extract.js       Converts PowerPoint and PDF baselines to text in the browser
 ├── js/appinfo.js           Reads the AppInfo spreadsheet and provides the model's appinfo_lookup tool
 ├── js/sources.js           Builds Source material from uploaded documents (readers, review, outline)
+├── js/workspace.js         Shared workspaces: opening a folder, filling the form from it, saving versions to it
+├── js/intake-tables.js     The templates' tables: drops examples and blank rows, and the readiness check
 ├── samples/claims-management/  Product sample: form values, source material, test notes, baseline-spec-v1.0.md
 │                           (an out-of-date spec for testing update mode) and sample.js (generated)
 ├── samples/policy-claims-domain/  Domain sample: form values, source material, baseline-domain-spec-v1.0.md
 │                           (an out-of-date domain spec for testing update mode) and sample.js (generated)
+├── samples/workspace/      The sample shared workspace (AppInfo.xlsx, sample-workspace.js generated)
 ├── vscode-extension/       The same page as a VS Code extension using Claude through GitHub Copilot or Claude Code
 │   └── l3-archspec-generator.vsix   Ready-to-install extension package
 ├── tests/vscode-extension/ Tests for the extension's two backends, and for the page inside VS Code
@@ -124,6 +129,17 @@ marked where it belongs and finished later.
   download the specification and upload it later under **Start from an existing specification**: its open items
   are asked about first, recorded findings are proposed as corrections, and the next minor version (for example
   1.0 → 1.1) is proposed.
+
+## Large specifications on the hosted page
+
+The hosted page can send at most 256 KiB in one request. To stay under it without losing what a phase needs, each
+phase gets the shared skill rules plus its own phase (C4 rules only where C4 diagrams are drawn), approved sections
+with table-restating diagrams replaced by a note, earlier drafts of the same phase replaced by a note, and only the
+parts of an existing specification that belong to this phase or haven't been covered yet (mapped by one small
+model request). If a request is still too big, the page trims in a fixed order (diagrams, Domain context,
+later-phase sections, Source material topics of approved phases) and, if that isn't enough, says which parts are
+largest. When a specification is likely to be too large for Validation, a warning appears early and suggests the
+VS Code extension, which has no such limit.
 
 ## Running it inside VS Code with GitHub Copilot or Claude Code (no claude.ai access needed)
 
@@ -246,11 +262,54 @@ Under **Fill the form from a Markdown file**, upload a Markdown file instead of 
 - **Source material and domain knowledge** must be last: everything after its heading goes into the source
   material box, including `##` headings, so whole documents can be pasted there.
 - Any other `##` section (for example "Risks") is added to the source material, so nothing is lost.
+- **The templates are tables.** Drivers, Stakeholders and every Source material topic have a table whose columns
+  match the table its phase writes, with the phase and the allowed values (TIME, change types, YES / NO…) in the
+  guidance. Above each table is an example from the fictional sample, marked "Example (removed before
+  generation)". There are no columns for IDs, data classification or enterprise NFRs: those come from the
+  specification, Knowledge OS, AppInfo and the NFR standards. Prose still works under any heading.
+- **Examples and blank rows never reach the model.** The page drops example tables, the template's blank rows,
+  empty tables and unused headings when it reads the file, and again from the Source material box when generation
+  starts (`js/intake-tables.js`).
+- **Before you start** box, above Start generation: from the tables in Source material, what each phase will still
+  ask about: blank columns (by row), values outside the allowed lists, and topics not filled in (not in update
+  mode). It updates as you type, never blocks starting, and isn't shown for Source material that doesn't use the
+  template's headings (a pasted document).
 - Only the fields in the file are changed. The page lists what it filled and any required field still missing;
   when nothing is missing it offers **Start generation**, after you've reviewed the form.
 
 This is separate from uploading a baseline: the intake file supplies new context; a baseline is an existing
 specification to update. Both can be used together.
+
+## Shared workspaces
+
+A workspace is a folder a team shares (for example on SharePoint): one folder per Domain or Product, and a
+`_shared` folder next to the workspace that every workspace uses.
+
+```
+<parent folder>
+├── _shared/AppInfo.xlsx              the one AppInfo for every workspace (read only)
+└── <workspace folder>
+    ├── <Domain or Product folder>/
+    │   ├── input/intake.md           fills the form; has the line "Type: Domain" or "Type: Product"
+    │   ├── input/<documents>         go into Source material
+    │   └── output/<name>-spec-v<version>.md, source-material.md, <name>-changes-v<version>.md
+```
+
+- **Opening one:** on "What are you specifying?", **Open a shared workspace…**. In a browser: the sample workspace, or
+  a zip downloaded from SharePoint (select the workspace and the `_shared` folder next to it, then Download; with
+  several workspaces in the zip the page asks which). In VS Code also **Open a folder** (a SharePoint folder synced
+  by OneDrive, a network drive or a clone), and a SharePoint URL once the extension's SharePoint route is turned on.
+- **Loading a folder** opens the right form, filled from `intake.md`: AppInfo from `_shared` next to the workspace
+  (a workspace's own `_shared/`, the earlier layout, is used only if there is none next to it, with a note), the
+  latest spec in `output/` as the existing specification, the documents in `input/` in Source material, and for a
+  Product its Domain folder's latest spec as Domain context. While a workspace is open, a one-line bar at the top of
+  the form shows the folder, where it saves, **Switch folder** and **Close workspace**.
+- **Saving:** when Validation is approved, the spec is saved to `output/` as a new version with
+  `source-material.md` and the full change log. Saved versions are never overwritten; if a colleague saved a newer
+  one, you're warned and offered the next number. A spec started without a workspace can be saved into one with
+  **Save to a workspace…** in the document view.
+- **Attachments while reviewing:** **Attach files** under Requested changes or Your answers adds a document to
+  Source material (under "Added by the architect") and, in a workspace, saves it to the folder's `input/`.
 
 ## Updating an existing specification
 
@@ -305,8 +364,12 @@ Markdown, PowerPoint (.pptx) or PDF. If it looks like the other type, the page s
 - Each phase starts from the baseline's matching section and updates it. Precedence: MCP tools where the skill
   makes them the first source (Knowledge OS, enterprise NFR standards), then your new input, then the baseline.
 - Existing IDs are kept, nothing is dropped silently, and the Validation phase adds **9. Changes Since Previous
-  Version**: the previous version (from the baseline) and the new one (from the form), then a table of every
-  change. Earlier terms and capability IDs are converted (CAP-03 becomes PRA-03) and recorded there.
+  Version**: the previous version (from the baseline) and the new one (from the form), then a short table with at
+  most one row per section and change type. The full row-by-row log is a separate file,
+  `<name>-changes-v<version>.md` (**Download full change log**, or saved with the spec in a workspace). Earlier
+  terms and capability IDs are converted (CAP-03 becomes PRA-03) and recorded there.
+- **Faster Validation:** each approved section is compared with the existing specification in the background as
+  you approve it, so Validation only assembles section 9.
 
 The skill's "Updating an existing specification" section defines these rules.
 
@@ -322,7 +385,10 @@ section, integrations only as a diagram, and Recoveries & Subrogation still insi
 
 `samples/claims-management/` holds the Claims Management Product, including `baseline-spec-v1.0.md`, an out-of-date earlier version for testing update mode (**Use sample baseline**):
 `form-values.md` lists what to type into each field, plus test notes describing what the finished
-specification should contain. The sample is complete, so no phase should stop for missing input. `claims-source-material.md` is the source material; **Load sample data** puts it straight into the source material box.
+specification should contain. The sample is complete, so no phase should stop for missing input. Both samples are
+filled-in templates, as an architect would write them: `claims-architect-input.md` and `domain-architect-input.md`
+are their Source material tables, by name (no IDs), and **Load sample data** puts them straight into the source
+material box. `claims-source-material.md` holds the same facts as a document.
 **Use sample documents** (in the Source material section) loads the same material split the way an architect's
 documents usually are: a Markdown write-up, a Confluence page exported as HTML and an application spreadsheet (.csv)
 with its columns in its own order. The spreadsheet gives a different extended-support date for ClaimCenter v8 on

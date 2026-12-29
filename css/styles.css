@@ -288,3 +288,75 @@ mark.open-item { background: #fff1c7; color: #6b4a00; border: 1px solid #e6c35c;
 .type-mismatch { margin-top: 8px; padding: 8px 10px; border-left: 3px solid #c99a1a; background: #fff8e6; }
 @media (max-width: 640px) { .chooser-opts { grid-template-columns: 1fr; } }
 
+
+/* workspace */
+fieldset.ws { border-color:#b9a3d6; background:#fbf8fe; }
+.ws-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+.ws-row input { flex:1; min-width:260px; }
+.ws-file { cursor:pointer; }
+.ws-head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start; }
+.ws-me { display:inline-flex; gap:6px; align-items:center; font-size:13px; }
+.ws-me input { width:140px; }
+.ws-ai { margin:8px 0; font-size:13px; }
+table.ws-folders { width:100%; border-collapse:collapse; font-size:13px; margin:6px 0; }
+table.ws-folders th, table.ws-folders td { text-align:left; padding:6px 8px; border-bottom:1px solid #e5e7eb; vertical-align:top; }
+table.ws-folders tr.ws-current td { background:#f1ebf9; }
+.ws-loaded { margin-top:10px; padding:10px 12px; background:#fff; border:1px solid #e5e7eb; border-radius:8px; font-size:13px; }
+.ws-loaded ul { margin:6px 0 0; padding-left:20px; }
+.ws-loaded li { margin:3px 0; }
+.ws-loaded li.ws-ok::marker { content:"✓  "; color:#3c8a36; }
+.ws-loaded li.ws-warn::marker { content:"!  "; color:#b45309; font-weight:700; }
+.ws-loaded li.ws-info::marker { content:"–  "; color:#6b7280; }
+.ws-chooser { margin:14px 0 6px; padding:10px 12px; border:1px dashed #b9a3d6; border-radius:8px; background:#fbf8fe; display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:14px; }
+.ws-docbar { margin:8px 0 12px; padding:10px 12px; border:1px solid #b9a3d6; border-radius:8px; background:#fbf8fe; font-size:13px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.ws-docmsg { flex-basis:100%; }
+.ws-docacts { display:flex; gap:8px; flex-wrap:wrap; }
+
+.ws-from { margin:6px 0 8px; padding:8px 10px; background:#fff; border:1px solid #d9cbea; border-radius:6px; font-size:13px; }
+.ws-from-tag { display:inline-block; padding:0 6px; margin-right:4px; border-radius:8px; background:#efe6f7; color:#5b3a86; font-size:11px; font-weight:600; }
+/* after a workspace load the form came from intake.md, so the new-specification hints apply */
+#intakeForm.ws-intake .h-upd { display: none; }
+#intakeForm.ws-intake .h-new { display: inline; }
+/* workspace-only mode, from "Open a workspace" on the chooser */
+body.ws-only .layout { grid-template-columns: 1fr; max-width: 1000px; }
+body.ws-only .tracker, body.ws-only #resetBtn, body.ws-only #typeChangeBtn { display: none; }
+body.ws-only #phaseView, body.ws-only #docView, body.ws-only #draftView { display: none !important; }
+body.ws-only #intakeView, body.ws-only #intakeView[hidden] { display: block !important; }
+body.ws-only #intakeView > :not(#wsBox) { display: none !important; }
+body.ws-only #wsBox { margin-top: 0; }
+.ws-only-intro { margin: 0 0 8px; font-size: 14px; }
+
+/* The document's own colours for quotes, inline code and links. Inside VS Code, a webview also gets VS Code's
+   default styles, which colour these with the editor theme (for example a near-black quote background in a dark
+   theme) and made the "Incomplete specification" and "Validation findings" notes unreadable. */
+.md blockquote { margin: 12px 0; padding: 8px 14px; background: var(--stop-bg); color: var(--ink); border-left: 4px solid var(--stop-line); border-radius: 4px; }
+.md blockquote p { margin: 4px 0; }
+.md code { background: #eef1f6; color: var(--ink); padding: 1px 4px; border-radius: 3px; font-size: 0.92em; }
+.md pre code { background: none; padding: 0; color: var(--ink); }
+.md a { color: var(--accent); }
+.ws-srcsum { margin: 10px 0 14px; }
+.ws-attn { color: #b45309; font-weight: 600; }
+
+/* attachments in the reply box */
+.reply-attach { margin: 6px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.reply-attach .hint { margin: 0; }
+.reply-files { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.reply-files:empty { display: none; }
+.reply-files li { background: var(--chip-bg, #eef2f7); border: 1px solid var(--line, #d0d7e2); border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.reply-files button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; color: inherit; }
+body:not(.has-ws) .ws-only-inline { display: none; }
+
+/* early warning that a specification is large for the hosted page */
+.alert-size { background: #fff7e6; border: 1px solid #e3b341; color: #4a3500; }
+
+/* the workspace as a one-line bar in the form */
+fieldset.ws.ws-compact { padding: 8px 12px; }
+fieldset.ws.ws-compact > legend { display: none; }
+.ws-barline { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 14px; }
+.ws-baracts { display: flex; flex-wrap: wrap; gap: 6px; }
+details.ws-loaded { margin-top: 6px; font-size: 13px; }
+details.ws-loaded summary { cursor: pointer; color: var(--muted, #555); }
+
+/* readiness check above Start generation */
+.ready-box ul { margin: 4px 0 0 18px; padding: 0; }
+.ready-box li { margin: 2px 0; font-size: 14px; }

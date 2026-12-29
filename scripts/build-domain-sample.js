@@ -27,7 +27,9 @@ for (const m of formMd.matchAll(/\*\*(.+?)\*\*\s*\n```\n([\s\S]*?)\n```/g)) {
 for (const m of formMd.matchAll(/^- (\w+): `([^`]*)`/gm)) { const key = META[m[1]]; if (key) fields[key] = m[2]; }
 const missing = Object.values(LABELS).filter((k) => !fields[k]);
 if (missing.length) { console.error("form-values.md is missing values for: " + missing.join(", ")); process.exit(1); }
-fields.sources = sourceMd.trim();
+// In the template's format, as an architect fills it in (the Source material tables).
+fields.sources = fs.readFileSync(path.join(dir, "domain-architect-input.md"), "utf8").trim();
+void sourceMd;
 
 const baselineName = "baseline-domain-spec-v1.0.md";
 const sample = {

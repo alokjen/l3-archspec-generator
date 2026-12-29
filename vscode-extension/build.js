@@ -32,7 +32,10 @@ for (const rel of [
   "js/domain-intake-template.js",
   "js/doc-extract.js",
   "js/appinfo.js",
+  "js/intake-tables.js",
   "js/sources.js",
+  "js/workspace.js",
+  "samples/workspace/sample-workspace.js",
 ]) copy(path.join(root, rel), path.join(web, rel));
 
 // Bundled libraries (replace the public CDNs).

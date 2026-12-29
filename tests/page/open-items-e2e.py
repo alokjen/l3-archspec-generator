@@ -14,7 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEMO = ROOT
 NM = os.path.join(ROOT, "vscode-extension", "node_modules")
 KEY = "l3spec.product.v1"
-GAPS = [r"^## 7\. Non-functional requirements[\s\S]*?(?=^## )", r"^### Retention and archival[\s\S]*?(?=^###? )", r"^### Transition plan[\s\S]*?(?=^###? )"]
+GAPS = [r"^## NFR targets[\s\S]*?(?=^## )", r"^\*\*Retention and archival\*\*[\s\S]*?(?=^## )", r"^\| Wave \| Dates[\s\S]*?(?=^\*\*Decisions)"]
 LIBS = {
     "marked.min.js": NM + "/marked/marked.min.js",
     "purify.min.js": NM + "/dompurify/dist/purify.min.js",
@@ -103,7 +103,7 @@ with sync_playwright() as pw:
           res.forEach((r) => { v = v.replace(new RegExp(r, 'm'), ''); }); t.value = v; t.dispatchEvent(new Event('input', { bubbles: true })); }""", GAPS)
     load_gaps()
     src = pg.input_value("textarea[name=sources]")
-    ok("Non-functional requirements" not in src and "Retention and archival" not in src and "Transition plan" not in src and "Current application inventory" in src, "sample with gaps drops NFRs, retention and transition plan only")
+    ok("## NFR targets" not in src and "Retention and archival" not in src and "| Phase 1 | 2027-04-01" not in src and "## Applications" in src and "**Decisions already made**" in src, "sample with gaps drops NFRs, retention and transition plan only")
     ok(pg.is_hidden("#autoAnswerWrap"), "auto-answer is off for the sample with gaps")
 
     # Required fields still required.
@@ -315,7 +315,7 @@ with sync_playwright() as pw:
     ok("## Domain, Product and Product Area hierarchy" in q0 and "PRA-01, PRA-02" in q0, "skill sent with the hierarchy and PRA IDs")
     ok("this specification covers one Product" in proto and "Product Areas (PRAs)" in proto and "L3 domain" not in proto.replace("never L4 domain, L3 domain or L2 capability", ""), "phase protocol uses Domain, Product and PRAs only")
     ok("### Product name (the Product this specification covers)\nClaims Management" in ctxb and "### Domain (the parent of the Product)\nPolicy & Claims Operations" in ctxb, "context labels the Product and Domain")
-    ok("| PRA-01 |" in ctxb and "| CAP-" not in ctxb and ctxb.count("CAP-0") == 1, "sample source material uses PRA IDs (one note maps CAP-01 to PRA-01)")
+    ok("| First Notice of Loss | Capture of a new loss" in ctxb and "| CAP-" not in ctxb and "CAP-01 becoming PRA-01" in ctxb, "sample source material is the template's tables, by name (one note maps CAP-01 to PRA-01)")
     for _ in range(40):
         np.wait_for_timeout(150)
         if np.is_visible("#docView"): break

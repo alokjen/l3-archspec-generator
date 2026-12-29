@@ -20,32 +20,45 @@ Policy & Claims Operations
 
 **Scope boundary (in scope / out of scope)**
 ```
-In scope: personal auto and homeowners claims from first notice of loss through assessment, settlement, payment and closure, including claims correspondence, fraud screening, customer claim self-service and claims reporting.
-Out of scope: commercial lines claims; recoveries and subrogation (Recoveries & Subrogation product); policy administration (Policy Administration product); billing (Billing & Collections product); reinsurance.
+**In scope**
+- Personal auto and homeowners claims from first notice of loss through assessment, settlement, payment and closure
+- Claims correspondence, fraud screening, customer claim self-service and claims reporting
+
+**Out of scope**
+- Commercial lines claims
+- Recoveries and subrogation (Recoveries & Subrogation product)
+- Policy administration (Policy Administration product)
+- Billing (Billing & Collections product)
+- Reinsurance
 ```
 
 **Business drivers, strategic objectives, target-state horizon**
 ```
-D1. Reduce average claim cycle time from 18 days to 10 days by end of 2028.
-D2. Reduce estimated fraud leakage from 6% to 3% of paid losses by end of 2028.
-D3. Move all production claims off Guidewire ClaimCenter v8 by 31 August 2028, within the extended vendor support window (ends 30 September 2028), and complete its technical decommissioning by 31 December 2028.
-D4. Improve claims Net Promoter Score from +12 to +30 by end of 2028.
-Target-state horizon: 2026–2028.
+| Driver | What needs to change | Measurable target | By when |
+|---|---|---|---|
+| D1 | Reduce average claim cycle time | 18 days → 10 days | End of 2028 |
+| D2 | Reduce estimated fraud leakage | 6% → 3% of paid losses | End of 2028 |
+| D3 | Move all production claims off Guidewire ClaimCenter v8, within the extended vendor support window (ends 30 September 2028), and complete its technical decommissioning | Production claims moved by 31 August 2028; decommissioning complete | 31 December 2028 |
+| D4 | Improve claims Net Promoter Score | +12 → +30 | End of 2028 |
+
+- Target-state horizon: 2026–2028.
 ```
 
 **Stakeholders**
 ```
-Product owner: Sarah Patel, VP Claims Operations
-Business sponsor: James Okafor, Chief Operating Officer
-Key consumers: claims adjusters, call centre agents, customers and brokers, Finance, Actuarial, Special Investigations Unit (SIU)
+| Role | Name | Notes |
+|---|---|---|
+| Product owner | Sarah Patel, VP Claims Operations | Confirms all facts and decisions in this input |
+| Business sponsor | James Okafor, Chief Operating Officer | Approves the Phase 2 budget |
+| Main consumers | Claims adjusters, call centre agents, customers and brokers, Finance, Actuarial, Special Investigations Unit (SIU) | |
 ```
 
 **Source material and product knowledge**
-The full contents of `claims-source-material.md`.
+The full contents of `claims-architect-input.md`: the template's Source material tables, filled in as an architect would. (`claims-source-material.md` holds the same facts as a document; it's split into the sample documents for "Build source material".)
 
 **Additional conventions**
 ```
-PRA IDs use the PRA-nn references and application IDs the APPnn references in the source material.
+None beyond the standards the page applies.
 ```
 
 **Document control**

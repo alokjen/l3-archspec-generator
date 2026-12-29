@@ -429,6 +429,17 @@
       }
       out.push(rest); return out;
     }
+    // one document attached to a reply. Reads it like Source material: one extraction call per part, pictures
+    // included when the page can send them. Returns Markdown lines "- [Topic] fact (where)".
+    async function extractDoc(name, kind, text, images) {
+      const sample = api.sample(), canImages = await api.imagesSupported(), out = [], parts = chunks(text || "");
+      for (let p = 0; p < parts.length; p++) {
+        const imgs = canImages && p === 0 ? (images || []).map((x) => x.blob) : [];
+        const res = await sample(extractPrompt({ name, kind }, parts[p], p + 1, parts.length, imgs.length > 0), Object.assign({ modelTier: "default", cache: false, hostTools: false }, imgs.length ? { images: imgs } : {}));
+        (api.extractJson(res.text || "").items || []).forEach((it) => { if (it && TOPIC[it.topic] && clean(it.text)) out.push("- [" + TOPIC[it.topic].title + "] " + clean(it.text) + " (" + (clean(it.where) || "—") + ")"); });
+      }
+      return out.join("\n");
+    }
     async function build() {
       const s = S();
       if (mem.busy || !api.live()) return;
@@ -589,6 +600,7 @@
         : "<!-- Built from your documents. Each line names its source. -->\n") + out.join("\n\n") + "\n" + BUILT_END;
     }
     function cleanOutline(text) {
+      if (window.SPEC_INTAKE) text = window.SPEC_INTAKE.stripEmpty(window.SPEC_INTAKE.stripExamples(text));   // template tables
       const names = TOPICS.map((t) => "## " + t.title);
       return text.split(/(?=^## )/m).map((p) => {
         const head = p.split("\n")[0].trim();
@@ -707,6 +719,7 @@
       busy: () => mem.busy,
       // For tests and the sample.
       addFiles, rowsToApps, splitPasted, htmlToMarkdown, readDocx,
+      readFile, extractDoc,   // attachments in the reply box
     };
   }
 
