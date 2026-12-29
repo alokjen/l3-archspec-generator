@@ -360,3 +360,19 @@ details.ws-loaded summary { cursor: pointer; color: var(--muted, #555); }
 /* readiness check above Start generation */
 .ready-box ul { margin: 4px 0 0 18px; padding: 0; }
 .ready-box li { margin: 2px 0; font-size: 14px; }
+
+/* One "Start with what you have" box, short hints with "More", and a closed "More options". */
+.more-btn { font-size: 12px; }
+.start-box .upl { padding: 10px 0 8px; }
+.start-box .upl + .upl { border-top: 1px solid var(--line); }
+.start-box .upl > h3 { font-size: 14px; margin: 0 0 2px; }
+.start-box .upl > .hint { margin-bottom: 6px; }
+.start-box .diag-how { margin: 0 0 6px; font-size: 13px; }
+.start-box .diag-how > summary { color: var(--muted); cursor: pointer; font-size: 12px; }
+.sample-bar .auto-toggle { flex-basis: 100%; margin: 4px 0 0; padding: 0; border: 0; background: none; }
+.src-apps { margin-top: 6px; }
+.more-opts { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; }
+.more-opts > summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.more-opts[open] > summary { margin-bottom: 8px; }
+.more-opts > label { margin-top: 4px; }
+.more-opts .doc-control { margin-top: 12px; }

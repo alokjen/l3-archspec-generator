@@ -330,16 +330,13 @@ with sync_playwright() as pw:
       localStorage.setItem('l3spec.state.v1', JSON.stringify({ intake: { domainName: 'Claims Management', parentL4: 'Policy & Claims Operations', scope: 'In scope: claims.', drivers: 'D1. Faster.' },
         phases: [{ approved: '## Intake Summary' }, { approved: '## 2. Old section' }, {}, {}, {}, {}, {}, { approved: '## 1. Executive Summary\\n\\nOld summary.' }, {}] })); }""")
     p3.goto(HTTP_URL + "#product"); p3.wait_for_function("/Connected|Manual/.test((document.getElementById('connStatus') || {}).textContent || '')"); p3.wait_for_timeout(300)
-    ok(p3.input_value("input[name=domainName]") == "Claims Management" and p3.is_visible("#carriedNote") and "2 approved sections" in p3.inner_text("#carriedNote"), "browser: earlier single-type work carried into Product, with its draft offered")
-    with p3.expect_download() as d3: p3.click("#carriedDraftBtn")
-    draft = open(d3.value.path()).read()
-    ok(draft.find("Executive Summary") < draft.find("Old section") and "earlier draft (not validated)" in draft and "Intake Summary" not in draft, "earlier draft downloads in the earlier document order")
+    ok(p3.input_value("input[name=domainName]") == "Claims Management" and p3.locator("#carriedNote").count() == 0, "browser: earlier single-type work carried into Product's form, without a notice")
     ok(p3.evaluate("JSON.parse(localStorage.getItem('l3spec.state.v1')).intake.domainName") == "Claims Management", "the earlier saved work is left in place")
     p3.reload(); p3.wait_for_function("/Connected|Manual/.test((document.getElementById('connStatus') || {}).textContent || '')"); p3.wait_for_timeout(300)
     p3.click("#resetBtn"); p3.click("#resetBtn"); p3.reload(); p3.wait_for_function("/Connected|Manual/.test((document.getElementById('connStatus') || {}).textContent || '')"); p3.wait_for_timeout(300)
     ok(p3.input_value("input[name=domainName]") == "", "after Start over and a reload, the form shows no old values")
     st3 = p3.evaluate("JSON.parse(localStorage.getItem('l3spec.product.v1'))")
-    ok(not (st3.get("intake") or {}).get("domainName") and not st3.get("carried") and p3.is_hidden("#carriedNote"), "after Start over, earlier work is not carried over again: " + str((st3.get("intake"), st3.get("carried"))))
+    ok(not (st3.get("intake") or {}).get("domainName") and not st3.get("carried"), "after Start over, earlier work is not carried over again: " + str((st3.get("intake"), st3.get("carried"))))
     c3.close()
 
     ok(not errors, "no page errors: " + "; ".join(errors[:3]))

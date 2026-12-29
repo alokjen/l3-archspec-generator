@@ -73,12 +73,10 @@ with sync_playwright() as pw:
     open_page(sw)
     ok(pg.is_hidden("#typeChooser") and "Architecture Spec Generator: Product" in pg.inner_text("h1"), "redrawn on Product, no chooser")
     ok(pg.input_value("input[name=domainName]") == "Claims Management" and pg.input_value("input[name=parentL4]") == "Policy & Claims Operations" and pg.input_value("textarea[name=scope]") == "In scope: claims.", "earlier work carried over: the form")
-    ok(pg.is_visible("#carriedNote") and "1 approved section" in pg.inner_text("#carriedNote") and pg.is_visible("#carriedDraftBtn"), "carried-over notice offers the earlier draft")
+    ok(pg.locator("#carriedNote").count() == 0, "carried over without a notice")
     pg.wait_for_timeout(500); host_messages()
     ok(store.get("l3spec.product.v1", {}).get("intake", {}).get("domainName") == "Claims Management" and store.get("l3spec.state.v1.carried") is True, "carried work saved under the Product key; the earlier copy is marked carried, not changed")
     ok(store["l3spec.state.v1"] == legacy, "the earlier saved work itself is untouched")
-    pg.click("#carriedDismissBtn"); pg.wait_for_timeout(500); host_messages()
-    ok(pg.is_hidden("#carriedNote") and store["l3spec.product.v1"]["carried"]["dismissed"], "notice dismissed and remembered")
 
     # Switch to Domain: the product work is flushed before the redraw.
     pg.fill("textarea[name=drivers]", "D1. Faster claims.\nD2. Edited just before switching.")
@@ -90,7 +88,7 @@ with sync_playwright() as pw:
     ok(sw == "domain" and "Edited just before switching" in store["l3spec.product.v1"]["intake"].get("drivers", ""), "switching saves pending work before asking for the redraw")
     open_page(sw)
     ok("Architecture Spec Generator: Domain" in pg.inner_text("h1") and pg.is_hidden("#parentField") and pg.input_value("input[name=domainName]") == "", "redrawn on Domain: its own, empty form")
-    ok(pg.is_hidden("#carriedNote"), "earlier work isn't carried into Domain")
+    ok(not store.get("l3spec.domain.v1", {}).get("carried"), "earlier work isn't carried into Domain")
     pg.click("#loadSampleBtn"); pg.wait_for_timeout(500); host_messages()
     ok(store.get("l3spec.domain.v1", {}).get("intake", {}).get("domainName") == "Policy & Claims Operations", "domain work saved under its own key")
 

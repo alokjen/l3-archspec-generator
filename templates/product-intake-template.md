@@ -1,7 +1,7 @@
 # Product Architecture Context
 
 <!--
-Fill in this file and upload it with "Fill the form from a Markdown file" on the Architecture Spec Generator page,
+Fill in this file and upload it as "Filled-in intake.md" (under "Start with what you have") on the Architecture Spec Generator page,
 with Product chosen. In a workspace, this file is the folder's input/intake.md.
 
 How it works:

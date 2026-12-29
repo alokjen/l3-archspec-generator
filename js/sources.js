@@ -686,6 +686,7 @@
       markDirty(); save(); render();
     });
     $("srcAppsTbl").addEventListener("click", (e) => { const i = e.target.dataset.del; if (i !== undefined) { S().apps.splice(+i, 1); markDirty(); save(); render(); } });
+    $("srcPasteLink").onclick = () => { const w = $("srcPasteWrap"); w.hidden = !w.hidden; w.dataset.open = w.hidden ? "" : "1"; if (!w.hidden) $("srcPaste").focus(); };
     $("srcPasteBtn").onclick = () => {
       const v = $("srcPaste").value; if (!v.trim()) return;
       const r = rowsToApps(splitPasted(v), "Pasted");

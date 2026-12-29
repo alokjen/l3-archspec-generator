@@ -125,7 +125,7 @@ const sample = {
         fields: { version: "2.0" } }   // form values that change when the sample baseline is used
     : null,
 };
-// The same sample as an intake file, for testing "Fill the form from a Markdown file".
+// The same sample as an intake file, for testing "Filled-in intake.md".
 const root = path.join(__dirname, "..");
 const SECTIONS = [
   ["Product name", "domainName"], ["Domain", "parentL4"], ["Scope boundary", "scope"],
