@@ -43,7 +43,7 @@ if (missing.length) {
 
 // The source material goes straight into the "Source material and product knowledge" box
 // so the architect can see and edit it, rather than as a hidden attachment.
-// DEMO: in the template's format, as an architect fills it in (the Source material tables).
+// In the template's format, as an architect fills it in (the Source material tables).
 fields.sources = fs.readFileSync(path.join(dir, "claims-architect-input.md"), "utf8").trim();
 
 // Sample documents for "Build source material": the same source material, split the way an architect's
