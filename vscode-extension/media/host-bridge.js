@@ -24,6 +24,9 @@
       Promise.resolve().then(() => { if (!tool) throw new Error("Unknown page tool " + m.name); return tool.execute(m.input || {}); })
         .then((result) => vscodeApi.postMessage({ type: "pageToolResult", callId: m.callId, ok: true, result }))
         .catch((e) => vscodeApi.postMessage({ type: "pageToolResult", callId: m.callId, ok: false, error: (e && e.message) || String(e) }));
+    } else if (m.type === "wsDone") {
+      waiting.delete(m.id);
+      if (m.ok) w.resolve(m.result); else { const err = new Error(m.message || "The workspace request failed."); err.code = m.code || ""; err.status = m.status || 0; w.reject(err); }
     } else if (m.type === "saveDone") {
       waiting.delete(m.id);
       if (m.ok) w.resolve({ path: m.path });
@@ -76,6 +79,21 @@
         vscodeApi.postMessage({ type: "save", id, filename, data: typeof data === "string" ? data : String(data) });
       });
     },
+  };
+
+  // Shared workspaces, through the extension: a folder on this computer, or SharePoint through Microsoft Graph
+  // when l3spec.sharepoint.enabled is on (the page shows the SharePoint URL box only then).
+  function ws(op, args) {
+    const id = ++seq;
+    return new Promise((resolve, reject) => { waiting.set(id, { resolve, reject }); vscodeApi.postMessage(Object.assign({ type: "ws", id, op }, args || {})); });
+  }
+  window.L3_HOST_WS = {
+    open: (url, silent) => ws("open", { url, silent: !!silent }),
+    openFolder: (path, silent) => ws("openFolder", { path: path || "", silent: !!silent }),
+    list: () => ws("list"),
+    read: (fileId) => ws("read", { fileId }),
+    write: (path, data, overwrite, b64) => ws("write", { path, data, overwrite: !!overwrite, b64: !!b64 }),
+    sharepoint: !!window.L3_SHAREPOINT,
   };
 
   window.claude = {

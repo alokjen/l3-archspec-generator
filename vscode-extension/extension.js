@@ -11,12 +11,16 @@ const path = require("path");
 const crypto = require("crypto");
 const { buildWebviewHtml } = require("./webview-html");
 const CC = require("./claude-code");
+const SP = require("./sharepoint");   // shared workspaces on SharePoint (only when l3spec.sharepoint.enabled)
+const FOLDER = require("./folder");  // shared workspaces in a folder on this computer
+let wsKind = "";
 
 // The page's saved work, by the page's own storage keys (see js/types.js): one entry per specification type,
 // the last type chosen, and "l3spec.state.v1", the earlier single-type form's work (read once, then carried over).
 const STATE_KEY = "l3spec.pageState";           // where the earlier extension kept the single-type page's work
 const PAGE_STORE_PREFIX = "l3spec.page:";
-const PAGE_KEYS = ["l3spec.product.v1", "l3spec.domain.v1", "l3spec.lastType", "l3spec.state.v1.carried"];
+// The page's saved work, plus the workspace session (which workspace is open, and the screen it was on).
+const PAGE_KEYS = ["l3spec.product.v1", "l3spec.domain.v1", "l3spec.lastType", "l3spec.state.v1.carried", "l3spec.ws.session", "l3spec.ws.only", "l3spec.ws.me", "l3spec.ws.ref"];
 let pageType = null;                             // the type the panel shows; null opens the Domain / Product chooser
 let storeChain = Promise.resolve();              // store writes, in order, so a redraw always sees the latest work
 function pageStore(context) {
@@ -28,6 +32,8 @@ function pageStore(context) {
 }
 const MAX_TOOL_ROUNDS = 8;
 let output = null;
+// SharePoint through Microsoft Graph needs an app registered by IT; it stays off until the architect turns it on.
+function sharepointEnabled() { return vscode.workspace.getConfiguration("l3spec").get("sharepoint.enabled") === true; }
 function log(line) { if (!output) output = vscode.window.createOutputChannel("Architecture Spec Generator"); output.appendLine("[" + new Date().toISOString() + "] " + line); }
 const MODEL_KEY = "l3spec.chosenModel";
 const CC_MODEL_KEY = "l3spec.claudeCodeModel";
@@ -206,6 +212,7 @@ async function renderHtml(context, webview) {
     initialStore: pageStore(context),
     initialType: pageType,
     label,
+    sharepoint: sharepointEnabled(),
   });
 }
 
@@ -260,6 +267,17 @@ async function handleMessage(context, msg, pending) {
     return;
   }
   if (msg.type === "save") return saveFile(msg);
+  if (msg.type === "ws") {                   // a shared-workspace request from the page (js/workspace.js)
+    // A folder on this computer (for example synced by OneDrive) or SharePoint itself; list/read/write go to the one opened last.
+    if (msg.op === "openFolder") wsKind = "folder";
+    else if (msg.op === "open") {
+      if (!sharepointEnabled()) { post({ type: "wsDone", id: msg.id, ok: false, code: "disabled", message: "Opening SharePoint directly is turned off (l3spec.sharepoint.enabled). Use Open a folder on the SharePoint library synced by OneDrive." }); return; }
+      wsKind = "sharepoint";
+    }
+    try { post({ type: "wsDone", id: msg.id, ok: true, result: await (wsKind === "folder" ? FOLDER.handle(msg, log) : SP.handle(msg, log)) }); }
+    catch (e) { post({ type: "wsDone", id: msg.id, ok: false, code: e.code || "", status: e.status || 0, message: (e && e.message) || String(e) }); }
+    return;
+  }
 }
 
 function errorCode(e) {

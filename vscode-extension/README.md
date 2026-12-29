@@ -38,7 +38,7 @@ and **Download .md** all work as on the hosted version, and the same with either
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.11.0 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.12.0 once it's installed.
 
 ## Use
 
@@ -54,6 +54,55 @@ The header shows the backend and model in use, for example `Copilot · Claude Op
 `Claude Code · opus · 2 MCP servers`.
 
 **Download .md** opens a Save dialog and writes the specification to the folder you choose.
+
+## Shared workspaces
+
+A workspace is a folder your team shares: one folder per Domain or Product, with a `_shared` folder next to the
+workspaces that holds the one AppInfo they all use. Setting up `_shared` is a prerequisite: the extension reads it
+without asking and never writes to it.
+
+```
+<parent folder>
+├── _shared/AppInfo.xlsx              ← the one AppInfo for every workspace (read only)
+├── <another workspace>/
+└── <workspace folder>                ← the folder you open
+    ├── <Domain folder>/
+    │   ├── input/intake.md           ← fills the form; has the line "Type: Domain"
+    │   └── output/<name>-domain-spec-v1.0.md
+    └── <Product folder>/
+        ├── input/intake.md           ← "Type: Product", and its Domain under "## Domain"
+        ├── input/<documents>         ← go into Source material
+        └── output/<name>-spec-v2.0.md, source-material.md, <name>-changes-v2.0.md
+```
+
+On the "What are you specifying?" screen click **Open a shared workspace…**:
+
+| Way | What it needs |
+|---|---|
+| **Open a folder** (recommended) | A folder on this computer: your SharePoint folder synced by OneDrive (**Sync** in SharePoint; check with IT that syncing the library is allowed), a network drive or a Git clone. The extension reads and writes only that folder and the `_shared` folder next to it (read only); OneDrive uploads the changes. No sign-in is needed. |
+| **SharePoint folder URL** | Only when `l3spec.sharepoint.enabled` is on (see below). |
+| **Use sample workspace** | Nothing. A fictional workspace kept in VS Code, for trying the flow. |
+| **Open a zip downloaded from SharePoint** | Select the workspace and the `_shared` folder in SharePoint and Download. Saving then gives you the files to upload back to `output/`. |
+
+Loading a folder fills the right form (Domain or Product) from `intake.md`, uses the latest spec in `output/` as the
+existing specification, puts the documents in `input/` into Source material, and gives a Product its Domain
+folder's latest spec as context. A one-line bar at the top of the form shows the folder, where it saves,
+**Switch folder** and **Close workspace**. When Validation is approved the spec is saved to `output/` as a new
+version, never overwriting one; if a colleague saved a newer one you're warned and offered the next number.
+
+With a OneDrive-synced folder: a colleague's save shows up once OneDrive has synced it (click **Refresh**); if two
+people save at once OneDrive keeps both copies, and the extension ignores the conflict copies; online-only files
+are downloaded when read. The extension reopens the folder when VS Code restarts; **Close workspace** forgets it.
+
+### Opening SharePoint directly (off until IT registers an app)
+
+The extension can also open a SharePoint folder URL through **Microsoft Graph** with VS Code's Microsoft sign-in
+(delegated permission `Files.ReadWrite.All`: the files you can already open, nothing more). Most organizations
+don't allow VS Code's own sign-in app to read SharePoint files, so this is off by default. To turn it on, ask IT
+for an app registration in Microsoft Entra ID that is a **public client (mobile and desktop)** with the delegated
+Microsoft Graph permission `Files.ReadWrite.All` (or `Sites.Selected` limited to the workspace site), then set
+`l3spec.sharepoint.enabled` to `true` and the app's client ID and tenant below. Every request is logged in
+**View → Output → Architecture Spec Generator**; a refused sign-in (for example `AADSTS65001`) says why.
 
 ## Choose the backend and model
 
@@ -153,6 +202,10 @@ use `l3spec.tools.allow` to offer only the read-only lookups a skill needs.
 | `l3spec.tools.allow` | `[]` | Regular expressions: only matching MCP tools (Copilot) or servers (Claude Code) are offered, for example `knowledge` and `nfr`. Empty offers all |
 | `l3spec.tools.timeoutSeconds` | `120` | Seconds to wait for an MCP tool before falling back to your input |
 | `l3spec.tools.maxRounds` | `8` | Maximum rounds of tool calls in one generation step before the model must finish its reply |
+| `l3spec.sharepoint.enabled` | `false` | Offer a SharePoint folder URL for shared workspaces (needs the app below) |
+| `l3spec.sharepoint.clientId` | (empty) | Client ID of the app IT registered for this extension |
+| `l3spec.sharepoint.tenant` | (empty) | Tenant ID or domain for that app |
+| `l3spec.sharepoint.scopes` | `["Files.ReadWrite.All"]` | Microsoft Graph permissions to ask for; IT may prefer `Sites.Selected` |
 
 ## Rebuild after changing the page or the skill
 
