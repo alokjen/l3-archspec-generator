@@ -95,6 +95,15 @@
           </div>
           <div id="appinfoInfo" class="baseline-info col" hidden></div>
         </div>
+        <div class="upl" id="uplIntake">
+          <h3>Filled-in intake.md</h3>
+          <p class="hint" data-t="importHint">Fill the form from a Markdown file instead of typing. Download the template to start. <button type="button" class="linkish more-btn">More</button><span class="more" hidden> The file has one <code>##</code> heading per field: Product name, Domain, Scope boundary, Business drivers, Stakeholders, Additional conventions, Document control, and Source material and product knowledge (last). The form is filled from the file so you can review it, then click <strong>Start generation</strong>.</span></p>
+          <div class="baseline-row">
+            <input id="intakeInput" type="file" accept=".md,.markdown,.txt">
+            <button id="templateBtn" class="btn btn-ghost" type="button">Download template</button>
+          </div>
+          <div id="importInfo" class="baseline-info" hidden></div>
+        </div>
         <div class="upl" id="uplSpec">
           <h3>Existing specification</h3>
           <p class="hint" data-t="baselineHint">Update an existing product specification instead of starting from scratch: Markdown, PowerPoint or PDF. <button type="button" class="linkish more-btn">More</button><span class="more" hidden> It's converted to text in your browser, and its diagrams are converted to Mermaid where they can be read. Click <strong>Analyze baseline</strong> to see what it covers and add what's missing, or <strong>Generate draft from baseline</strong> to see it as a product architecture specification with every gap marked. Neither is required: the phases ask about anything still missing, and Validation records what changed in <strong>Changes Since Previous Version</strong>. An earlier L3 domain specification counts as a product specification. For decks, Word documents and notes, use <strong>Source material and product knowledge</strong> below.</span></p>
@@ -137,15 +146,6 @@
             <div id="covRows"></div>
           </div>
         </div>
-        </div>
-        <div class="upl" id="uplIntake">
-          <h3>Filled-in intake.md</h3>
-          <p class="hint" data-t="importHint">Fill the form from a Markdown file instead of typing. Download the template to start. <button type="button" class="linkish more-btn">More</button><span class="more" hidden> The file has one <code>##</code> heading per field: Product name, Domain, Scope boundary, Business drivers, Stakeholders, Additional conventions, Document control, and Source material and product knowledge (last). The form is filled from the file so you can review it, then click <strong>Start generation</strong>.</span></p>
-          <div class="baseline-row">
-            <input id="intakeInput" type="file" accept=".md,.markdown,.txt">
-            <button id="templateBtn" class="btn btn-ghost" type="button">Download template</button>
-          </div>
-          <div id="importInfo" class="baseline-info" hidden></div>
         </div>
       </fieldset>
       <form id="intakeForm" novalidate autocomplete="off">

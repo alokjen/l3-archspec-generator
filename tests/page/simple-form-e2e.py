@@ -41,7 +41,7 @@ with sync_playwright() as pw:
         # One upload box with three rows, in order.
         legends = [t.strip() for t in pg.locator("#intakeView legend").all_inner_texts()]
         ok("Start with what you have (all optional)" in legends and not any(l.startswith(("AppInfo spreadsheet", "Start from an existing", "Fill the form")) for l in legends), K + "one 'Start with what you have' box instead of three")
-        ok(pg.locator("#startBox .upl > h3").all_inner_texts() == ["AppInfo spreadsheet", "Existing specification", "Filled-in intake.md"], K + "its rows: AppInfo, existing specification, intake.md")
+        ok(pg.locator("#startBox .upl > h3").all_inner_texts() == ["AppInfo spreadsheet", "Filled-in intake.md", "Existing specification"], K + "its rows: AppInfo, intake.md, existing specification (last, as its coverage panel grows)")
         ok(pg.is_visible("#appinfoInput") and pg.is_visible("#baselineInput") and pg.is_visible("#intakeInput") and pg.is_visible("#templateBtn"), K + "all three uploads and Download template are visible")
         ok(pg.is_hidden("#startBox .diag-how table"), K + "the diagram table is behind 'How diagrams are converted'")
         # Short hints: the rest is behind More.
@@ -75,6 +75,10 @@ with sync_playwright() as pw:
         pg.evaluate("document.querySelector('input[name=author]').value = 'A. Architect'"); pg.click("#srcPasteLink"); pg.wait_for_timeout(300)
         ok(not pg.evaluate("document.getElementById('moreOpts').open"), K + "once closed by the architect, More options stays closed")
         ok(pg.evaluate("window.SPEC_APP.state().intake.author") == "A. Architect" or pg.input_value("input[name=author]") == "A. Architect", K + "a field inside a closed More options keeps its value")
+        pg.click("#resetBtn"); pg.click("#resetBtn"); pg.wait_for_timeout(600)
+        ok(not pg.evaluate("document.getElementById('moreOpts').open"), K + "Start over closes More options")
+        pg.click("#loadSampleBtn"); pg.wait_for_timeout(600)
+        ok(pg.evaluate("document.getElementById('moreOpts').open"), K + "after Start over, the sample opens More options again")
         ok(not errors, K + "no page errors: " + "; ".join(errors[:3]))
         ctx.close()
     b.close()

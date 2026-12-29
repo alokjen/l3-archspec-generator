@@ -328,7 +328,7 @@
     // Documents, ready for Build source material.
     if (f.docs.length) {
       await APP.addSourceDocs(await Promise.all(f.docs.map(fileOf)));
-      notes.push(["ok", f.docs.length + " document" + (f.docs.length === 1 ? "" : "s") + " from input/ added to <strong>Source material</strong> step 1" + (f.sourceMaterial ? " (build again only if they changed)" : ", ready to build")]);
+      notes.push(["ok", f.docs.length + " document" + (f.docs.length === 1 ? "" : "s") + " from input/ added to <strong>Source material</strong>" + (f.sourceMaterial ? " (build again only if they changed)" : ", ready to build")]);
     }
     // A Product's Domain context.
     if (type === "product") {

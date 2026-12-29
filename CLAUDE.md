@@ -194,8 +194,8 @@ can uninstall it from VS Code.
 - The **Baseline coverage** panel stays separate from Source material (owner's choice). **Generate draft from
   baseline** works for both types: each type's `draft` in `js/types.js` holds its sections, order, ID rule and
   per-section instructions (Product Overview written last; Domain Overview drafted first, in document order).
-- **The form is kept simple** (owner's choice): one "Start with what you have" box (AppInfo, existing
-  specification, filled-in intake.md), one-line hints with the rest behind **More** (`.more-btn` + `.more`),
+- **The form is kept simple** (owner's choice): one "Start with what you have" box (AppInfo, filled-in
+  intake.md, existing specification last, since its coverage panel grows), one-line hints with the rest behind **More** (`.more-btn` + `.more`),
   Source material in three steps (pasting rows is a link in step 1), auto-answer in the sample bar, and
   Additional conventions and Document control in a closed **More options** that opens when one of its fields has
   a value. No carried-over notice and no AppInfo lookup box. Keep new hints to one line.
@@ -224,7 +224,7 @@ python3 tests/page/workspace-e2e.py      # workspaces: sample, zips, loading, sa
 python3 tests/page/attach-c4-e2e.py      # attachments in the reply box, C4 diagrams (38)
 python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (25)
 python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (37)
-python3 tests/page/simple-form-e2e.py    # the simpler form, both types: one upload box, short hints, More options (42)
+python3 tests/page/simple-form-e2e.py    # the simpler form, both types: one upload box, short hints, More options (46)
 ```
 
 All need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model
