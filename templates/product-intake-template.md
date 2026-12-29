@@ -163,19 +163,22 @@ _Example (removed before generation):_
 
 ## Applications
 
-<!-- Phase 3, current state. Names only: IDs and data classification come from Knowledge OS or AppInfo.
-PRAs supported: names from the PRA table. Build type: Vendor, Custom or SaaS.
-Lifecycle status: for example Strategic, Contained, Sunset. -->
+<!-- Phase 3, current state, and new target applications. Names only: application IDs come from Knowledge OS or
+AppInfo, and so do each application's Owner, Platform / hosting, Build type, Lifecycle status, Data classification,
+RPO, RTO and Champion app. An application that isn't in either is probably not in the CMDB: Phase 3 asks you for any
+attributes your other material doesn't give (and Phase 4 for new target applications). Load your AppInfo spreadsheet in the form before you
+start; without it or Knowledge OS, Phase 3 asks you to load it first.
+PRAs supported: names from the PRA table. -->
 
 _Example (removed before generation):_
 
-| Application | PRAs supported | Owner | Platform / hosting | Build type | Lifecycle status | Known issues |
-|---|---|---|---|---|---|---|
-| Guidewire ClaimCenter v8 | Coverage Verification, Claim Triage & Assignment, Reserve Management | Raj Mehta, Claims IT Manager | On premises, Oracle DB | Vendor | Sunset: vendor support ends Sep 2028 | Customisations block upgrades |
+| Application | PRAs supported | Known issues |
+|---|---|---|
+| Guidewire ClaimCenter v8 | Coverage Verification, Claim Triage & Assignment, Reserve Management | Customisations block upgrades |
 
-| Application | PRAs supported | Owner | Platform / hosting | Build type | Lifecycle status | Known issues |
-|---|---|---|---|---|---|---|
-|  |  |  |  |  |  |  |
+| Application | PRAs supported | Known issues |
+|---|---|---|
+|  |  |  |
 
 ## Integrations
 
@@ -194,18 +197,21 @@ _Example (removed before generation):_
 
 ## Application dispositions
 
-<!-- Phase 4. TIME: Tolerate, Invest, Migrate or Eliminate; "New" for an application that doesn't exist yet.
-For Migrate and Eliminate, name the receiving application in Target platform or Rationale. -->
+<!-- Phase 4. Your target-state decisions for each current application. The TIME disposition isn't entered here:
+it comes from Knowledge OS or AppInfo; for an application that isn't in either (probably not in the CMDB), or
+whose TIME is blank there, Phase 4 proposes one and asks you to confirm. New target applications are
+"New (not subject to TIME)". For an application that moves or goes, name the receiving application in Target
+platform or Rationale. -->
 
 _Example (removed before generation):_
 
-| Application | TIME | Target PRAs | Target platform | Rationale | Dependencies / sequencing |
-|---|---|---|---|---|---|
-| Guidewire ClaimCenter v8 | Migrate | Coverage Verification, Claim Triage & Assignment | Guidewire ClaimCenter Cloud | Vendor support ends; cloud-first principle | All claims moved by 31 Aug 2028 |
+| Application | Target PRAs | Target platform | Rationale | Dependencies / sequencing |
+|---|---|---|---|---|
+| Guidewire ClaimCenter v8 | Coverage Verification, Claim Triage & Assignment | Guidewire ClaimCenter Cloud | Vendor support ends; cloud-first principle | All claims moved by 31 Aug 2028 |
 
-| Application | TIME | Target PRAs | Target platform | Rationale | Dependencies / sequencing |
-|---|---|---|---|---|---|
-|  |  |  |  |  |  |
+| Application | Target PRAs | Target platform | Rationale | Dependencies / sequencing |
+|---|---|---|---|---|
+|  |  |  |  |  |
 
 ## Data entities and systems of record
 

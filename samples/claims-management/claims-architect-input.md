@@ -65,24 +65,23 @@ The Product's business capabilities are its PRAs; there are no lower levels. Nam
 
 ## Applications
 
-| Application | PRAs supported | Owner | Platform / hosting | Build type | Lifecycle status | Known issues |
-|---|---|---|---|---|---|---|
-| Guidewire ClaimCenter v8 | Coverage Verification, Claim Triage & Assignment, Damage Assessment, Reserve Management, Claims Settlement & Payment | Raj Mehta, Claims IT Manager | On premises, Oracle DB | Vendor | Standard vendor support ends December 2027; extended support purchased to 30 September 2028 | Heavily customised; upgrades are slow |
-| FNOL Call Centre Desktop | First Notice of Loss | Raj Mehta, Claims IT Manager | On premises, .NET | Custom | Mature, no investment | No interface to ClaimCenter; data is re-keyed |
-| DocGen Classic | Claims Correspondence | Raj Mehta, Claims IT Manager | On premises | Custom | End of life | Unsupported template engine |
-| Smart Communications | Claims Correspondence | Kevin Brooks, Claims Operations Manager | SaaS | Vendor | Active | Used for about 30% of templates only |
-| FraudShield | Fraud Screening | Tom Reyes, Head of SIU | SaaS | Vendor | Active | Batch scoring only |
-| Claims Data Mart | Claims Reporting | David Chen, Head of Claims Data | On premises, SQL Server | Custom | Mature | Nightly load; frequent load failures |
+| Application | PRAs supported | Known issues |
+|---|---|---|
+| Guidewire ClaimCenter v8 | Coverage Verification, Claim Triage & Assignment, Damage Assessment, Reserve Management, Claims Settlement & Payment | Heavily customised; upgrades are slow |
+| FNOL Call Centre Desktop | First Notice of Loss | No interface to ClaimCenter; data is re-keyed |
+| DocGen Classic | Claims Correspondence | Unsupported template engine |
+| Smart Communications | Claims Correspondence | Used for about 30% of templates only |
+| FraudShield | Fraud Screening | Batch scoring only |
+| Claims Data Mart | Claims Reporting | Nightly load; frequent load failures |
 
 New target applications (not subject to TIME):
 
-| Application | PRAs supported | Owner | Platform / hosting | Build type | Lifecycle status | Known issues |
-|---|---|---|---|---|---|---|
-| Guidewire ClaimCenter Cloud | Coverage Verification, Claim Triage & Assignment, Damage Assessment, Reserve Management, Claims Settlement & Payment | Raj Mehta, Claims IT Manager | Guidewire Cloud (SaaS on AWS, vendor-managed) | Vendor | New | None yet |
-| Claims Portal | First Notice of Loss, Customer Claim Self-Service | Maria Lopez, Head of Claims Intake | Salesforce Experience Cloud (SaaS), on the same Salesforce org as Salesforce CRM | Vendor platform, configured | New | None yet |
-| Claims Lakehouse | Claims Reporting | David Chen, Head of Claims Data | Enterprise lakehouse on Azure Databricks | Configured on enterprise platform | New | None yet |
+| Application | PRAs supported | Known issues |
+|---|---|---|
+| Guidewire ClaimCenter Cloud | Coverage Verification, Claim Triage & Assignment, Damage Assessment, Reserve Management, Claims Settlement & Payment | None yet |
+| Claims Portal | First Notice of Loss, Customer Claim Self-Service | None yet |
+| Claims Lakehouse | Claims Reporting | None yet |
 
-- Data classification (no Knowledge OS for this sample): Restricted for Guidewire ClaimCenter v8, FraudShield and the three new applications (they hold medical or fraud data); Confidential for the others.
 - Observations confirmed by the product owner: Claims Correspondence is served by two overlapping applications (DocGen Classic and Smart Communications); Customer Claim Self-Service has no application today; Guidewire ClaimCenter v8 and DocGen Classic are the highest-risk systems (vendor support end and end of life).
 - Applications owned by other domains (external dependencies, not Claims Management applications): PolicyCore (Policy Administration product, policy system of record); SAP S/4HANA Finance (Finance domain, general ledger and payment execution); Salesforce CRM (Customer domain, customer master).
 - Users of the Claims Portal: customers and brokers use the self-service portal; call centre agents capture phone FNOLs in its agent console from Phase 1. Customers and brokers sign in with Experience Cloud identity and a one-time passcode (MFA); staff sign in through Microsoft Entra ID SSO with MFA. The mobile channel is the portal as a responsive site; no separate mobile app. Email FNOL is withdrawn at the end of Phase 1.
@@ -123,14 +122,14 @@ Interim integrations (transition only, all through MuleSoft Anypoint):
 
 ## Application dispositions
 
-| Application | TIME | Target PRAs | Target platform | Rationale | Dependencies / sequencing |
-|---|---|---|---|---|---|
-| Guidewire ClaimCenter v8 | Migrate | None after migration (moves to Guidewire ClaimCenter Cloud) | Decommissioned after migration | Vendor support ends; principle P1 | Stops serving production claims at ClaimCenter Cloud go-live (2028-08-31); technical decommissioning and archival in Phase 3 |
-| FNOL Call Centre Desktop | Eliminate | None (replaced by the Claims Portal) | Decommissioned | No interface, manual re-keying; principle P2 | Retired at the end of Phase 1, once call centre agents capture FNOL in the Claims Portal |
-| DocGen Classic | Eliminate | None (replaced by Smart Communications) | Decommissioned | End of life; duplicates Smart Communications | Retired after all templates move to Smart Communications (Phase 1) |
-| Smart Communications | Invest | Claims Correspondence | SaaS | Becomes the single correspondence platform | Template migration from DocGen Classic in Phase 1 |
-| FraudShield | Invest | Fraud Screening | SaaS | Real-time API scoring at FNOL and before payment | Needs MuleSoft APIs and ClaimCenter Cloud (Phase 2) |
-| Claims Data Mart | Migrate | None after migration (moves to the Claims Lakehouse) | Decommissioned after migration | Nightly batch can't meet intraday reporting | Migrate after ClaimCenter Cloud is live (Phase 3) |
+| Application | Target PRAs | Target platform | Rationale | Dependencies / sequencing |
+|---|---|---|---|---|
+| Guidewire ClaimCenter v8 | None after migration (moves to Guidewire ClaimCenter Cloud) | Decommissioned after migration | Vendor support ends; principle P1 | Stops serving production claims at ClaimCenter Cloud go-live (2028-08-31); technical decommissioning and archival in Phase 3 |
+| FNOL Call Centre Desktop | None (replaced by the Claims Portal) | Decommissioned | No interface, manual re-keying; principle P2 | Retired at the end of Phase 1, once call centre agents capture FNOL in the Claims Portal |
+| DocGen Classic | None (replaced by Smart Communications) | Decommissioned | End of life; duplicates Smart Communications | Retired after all templates move to Smart Communications (Phase 1) |
+| Smart Communications | Claims Correspondence | SaaS | Becomes the single correspondence platform | Template migration from DocGen Classic in Phase 1 |
+| FraudShield | Fraud Screening | SaaS | Real-time API scoring at FNOL and before payment | Needs MuleSoft APIs and ClaimCenter Cloud (Phase 2) |
+| Claims Data Mart | None after migration (moves to the Claims Lakehouse) | Decommissioned after migration | Nightly batch can't meet intraday reporting | Migrate after ClaimCenter Cloud is live (Phase 3) |
 
 - Every target PRA is supported by at least one target application, as listed under Applications.
 - Migration paths: ClaimCenter v8 → ClaimCenter Cloud; FNOL Call Centre Desktop → Claims Portal; DocGen Classic → Smart Communications; Claims Data Mart → Claims Lakehouse.

@@ -134,7 +134,7 @@ marked where it belongs and finished later.
 
 The hosted page can send at most 256 KiB in one request. To stay under it without losing what a phase needs, each
 phase gets the shared skill rules plus its own phase (C4 rules only where C4 diagrams are drawn), approved sections
-with table-restating diagrams replaced by a note, earlier drafts of the same phase replaced by a note, and only the
+with table-restating diagrams replaced by a note (C4 diagrams are always sent whole), earlier drafts of the same phase replaced by a note, and only the
 parts of an existing specification that belong to this phase or haven't been covered yet (mapped by one small
 model request). If a request is still too big, the page trims in a fixed order (diagrams, Domain context,
 later-phase sections, Source material topics of approved phases) and, if that isn't enough, says which parts are
@@ -182,9 +182,17 @@ don't enter them on the form (the **Additional conventions** field is only for a
   any level (Domain, Product or PRA); PRAs use PRA-01, PRA-02… and Domain capabilities DCAP-01… unless the
   architect supplies their own.
 - **Markdown** as the document format, with Markdown tables and Mermaid diagrams.
+  C4 System Context and Container diagrams use the C4 notation, drawn as Mermaid flowcharts: Mermaid's own C4
+  diagram types place boxes on a fixed grid, so arrows and labels overlap.
 - **Application IDs from Knowledge OS, then the AppInfo spreadsheet** (see "AppInfo spreadsheet" below). Otherwise
   the architect's ID, then the baseline's, then APP01, APP02… in inventory order (never reused). An application
   found in neither source is asked about first.
+- **Application attributes from the same source as the App ID** (Product): Owner, Platform / Hosting, Build type,
+  Lifecycle status, TIME disposition, Data classification, RPO, RTO and Champion app come from Knowledge OS or the
+  AppInfo row the ID came from. The source wins over anything the architect wrote, and differences are listed
+  under the table. An application in neither source is probably not in the CMDB: the phase uses what the
+  architect's material gives and asks for the rest. With neither source loaded, Phase 3 first asks you to load
+  AppInfo. A TIME disposition from the source is used as decided; otherwise it is proposed and you confirm it.
 - **Knowledge OS first** for current-state application data and data classification when its MCP tool is
   available; otherwise the architect's input.
 - **Enterprise NFR standards first** for NFRs when a matching MCP tool is available; otherwise the architect's input.
@@ -203,7 +211,12 @@ Under **AppInfo spreadsheet (optional)**, the first section on the form, upload 
 application IDs:
 
 - Only the sheet named **AppInfo** is used (other sheets are ignored), with a single header row. It must have the
-  columns `distributed_id`, `mainframe_id`, `Dist (MF) ID` and `application_name`; other columns aren't used.
+  columns `distributed_id`, `mainframe_id`, `Dist (MF) ID` and `application_name`.
+- The application attributes are read too when the columns are there: `tech_mgr` (Owner), `lifecycle`,
+  `software_type` (Build type), `deploy_cur_src_bam` and `deploy_cur_mapped` (Platform / Hosting, joined with a
+  comma), `time_disposition`, `data_classification`, `TRTC(RPO)`, `TRTC(RTO)` and `champion`. The panel lists the
+  ones it found. They're used only for a row with an official App ID; a blank cell is asked about. Other columns
+  aren't used.
 - It's read on your machine with the JSZip library the page already uses (no spreadsheet library is added) and kept
   in memory for this session only: upload it each session. **Try a lookup** runs the same search the model uses.
 - While generating, the model searches it with an `appinfo_lookup` tool, by name or by any ID, and only the rows a
@@ -265,8 +278,10 @@ Under **Fill the form from a Markdown file**, upload a Markdown file instead of 
 - **The templates are tables.** Drivers, Stakeholders and every Source material topic have a table whose columns
   match the table its phase writes, with the phase and the allowed values (TIME, change types, YES / NO…) in the
   guidance. Above each table is an example from the fictional sample, marked "Example (removed before
-  generation)". There are no columns for IDs, data classification or enterprise NFRs: those come from the
-  specification, Knowledge OS, AppInfo and the NFR standards. Prose still works under any heading.
+  generation)". There are no columns for IDs, application attributes, TIME dispositions, data classification or
+  enterprise NFRs: those come from the specification, Knowledge OS, AppInfo and the NFR standards, or the phase
+  asks. The Applications table is just Application, PRAs supported and Known issues. Prose still works under any
+  heading.
 - **Examples and blank rows never reach the model.** The page drops example tables, the template's blank rows,
   empty tables and unused headings when it reads the file, and again from the Source material box when generation
   starts (`js/intake-tables.js`).
@@ -388,7 +403,9 @@ section, integrations only as a diagram, and Recoveries & Subrogation still insi
 specification should contain. The sample is complete, so no phase should stop for missing input. Both samples are
 filled-in templates, as an architect would write them: `claims-architect-input.md` and `domain-architect-input.md`
 are their Source material tables, by name (no IDs), and **Load sample data** puts them straight into the source
-material box. `claims-source-material.md` holds the same facts as a document.
+material box. For the Product, it also loads the sample AppInfo (`samples/workspace/AppInfo.xlsx`), as an architect
+would; what the product owner answers for applications that aren't in it is in `claims-cmdb-answers.md`, which
+only auto-answer uses. `claims-source-material.md` holds the same facts as a document.
 **Use sample documents** (in the Source material section) loads the same material split the way an architect's
 documents usually are: a Markdown write-up, a Confluence page exported as HTML and an application spreadsheet (.csv)
 with its columns in its own order. The spreadsheet gives a different extended-support date for ClaimCenter v8 on

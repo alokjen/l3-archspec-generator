@@ -3,7 +3,9 @@
  * model receives only the rows a lookup returns.
  *
  * Reading: .xlsx files are read with JSZip (already used for PowerPoint), taking only the sheet named "AppInfo"
- * and only the four columns needed, so no spreadsheet library is added. .csv files are read directly.
+ * and only the columns used, so no spreadsheet library is added. .csv files are read directly. Four columns are
+ * required (the IDs and the name); the application attributes (owner, lifecycle, build type, platform / hosting,
+ * TIME, data classification, RPO, RTO, champion) are read when present.
  *
  * Lookup: searches distributed_id, mainframe_id and Dist (MF) ID (exact, case-insensitive) and application_name
  * (exact name first, else every search word starting a word of the name). The App ID is mainframe_id or
@@ -20,8 +22,17 @@
     ["dist_mf_id", "Dist (MF) ID"],
     ["application_name", "application_name"],
   ];
+  // Optional columns: the application attributes, taken from the row the App ID came from (the skill's rule).
+  const ATTR_COLUMNS = [
+    ["tech_mgr", "tech_mgr"], ["lifecycle", "lifecycle"], ["software_type", "software_type"],
+    ["deploy_cur_src_bam", "deploy_cur_src_bam"], ["deploy_cur_mapped", "deploy_cur_mapped"],
+    ["time_disposition", "time_disposition"], ["data_classification", "data_classification"],
+    ["trtc_rpo", "TRTC(RPO)"], ["trtc_rto", "TRTC(RTO)"], ["champion", "champion"],
+  ];
+  const ALL = COLUMNS.concat(ATTR_COLUMNS);
   const key = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   const COL_KEYS = { distributedid: "distributed_id", mainframeid: "mainframe_id", distmfid: "dist_mf_id", applicationname: "application_name" };
+  ATTR_COLUMNS.forEach(([f, label]) => { COL_KEYS[key(label)] = f; });
   const MAX_RESULTS = 10;
 
   let data = null;   // { name, sheet, otherSheets, rows: [{distributed_id, mainframe_id, dist_mf_id, application_name}], extraColumns }
@@ -49,7 +60,8 @@
       if (f && !map[f]) map[f] = col; else if (clean(name)) extra.push(clean(name));
     });
     const missing = COLUMNS.filter(([f]) => !map[f]).map(([, label]) => label);
-    return { map, missing, extra };
+    const attrs = ATTR_COLUMNS.filter(([f]) => map[f]).map(([, label]) => label);
+    return { map, missing, extra, attrs };
   }
 
   async function readXlsx(file) {
@@ -87,7 +99,7 @@
       if (v === undefined) return "";
       return t === "s" ? (shared[+v] || "") : unxml(v);
     };
-    // Read row by row; keep only the header row and the four needed columns.
+    // Read row by row; keep only the header row and the columns used.
     let header = null, cols = null, letters = null;
     const rows = [];
     for (const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
@@ -106,11 +118,11 @@
         continue;
       }
       const r = {};
-      COLUMNS.forEach(([f]) => { r[f] = clean(cells[cols.map[f]]); });
+      ALL.forEach(([f]) => { r[f] = cols.map[f] ? clean(cells[cols.map[f]]) : ""; });
       if (COLUMNS.some(([f]) => r[f])) rows.push(r);
     }
     if (!header) throw new Error("The AppInfo sheet is empty.");
-    return { sheet: sheet.name, otherSheets: sheets.filter((s) => s !== sheet).map((s) => s.name), rows, extraColumns: cols.extra.length };
+    return { sheet: sheet.name, otherSheets: sheets.filter((s) => s !== sheet).map((s) => s.name), rows, extraColumns: cols.extra.length, attrColumns: cols.attrs };
   }
 
   function parseCsv(text) {
@@ -133,9 +145,9 @@
     const headers = {}; lines[hi].forEach((v, k) => { headers[k] = v; });
     const cols = mapHeaders(headers);
     if (cols.missing.length) throw new Error("It has no " + cols.missing.join(", ") + " column" + (cols.missing.length > 1 ? "s" : "") + " in its header row.");
-    const rows = lines.slice(hi + 1).map((l) => { const r = {}; COLUMNS.forEach(([f]) => { r[f] = clean(l[cols.map[f]]); }); return r; })
+    const rows = lines.slice(hi + 1).map((l) => { const r = {}; ALL.forEach(([f]) => { r[f] = cols.map[f] != null ? clean(l[cols.map[f]]) : ""; }); return r; })
       .filter((r) => COLUMNS.some(([f]) => r[f]));
-    return { sheet: "", otherSheets: [], rows, extraColumns: cols.extra.length };
+    return { sheet: "", otherSheets: [], rows, extraColumns: cols.extra.length, attrColumns: cols.attrs };
   }
 
   async function load(file) {
@@ -147,7 +159,16 @@
     return info();
   }
   function clear() { data = null; }
-  function info() { return data ? { name: data.name, sheet: data.sheet, otherSheets: data.otherSheets, rows: data.rows.length, extraColumns: data.extraColumns } : null; }
+  function info() { return data ? { name: data.name, sheet: data.sheet, otherSheets: data.otherSheets, rows: data.rows.length, extraColumns: data.extraColumns, attrColumns: data.attrColumns || [] } : null; }
+
+  // The application attributes from one row, with the inventory's names. A blank cell is null (the skill then uses
+  // the architect's input, or asks). Platform / Hosting joins the two deployment columns with a comma.
+  function attributes(r) {
+    const v = (f) => r[f] || null;
+    const plat = [r.deploy_cur_src_bam, r.deploy_cur_mapped].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(", ");
+    return { owner: v("tech_mgr"), lifecycle_status: v("lifecycle"), build_type: v("software_type"), platform_hosting: plat || null,
+      time_disposition: v("time_disposition"), data_classification: v("data_classification"), rpo: v("trtc_rpo"), rto: v("trtc_rto"), champion_app: v("champion") };
+  }
 
   // The App ID rule for one row.
   function resolve(r) {
@@ -184,7 +205,12 @@
     return {
       query: q, total_matches: total,
       instruction: total === 0 ? "Not found in AppInfo." : total > 1 ? "Several rows match: ask the architect which one is meant; never pick one." : "One row matches.",
-      matches: hits.slice(0, MAX_RESULTS).map(({ r, on }) => Object.assign({ matched_on: on || matchedOn, application_name: r.application_name, distributed_id: r.distributed_id || null, mainframe_id: r.mainframe_id || null, dist_mf_id: r.dist_mf_id || null }, resolve(r))),
+      matches: hits.slice(0, MAX_RESULTS).map(({ r, on }) => {
+        const id = resolve(r);
+        return Object.assign({ matched_on: on || matchedOn, application_name: r.application_name, distributed_id: r.distributed_id || null, mainframe_id: r.mainframe_id || null, dist_mf_id: r.dist_mf_id || null }, id,
+          // Only with an official ID is AppInfo the application's source, so only then are its attributes used.
+          id.app_id ? { attributes: attributes(r), attributes_note: "Use these as the application's Owner, Lifecycle status, Build type, Platform / Hosting, TIME disposition, Data classification, RPO, RTO and Champion app. A null value is blank in AppInfo: use the architect's input, or ask." } : {});
+      }),
       more_not_shown: Math.max(0, total - MAX_RESULTS),
     };
   }
@@ -194,11 +220,11 @@
     return {
       name: "appinfo_lookup",
       label: "AppInfo lookup",
-      description: "Look up an application in the architect's AppInfo spreadsheet to find its official application ID. Searches distributed_id, mainframe_id and Dist (MF) ID (exact) and application_name (by name). Returns matching rows with app_id already chosen by the organisation's rule (mainframe_id or Dist (MF) ID; Dist (MF) ID when they differ; none means the application has no official ID). Call it once per application, by name or by any ID you have.",
+      description: "Look up an application in the architect's AppInfo spreadsheet to find its official application ID and its attributes. Searches distributed_id, mainframe_id and Dist (MF) ID (exact) and application_name (by name). Returns matching rows with app_id already chosen by the organisation's rule (mainframe_id or Dist (MF) ID; Dist (MF) ID when they differ; none means the application has no official ID). When a row has an app_id, it also returns the application's attributes from that row (owner from tech_mgr, lifecycle status, build type from software_type, platform / hosting from deploy_cur_src_bam and deploy_cur_mapped, TIME disposition, data classification, RPO and RTO from TRTC(RPO) and TRTC(RTO), champion app); null means blank in AppInfo. Call it once per application, by name or by any ID you have.",
       inputSchema: { type: "object", properties: { query: { type: "string", description: "Application name, distributed_id, mainframe_id or Dist (MF) ID" } }, required: ["query"] },
       execute: async (input) => { const r = lookup(input && input.query); if (onUse) onUse(input && input.query, r); return r; },
     };
   }
 
-  window.L3_APPINFO = { load, clear, info, lookup, tool, resolve };
+  window.L3_APPINFO = { load, clear, info, lookup, tool, resolve, attributes };
 })();
