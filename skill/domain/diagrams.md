@@ -27,35 +27,47 @@ flowchart LR
 ```
 
 <!-- C4 -->
-**C4 diagrams:** use Mermaid's native C4 syntax (`C4Context`, `C4Container`), following the C4 model's notation: `Person` for people and roles, `System` for the system in scope, `System_Ext` for systems outside the scope, `Container` / `ContainerDb` for applications and data stores, `Container_Ext` for shared platforms the scope uses but does not own, and `Enterprise_Boundary` / `System_Boundary` around what is in scope. Rules:
+**C4 diagrams:** follow the C4 model's notation, drawn as a Mermaid `flowchart TB`. Do not use Mermaid's own C4 diagram types (`C4Context`, `C4Container`): they place boxes on a fixed grid and draw straight lines, so arrows and labels overlap. Rules:
 
-- Start with a `title` that names the diagram and says "target state".
-- Aliases come from the IDs (`PRD_03`, `APP07`, `PLT_01`, replacing characters Mermaid does not allow); people and external parties without an ID get a short alias (`adjuster`). Labels give the ID and the name ("APP07 Guidewire ClaimCenter").
+- Start with a title in front matter (`---`, `title: "…"`, `---`) that names the diagram and says "target state".
+- Node IDs come from the IDs (`PRD_03`, `APP07`, `PLT_01`, replacing characters Mermaid does not allow); people and external parties without an ID get a short ID (`adjuster`).
+- Every element's label has three lines: the name in bold (with its ID), the element type in square brackets, and a short description: `APP07["<b>APP07 Guidewire ClaimCenter</b><br/>[Container: SaaS]<br/>Claims system of record"]`. Types: `[Person]`, `[Product in scope]`, `[Neighbouring Product]`, `[External system]`, `[Container: <technology>]`, `[Shared platform: <technology>]`. A data store uses the cylinder shape: `APP06[("…")]`.
+- What is in scope goes inside one `subgraph` labelled with its name and level (`subgraph DOM["Policy & Claims Operations [Domain]"]` or `subgraph PRD_03["PRD-03 Claims Management [Product]"]`). No `direction` line inside the subgraph: it makes arrows that cross the boundary stop at its edge.
 - Every person, system and relationship comes from the architect's input or an approved section; never add a user role, external system or integration to complete the picture. If the people who use the system, or the systems it exchanges with, are not known, ask.
-- Relationships: `Rel(from, to, "what flows", "how")`, one per pair of elements (combine both directions into one), with short labels.
-- Declare elements in this order, because the order drives the layout: people first, then the systems outside the boundary, then the boundary with what is in scope; inside the boundary, declare elements that exchange data next to each other. Then the relationships, then `UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")`.
-- No `classDef` or `style` in C4 diagrams. Keep each one to about 12 elements; split a larger one (for example by area) with consistent aliases.
+- Relationships: `A -- "what flows<br/>[how]" --> B`, one per pair of elements (combine both directions into one), with labels of a few words. A shared platform that a relationship only passes through is named in the how (`[REST via PLT-01]`); show it as a box only when a relationship starts or ends at the platform itself.
+- Declare in this order: people, then the subgraph with what is in scope, then the elements outside it, then the relationships, then the styling lines.
+- Colours: give every element one of these classes, and use no other `classDef` or `style`: `classDef person fill:#08427b,stroke:#052e56,color:#fff`, `classDef system fill:#1168bd,stroke:#0b4884,color:#fff` (the Product or Products in scope), `classDef container fill:#438dd5,stroke:#2e6295,color:#fff` (applications in scope), `classDef external fill:#999999,stroke:#6b6b6b,color:#fff` (everything outside the scope: neighbouring Products, external systems, shared platforms), and `style <subgraph ID> fill:#ffffff,stroke:#444444,stroke-dasharray:6 4` for the boundary. Under the diagram, one legend line: "Dark blue: people. Blue: in scope. Grey: outside the scope. Dashed box: the scope boundary."
+- Keep each diagram to about 12 elements; split a larger one (for example by area) with consistent IDs.
 
-**System Context diagram (C4 level 1, Domain Overview):** the Domain as an `Enterprise_Boundary` with its Products as `System`s inside it; the people and roles it serves; and the neighbouring Domains and external parties it works with as `System_Ext`. For example:
+**System Context diagram (C4 level 1, Domain Overview):** the Domain as the subgraph, with its Products inside it (class `system`); the people and roles it serves; and the neighbouring Domains and external parties it works with outside it. For example:
 
 ```mermaid
-C4Context
-  title System Context: Policy & Claims Operations (Domain, target state)
-  Person(agent, "Insurance agent", "Sells and services policies")
-  Person(policyholder, "Policyholder", "Buys policies and reports claims")
-  System_Ext(bank, "Harbor Bank payments", "External party")
-  System_Ext(FIN, "Finance Domain", "Neighbouring Domain")
-  Enterprise_Boundary(DOM, "Policy & Claims Operations (Domain)") {
-    System(PRD_01, "PRD-01 Policy Administration", "Issues and services policies")
-    System(PRD_03, "PRD-03 Claims Management", "Handles claims")
-    System(PRD_02, "PRD-02 Billing", "Bills premiums")
-  }
-  Rel(agent, PRD_01, "Issues policies")
-  Rel(policyholder, PRD_03, "Reports claims")
-  Rel(PRD_03, PRD_01, "Checks coverage", "REST")
-  Rel(PRD_03, bank, "Sends claim payments", "SFTP")
-  Rel(PRD_02, FIN, "Posts premium income", "Batch")
-  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
+---
+title: "System Context: Policy & Claims Operations (Domain, target state)"
+---
+flowchart TB
+  agent["<b>Insurance agent</b><br/>[Person]<br/>Sells and services policies"]
+  policyholder["<b>Policyholder</b><br/>[Person]<br/>Buys policies and reports claims"]
+  subgraph DOM["Policy & Claims Operations [Domain]"]
+    PRD_01["<b>PRD-01 Policy Administration</b><br/>[Product in scope]<br/>Issues and services policies"]
+    PRD_03["<b>PRD-03 Claims Management</b><br/>[Product in scope]<br/>Handles claims"]
+    PRD_02["<b>PRD-02 Billing</b><br/>[Product in scope]<br/>Bills premiums"]
+  end
+  bank["<b>Harbor Bank payments</b><br/>[External system]<br/>External party"]
+  FIN["<b>Finance Domain</b><br/>[External system]<br/>Neighbouring Domain"]
+  agent -- "Issues policies" --> PRD_01
+  policyholder -- "Reports claims" --> PRD_03
+  PRD_03 -- "Checks coverage<br/>[REST]" --> PRD_01
+  PRD_03 -- "Sends claim payments<br/>[SFTP]" --> bank
+  PRD_02 -- "Posts premium income<br/>[Batch]" --> FIN
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+  class agent,policyholder person
+  class PRD_01,PRD_03,PRD_02 system
+  class bank,FIN external
+  style DOM fill:#ffffff,stroke:#444444,stroke-dasharray:6 4
 ```
 
 A Container diagram belongs to a Product: each Product's specification has its own.

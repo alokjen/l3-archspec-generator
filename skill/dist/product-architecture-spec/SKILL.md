@@ -33,7 +33,7 @@ These standards are mandatory for every specification. They are fixed, not chose
   - Do not ask for, show or invent WFCM IDs at any level (Domain, Product or PRA).
   - Give each PRA a PRA ID, and each Domain capability a DCAP ID: use the IDs the architect supplies, otherwise assign PRA-01, PRA-02 (or DCAP-01, DCAP-02) and so on, without asking. PRA numbers restart in each Product, so outside its own product specification a PRA is written with its Product, for example "PRD-02 / PRA-03".
 - **Document format: Markdown.** Deliver the specification as a single Markdown (.md) document that follows the Output structure, with Markdown tables and Mermaid diagrams in fenced `mermaid` code blocks.
-- **Application data classification: Knowledge OS, then the architect.** Take each application's data classification from Knowledge OS when a Knowledge OS MCP tool is available, and cite it as the source. Otherwise take it from the architect's input. If neither provides it, ask the architect. Never assume a classification.
+- **Application data classification: the same source as the App ID.** Take each application's data classification from the source its App ID came from: Knowledge OS (when a Knowledge OS MCP tool is available), the AppInfo spreadsheet's `data_classification` column, or the architect's input. Cite the source. Where that source has no value, use the architect's input; if neither provides it, ask the architect. Never assume a classification.
 - **Application IDs: Knowledge OS, then the AppInfo spreadsheet.** Every application gets an App ID, used identically in every table, diagram and narrative:
   1. **Knowledge OS.** When a Knowledge OS MCP tool is available, look the application up there and use its application ID. Cite Knowledge OS.
   2. **AppInfo spreadsheet.** AppInfo is a spreadsheet, not an MCP tool. When the architect has supplied it (for example through an AppInfo lookup tool, or as rows from its "AppInfo" sheet), search all four of its columns for the application: distributed_id, mainframe_id, Dist (MF) ID and application_name. From the matching row, use the value in **mainframe_id** or **Dist (MF) ID**, whichever has one; if both have values and they differ, use **Dist (MF) ID**. distributed_id only helps find the row; it is never the App ID. Cite AppInfo and the column used.
@@ -155,15 +155,22 @@ Needed: the target PRAs and, for each, its change type relative to current state
 
 ### Phase 3: Current State Application Landscape
 
-Needed: application inventory with the PRAs each supports, plus key attributes (owner, technology / platform, hosting, vendor or custom, lifecycle status, known issues) and integrations between applications.
+Needed: application inventory with the PRAs each supports, plus key attributes (owner, technology / platform, hosting, vendor or custom, lifecycle status, TIME disposition, data classification, recovery objectives, champion application, known issues) and integrations between applications.
 
 **Source of current-state application data.** Before drafting this section, check whether an MCP tool from Knowledge OS is available that returns current-state application data.
 
-- If a Knowledge OS tool is available, source all current-state application data from it: the application inventory, supported PRAs, owners, technology / platform, hosting, build type, lifecycle status, data classification, known issues and integrations. Cite Knowledge OS as the source under the table. Where Knowledge OS returns nothing for an item, use the architect's input for that item; if neither has it, ask. Where the architect's input differs from Knowledge OS, use the Knowledge OS value and list the differences in the observations.
+- If a Knowledge OS tool is available, source all current-state application data from it: the application inventory, supported PRAs, owners, technology / platform, hosting, build type, lifecycle status, TIME disposition, data classification, RPO, RTO, champion application, known issues and integrations. Cite Knowledge OS as the source under the table. Where Knowledge OS returns nothing for an item, use the architect's input for that item; if neither has it, ask. Where the architect's input differs from Knowledge OS, use the Knowledge OS value and list the differences in the observations.
 - If no Knowledge OS tool is available, use the architect's input.
 
-- Produce a table: App ID | Application | Supported PRAs | Owner | Platform / Hosting | Build type | Lifecycle status | Data classification (source) | Known issues. Determine each App ID as the Application IDs standard says, and state under the table where the IDs came from (Knowledge OS, AppInfo, the architect, the baseline, or assigned).
-- Take each application's data classification from Knowledge OS if its tool is available, otherwise from the architect (see Enterprise architecture standards). Show the source in the column.
+- Produce a table: App ID | Application | Supported PRAs | Owner | Platform / Hosting | Build type | Lifecycle status | TIME disposition | Data classification (source) | RPO | RTO | Champion app | Known issues. Determine each App ID as the Application IDs standard says, and state under the table where the IDs came from (Knowledge OS, AppInfo, the architect, the baseline, or assigned).
+- **Application attributes come from the same source as the App ID.** Once an application's App ID is determined, take its Owner, Platform / Hosting, Build type, Lifecycle status, TIME disposition, Data classification, RPO, RTO and Champion app from that same source:
+  - **Knowledge OS:** the matching Knowledge OS fields.
+  - **AppInfo** (the row the App ID came from): Owner from `tech_mgr`; Lifecycle status from `lifecycle`; Build type from `software_type`; Platform / Hosting from `deploy_cur_src_bam` and `deploy_cur_mapped`, both shown, separated by a comma (only one if the other is blank, once if they are the same); TIME disposition from `time_disposition`; Data classification from `data_classification`; RPO from `TRTC(RPO)`; RTO from `TRTC(RTO)`; Champion app from `champion`. Copy the values as they are.
+  - **Not in Knowledge OS or AppInfo** (no official ID, so the application is probably not in the CMDB; this includes new target applications): use the attributes the architect's input already gives (for example an application inventory in the source material), and stop and ask the architect only for the ones it doesn't (NEEDS_INPUT), listing each application and the attributes still needed, before writing its row. Say in the question that the application was not found and is probably not in the CMDB. Record any the architect defers as open items. Never assume a value.
+  - **Neither Knowledge OS nor AppInfo available in the session:** first ask the architect to load their AppInfo spreadsheet (or to connect Knowledge OS) and then reply, before asking for any attributes. Only if they say they can't, ask for every application's attributes.
+  - Where the architect's input also gives a value that differs from the source's, use the source's value and list each difference under the table (application, attribute, the architect's value).
+  - Where the source has no value for an attribute (a blank cell), use the architect's input if it gives one; otherwise ask (or record an open item if the architect chooses).
+  - Say under the table which applications' attributes came from Knowledge OS, from AppInfo and from the architect. The Data classification column also shows its source in each cell.
 - Produce a Mermaid PRA-to-application mapping diagram.
 - Produce a Mermaid integration / context diagram if integration information is provided. If it is not, ask whether it should be included.
 - Call out observations: PRAs with no application support, PRAs served by several overlapping applications, end-of-life or high-risk systems.
@@ -174,7 +181,8 @@ Needed: application inventory with the PRAs each supports, plus key attributes (
 
 Needed: target application set, the disposition of every current application, the target PRA mapping, and, for the C4 diagrams, the people and roles who use the Product and the external systems it exchanges with.
 
-- Assign every current application a TIME disposition (Tolerate, Invest, Migrate, Eliminate); TIME is mandatory. Propose dispositions only as proposals, and ask for confirmation.
+- Assign every current application a TIME disposition (Tolerate, Invest, Migrate, Eliminate); TIME is mandatory. Where the current-state inventory has an application's TIME disposition from Knowledge OS or AppInfo (the App ID's source), use it as the decided disposition without asking, and mark the source in the Disposition cell (for example "Migrate (AppInfo)"). The intake does not carry TIME. For an application that is not in Knowledge OS or AppInfo (probably not in the CMDB), or whose TIME is blank there, use the disposition the architect's input states if it does; otherwise propose one only as a proposal, with its rationale, and ask the architect to confirm it (NEEDS_INPUT); record it as an open item if the architect defers it.
+- New target applications are not in Knowledge OS or AppInfo: take their attributes (Owner, Platform / Hosting, Build type, Lifecycle status, Data classification, RPO, RTO, Champion app) from the architect's input or from Phase 3, and ask the architect only for those still missing before writing them into the target landscape. Never assume a value.
 - Produce a table: App ID | Application | Disposition | Target PRAs | Target platform | Rationale | Dependencies / sequencing notes.
 - Produce a Mermaid target-state PRA-to-application diagram, color-coded by disposition.
 - Produce a Mermaid target integration diagram where integration information is available.
@@ -197,7 +205,7 @@ Needed: data domains / subject areas, key entities, systems of record, data owne
   - Show the ADS data products and the reporting and analytics consumers in the data-flow diagram.
   - Define ADS in the Glossary.
 - Produce a Mermaid `erDiagram` for the conceptual model and a Mermaid flowchart for key data flows between applications.
-- Ask about each topic the architect has not covered. Do not assume regulations, classifications or retention periods. Application data classifications come from Knowledge OS or the architect (see Enterprise architecture standards).
+- Ask about each topic the architect has not covered. Do not assume regulations, classifications or retention periods. Application data classifications come from the same source as the App ID: Knowledge OS, AppInfo or the architect (see Enterprise architecture standards).
 
 **Checkpoint 5.**
 
@@ -230,7 +238,7 @@ Needed: the NFRs and measurable targets from a matching enterprise NFR standards
 Write it after all other sections are approved, only from the approved sections. It is section 1 and opens the document. Use exactly these sub-sections, numbered and in this order:
 
 - **1.1 Product purpose**: what the Product is for, its scope, and the Domain it belongs to.
-- **1.2 Target state in brief**: the target state in a few sentences, and the most important decisions with the drivers they serve; then the C4 System Context diagram from the Target State Application Landscape, copied unchanged.
+- **1.2 Target state in brief**: the target state in a few sentences, and the most important decisions with the drivers they serve; then the C4 System Context diagram from the Target State Application Landscape, copied unchanged (the whole Mermaid block, with its title and colour classes, and its legend line).
 - **1.3 Current to target state**: in this order:
   - a table (Area or step | Current state | Target state), one row per area or workflow step;
   - directly under the table, the current to target state diagram (not a sub-section of its own): one Mermaid diagram of the same table: a "Current state" column and a "Target state" column, with one row per table row, in the same order. Each row is a current-state box with an arrow to its target-state box; each box has the area or step name (with its PRA ID) in bold and a short summary of that cell, in at most 15 words, with no facts that aren't in the table. Colour both boxes in a row by the PRA's approved change type from the Target State PRA Map (Retained, Enhanced, New, Consolidated, Retired). A row that isn't one PRA (for example integration and hosting) is grey (cross-cutting). Where something doesn't exist in the current state, the current box says "Not delivered", with a dashed outline and no fill; where a retired PRA has no target state, the target box says "Retired", in red with a dashed outline. Add a one-line legend under the diagram. This diagram is required: draw it from the table, never leave it out or replace it with text.
@@ -255,6 +263,7 @@ Open items are not check failures. Complete every check that the known content a
 - Every section has its required tables, diagrams and narrative.
 - When updating an existing specification: every change from the baseline is recorded in section 9, Changes Since Previous Version, with the previous and new version numbers, no baseline content was dropped without being recorded, and carried-forward items keep their baseline IDs.
 - The Enterprise architecture standards are applied: TOGAF terminology, a TIME disposition for every current application, a PRA ID for every PRA and no WFCM IDs, the Domain, Product and PRA terms throughout, Markdown format, and a cited source for every application data classification and NFR target.
+- Every application's Owner, Platform / Hosting, Build type, Lifecycle status, TIME disposition, Data classification, RPO, RTO and Champion app come from the same source as its App ID (Knowledge OS, AppInfo or the architect), with differences from the architect's input listed and blanks asked about; every Phase 4 disposition taken from Knowledge OS or AppInfo matches the current-state inventory and is marked with its source.
 
 **Traceability and consistency**
 - Every current PRA appears in the target state with a change type.
@@ -274,7 +283,7 @@ Open items are not check failures. Complete every check that the known content a
 - Every `[OPEN-nn]` item is listed in Appendix B, numbers are unique, and everything that depends on one says so.
 
 **Diagrams**
-- Every Mermaid block is syntactically valid: correct diagram keyword, unique node IDs without spaces, labels containing special characters wrapped in double quotes, balanced `subgraph` / `end`, `classDef` defined before use. C4 diagrams: `C4Context` or `C4Container` first, unique aliases without spaces, every element declared before a `Rel` uses it, balanced `{` `}` around boundaries, and no `classDef` or `style`. If a Mermaid renderer or CLI is available (e.g. `npx @mermaid-js/mermaid-cli`), render each diagram to confirm.
+- Every Mermaid block is syntactically valid: correct diagram keyword, unique node IDs without spaces, labels containing special characters wrapped in double quotes, balanced `subgraph` / `end`, `classDef` defined before use. C4 diagrams: `flowchart TB` after the front-matter title (never `C4Context` or `C4Container`), no `direction` line inside the scope subgraph, every element with one of the four C4 classes, and no other `classDef` or `style`. If a Mermaid renderer or CLI is available (e.g. `npx @mermaid-js/mermaid-cli`), render each diagram to confirm.
 - Diagram content matches the corresponding tables exactly, colours included: change types, TIME dispositions, node roles in integration and data-flow diagrams, and Published to ADS in the data model, each with its legend. The C4 Container diagram holds exactly the target-state applications of the Target State Application Landscape, and the System Context diagram in the Product Overview is the same as the one in the Target State Application Landscape.
 
 **Tone**
@@ -443,55 +452,74 @@ flowchart LR
 Legend line under the diagram: "Retained (blue), Enhanced (amber), Consolidated (purple), New (green), Retired (red, dashed), Cross-cutting (grey); a dashed white box is not delivered today."
 
 <!-- C4 -->
-**C4 diagrams:** use Mermaid's native C4 syntax (`C4Context`, `C4Container`), following the C4 model's notation: `Person` for people and roles, `System` for the system in scope, `System_Ext` for systems outside the scope, `Container` / `ContainerDb` for applications and data stores, `Container_Ext` for shared platforms the scope uses but does not own, and `Enterprise_Boundary` / `System_Boundary` around what is in scope. Rules:
+**C4 diagrams:** follow the C4 model's notation, drawn as a Mermaid `flowchart TB`. Do not use Mermaid's own C4 diagram types (`C4Context`, `C4Container`): they place boxes on a fixed grid and draw straight lines, so arrows and labels overlap. Rules:
 
-- Start with a `title` that names the diagram and says "target state".
-- Aliases come from the IDs (`PRD_03`, `APP07`, `PLT_01`, replacing characters Mermaid does not allow); people and external parties without an ID get a short alias (`adjuster`). Labels give the ID and the name ("APP07 Guidewire ClaimCenter").
+- Start with a title in front matter (`---`, `title: "…"`, `---`) that names the diagram and says "target state".
+- Node IDs come from the IDs (`PRD_03`, `APP07`, `PLT_01`, replacing characters Mermaid does not allow); people and external parties without an ID get a short ID (`adjuster`).
+- Every element's label has three lines: the name in bold (with its ID), the element type in square brackets, and a short description: `APP07["<b>APP07 Guidewire ClaimCenter</b><br/>[Container: SaaS]<br/>Claims system of record"]`. Types: `[Person]`, `[Product in scope]`, `[Neighbouring Product]`, `[External system]`, `[Container: <technology>]`, `[Shared platform: <technology>]`. A data store uses the cylinder shape: `APP06[("…")]`.
+- What is in scope goes inside one `subgraph` labelled with its name and level (`subgraph DOM["Policy & Claims Operations [Domain]"]` or `subgraph PRD_03["PRD-03 Claims Management [Product]"]`). No `direction` line inside the subgraph: it makes arrows that cross the boundary stop at its edge.
 - Every person, system and relationship comes from the architect's input or an approved section; never add a user role, external system or integration to complete the picture. If the people who use the system, or the systems it exchanges with, are not known, ask.
-- Relationships: `Rel(from, to, "what flows", "how")`, one per pair of elements (combine both directions into one), with short labels.
-- Declare elements in this order, because the order drives the layout: people first, then the systems outside the boundary, then the boundary with what is in scope; inside the boundary, declare elements that exchange data next to each other. Then the relationships, then `UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")`.
-- No `classDef` or `style` in C4 diagrams. Keep each one to about 12 elements; split a larger one (for example by area) with consistent aliases.
+- Relationships: `A -- "what flows<br/>[how]" --> B`, one per pair of elements (combine both directions into one), with labels of a few words. A shared platform that a relationship only passes through is named in the how (`[REST via PLT-01]`); show it as a box only when a relationship starts or ends at the platform itself.
+- Declare in this order: people, then the subgraph with what is in scope, then the elements outside it, then the relationships, then the styling lines.
+- Colours: give every element one of these classes, and use no other `classDef` or `style`: `classDef person fill:#08427b,stroke:#052e56,color:#fff`, `classDef system fill:#1168bd,stroke:#0b4884,color:#fff` (the Product or Products in scope), `classDef container fill:#438dd5,stroke:#2e6295,color:#fff` (applications in scope), `classDef external fill:#999999,stroke:#6b6b6b,color:#fff` (everything outside the scope: neighbouring Products, external systems, shared platforms), and `style <subgraph ID> fill:#ffffff,stroke:#444444,stroke-dasharray:6 4` for the boundary. Under the diagram, one legend line: "Dark blue: people. Blue: in scope. Grey: outside the scope. Dashed box: the scope boundary."
+- Keep each diagram to about 12 elements; split a larger one (for example by area) with consistent IDs.
 
-**System Context diagram (C4 level 1, Phase 4, reused in the Product Overview):** the Product as the `System` in scope, inside an `Enterprise_Boundary` for its Domain together with the neighbouring Products it exchanges with (`System_Ext`); the people and roles who use it; and the external parties and systems outside the Domain. For example:
+**System Context diagram (C4 level 1, Phase 4, reused in the Product Overview):** the Product in scope inside a subgraph for its Domain, together with the neighbouring Products it exchanges with; the people and roles who use it; and the external parties and systems outside the Domain. For example:
 
 ```mermaid
-C4Context
-  title System Context: PRD-03 Claims Management (target state)
-  Person(policyholder, "Policyholder", "Reports and tracks claims")
-  Person(adjuster, "Claims adjuster", "Handles claims from first notice to settlement")
-  System_Ext(bank, "Harbor Bank payments", "External party")
-  Enterprise_Boundary(DOM, "Policy & Claims Operations (Domain)") {
-    System(PRD_03, "PRD-03 Claims Management", "Product in scope")
-    System_Ext(PRD_01, "PRD-01 Policy Administration", "Neighbouring Product")
-  }
-  Rel(policyholder, PRD_03, "Reports and tracks claims")
-  Rel(adjuster, PRD_03, "Manages claims")
-  Rel(PRD_03, PRD_01, "Checks coverage", "REST")
-  Rel(PRD_03, bank, "Sends claim payments", "SFTP")
-  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
+---
+title: "System Context: PRD-03 Claims Management (target state)"
+---
+flowchart TB
+  policyholder["<b>Policyholder</b><br/>[Person]<br/>Reports and tracks claims"]
+  adjuster["<b>Claims adjuster</b><br/>[Person]<br/>Handles claims from first notice to settlement"]
+  subgraph DOM["Policy & Claims Operations [Domain]"]
+    PRD_03["<b>PRD-03 Claims Management</b><br/>[Product in scope]<br/>Handles claims"]
+    PRD_01["<b>PRD-01 Policy Administration</b><br/>[Neighbouring Product]<br/>Issues and services policies"]
+  end
+  bank["<b>Harbor Bank payments</b><br/>[External system]<br/>External party"]
+  policyholder -- "Reports and tracks claims<br/>[HTTPS]" --> PRD_03
+  adjuster -- "Manages claims<br/>[HTTPS]" --> PRD_03
+  PRD_03 -- "Checks coverage<br/>[REST]" --> PRD_01
+  PRD_03 -- "Sends claim payments<br/>[SFTP]" --> bank
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+  class policyholder,adjuster person
+  class PRD_03 system
+  class PRD_01,bank external
+  style DOM fill:#ffffff,stroke:#444444,stroke-dasharray:6 4
 ```
 
-**Container diagram (C4 level 2, Phase 4):** the target-state applications inside a `System_Boundary` for the Product: every application with disposition Invest or Tolerate, every new application, and the receiving applications of Migrate; never an application being eliminated or migrated away from. Each is a `Container` (or `ContainerDb` for a data store) labelled with its App ID and name, with its target platform from the table as the technology. Shared platforms the Product uses are `Container_Ext`, neighbouring Products and external systems `System_Ext`, and the people who use the applications `Person`. Relationships follow the target integrations. For example:
+**Container diagram (C4 level 2, Phase 4):** the target-state applications inside a subgraph for the Product: every application with disposition Invest or Tolerate, every new application, and the receiving applications of Migrate; never an application being eliminated or migrated away from. Each is a container labelled with its App ID and name, with its target platform from the table as the technology (a data store uses the cylinder shape). Neighbouring Products and external systems go outside the subgraph, with the people who use the applications. Relationships follow the target integrations. For example:
 
 ```mermaid
-C4Container
-  title Container: PRD-03 Claims Management (target state)
-  Person(policyholder, "Policyholder")
-  Person(adjuster, "Claims adjuster")
-  Container_Ext(PLT_01, "PLT-01 MuleSoft Anypoint", "Shared platform", "Integration")
-  System_Ext(PRD_01, "PRD-01 Policy Administration", "Neighbouring Product")
-  System_Boundary(PRD_03, "PRD-03 Claims Management") {
-    Container(APP08, "APP08 Harbor Customer Portal", "Azure App Service", "Digital first notice of loss and claim tracking")
-    Container(APP07, "APP07 Guidewire ClaimCenter", "SaaS", "Claims system of record")
-    ContainerDb(APP06, "APP06 Claims Data Mart", "Azure SQL", "Claims reporting data")
-  }
-  Rel(policyholder, APP08, "Reports and tracks claims", "HTTPS")
-  Rel(adjuster, APP07, "Manages claims", "HTTPS")
-  Rel(APP08, APP07, "Creates claims", "REST via PLT-01")
-  Rel(APP07, PLT_01, "Coverage checks", "REST")
-  Rel(PLT_01, PRD_01, "Coverage checks", "REST")
-  Rel(APP07, APP06, "Loads claims nightly", "Batch")
-  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
+---
+title: "Container: PRD-03 Claims Management (target state)"
+---
+flowchart TB
+  policyholder["<b>Policyholder</b><br/>[Person]<br/>Reports and tracks claims"]
+  adjuster["<b>Claims adjuster</b><br/>[Person]<br/>Handles claims"]
+  subgraph PRD_03["PRD-03 Claims Management [Product]"]
+    APP08["<b>APP08 Harbor Customer Portal</b><br/>[Container: Azure App Service]<br/>Digital first notice of loss and claim tracking"]
+    APP07["<b>APP07 Guidewire ClaimCenter</b><br/>[Container: SaaS]<br/>Claims system of record"]
+    APP06[("<b>APP06 Claims Data Mart</b><br/>[Container: Azure SQL]<br/>Claims reporting data")]
+  end
+  PRD_01["<b>PRD-01 Policy Administration</b><br/>[Neighbouring Product]<br/>Policy system of record"]
+  policyholder -- "Reports and tracks claims<br/>[HTTPS]" --> APP08
+  adjuster -- "Manages claims<br/>[HTTPS]" --> APP07
+  APP08 -- "Creates claims<br/>[REST via PLT-01]" --> APP07
+  APP07 -- "Coverage checks<br/>[REST via PLT-01]" --> PRD_01
+  APP07 -- "Loads claims nightly<br/>[Batch]" --> APP06
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+  class policyholder,adjuster person
+  class APP08,APP07,APP06 container
+  class PRD_01 external
+  style PRD_03 fill:#ffffff,stroke:#444444,stroke-dasharray:6 4
 ```
 <!-- /C4 -->
 
