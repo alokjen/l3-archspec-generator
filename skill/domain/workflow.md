@@ -130,7 +130,7 @@ When updating an existing domain specification, also write **9. Changes Since Pr
 - Every `[OPEN-nn]` item is listed in Appendix B, numbers are unique, and everything that depends on one says so.
 
 **Diagrams**
-- Every Mermaid block is syntactically valid, and diagram content matches the corresponding tables exactly, colours included (change types, TIME dispositions, and node roles in integration and data-flow diagrams, each with its legend). C4 diagrams: `C4Context` first, unique aliases without spaces, every element declared before a `Rel` uses it, balanced `{` `}` around boundaries, and no `classDef` or `style`; the System Context diagram's Products are exactly the Domain's Products.
+- Every Mermaid block is syntactically valid, and diagram content matches the corresponding tables exactly, colours included (change types, TIME dispositions, and node roles in integration and data-flow diagrams, each with its legend). C4 diagrams: `flowchart TB` after the front-matter title (never `C4Context` or `C4Container`), no `direction` line inside the scope subgraph, every element with one of the four C4 classes, and no other `classDef` or `style`; the System Context diagram's Products are exactly the Domain's Products.
 
 **Tone**
 - The text reads as an enterprise architect wrote it (see Tone).

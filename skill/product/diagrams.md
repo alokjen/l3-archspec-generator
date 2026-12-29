@@ -139,55 +139,74 @@ flowchart LR
 Legend line under the diagram: "Retained (blue), Enhanced (amber), Consolidated (purple), New (green), Retired (red, dashed), Cross-cutting (grey); a dashed white box is not delivered today."
 
 <!-- C4 -->
-**C4 diagrams:** use Mermaid's native C4 syntax (`C4Context`, `C4Container`), following the C4 model's notation: `Person` for people and roles, `System` for the system in scope, `System_Ext` for systems outside the scope, `Container` / `ContainerDb` for applications and data stores, `Container_Ext` for shared platforms the scope uses but does not own, and `Enterprise_Boundary` / `System_Boundary` around what is in scope. Rules:
+**C4 diagrams:** follow the C4 model's notation, drawn as a Mermaid `flowchart TB`. Do not use Mermaid's own C4 diagram types (`C4Context`, `C4Container`): they place boxes on a fixed grid and draw straight lines, so arrows and labels overlap. Rules:
 
-- Start with a `title` that names the diagram and says "target state".
-- Aliases come from the IDs (`PRD_03`, `APP07`, `PLT_01`, replacing characters Mermaid does not allow); people and external parties without an ID get a short alias (`adjuster`). Labels give the ID and the name ("APP07 Guidewire ClaimCenter").
+- Start with a title in front matter (`---`, `title: "…"`, `---`) that names the diagram and says "target state".
+- Node IDs come from the IDs (`PRD_03`, `APP07`, `PLT_01`, replacing characters Mermaid does not allow); people and external parties without an ID get a short ID (`adjuster`).
+- Every element's label has three lines: the name in bold (with its ID), the element type in square brackets, and a short description: `APP07["<b>APP07 Guidewire ClaimCenter</b><br/>[Container: SaaS]<br/>Claims system of record"]`. Types: `[Person]`, `[Product in scope]`, `[Neighbouring Product]`, `[External system]`, `[Container: <technology>]`, `[Shared platform: <technology>]`. A data store uses the cylinder shape: `APP06[("…")]`.
+- What is in scope goes inside one `subgraph` labelled with its name and level (`subgraph DOM["Policy & Claims Operations [Domain]"]` or `subgraph PRD_03["PRD-03 Claims Management [Product]"]`). No `direction` line inside the subgraph: it makes arrows that cross the boundary stop at its edge.
 - Every person, system and relationship comes from the architect's input or an approved section; never add a user role, external system or integration to complete the picture. If the people who use the system, or the systems it exchanges with, are not known, ask.
-- Relationships: `Rel(from, to, "what flows", "how")`, one per pair of elements (combine both directions into one), with short labels.
-- Declare elements in this order, because the order drives the layout: people first, then the systems outside the boundary, then the boundary with what is in scope; inside the boundary, declare elements that exchange data next to each other. Then the relationships, then `UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")`.
-- No `classDef` or `style` in C4 diagrams. Keep each one to about 12 elements; split a larger one (for example by area) with consistent aliases.
+- Relationships: `A -- "what flows<br/>[how]" --> B`, one per pair of elements (combine both directions into one), with labels of a few words. A shared platform that a relationship only passes through is named in the how (`[REST via PLT-01]`); show it as a box only when a relationship starts or ends at the platform itself.
+- Declare in this order: people, then the subgraph with what is in scope, then the elements outside it, then the relationships, then the styling lines.
+- Colours: give every element one of these classes, and use no other `classDef` or `style`: `classDef person fill:#08427b,stroke:#052e56,color:#fff`, `classDef system fill:#1168bd,stroke:#0b4884,color:#fff` (the Product or Products in scope), `classDef container fill:#438dd5,stroke:#2e6295,color:#fff` (applications in scope), `classDef external fill:#999999,stroke:#6b6b6b,color:#fff` (everything outside the scope: neighbouring Products, external systems, shared platforms), and `style <subgraph ID> fill:#ffffff,stroke:#444444,stroke-dasharray:6 4` for the boundary. Under the diagram, one legend line: "Dark blue: people. Blue: in scope. Grey: outside the scope. Dashed box: the scope boundary."
+- Keep each diagram to about 12 elements; split a larger one (for example by area) with consistent IDs.
 
-**System Context diagram (C4 level 1, Phase 4, reused in the Product Overview):** the Product as the `System` in scope, inside an `Enterprise_Boundary` for its Domain together with the neighbouring Products it exchanges with (`System_Ext`); the people and roles who use it; and the external parties and systems outside the Domain. For example:
+**System Context diagram (C4 level 1, Phase 4, reused in the Product Overview):** the Product in scope inside a subgraph for its Domain, together with the neighbouring Products it exchanges with; the people and roles who use it; and the external parties and systems outside the Domain. For example:
 
 ```mermaid
-C4Context
-  title System Context: PRD-03 Claims Management (target state)
-  Person(policyholder, "Policyholder", "Reports and tracks claims")
-  Person(adjuster, "Claims adjuster", "Handles claims from first notice to settlement")
-  System_Ext(bank, "Harbor Bank payments", "External party")
-  Enterprise_Boundary(DOM, "Policy & Claims Operations (Domain)") {
-    System(PRD_03, "PRD-03 Claims Management", "Product in scope")
-    System_Ext(PRD_01, "PRD-01 Policy Administration", "Neighbouring Product")
-  }
-  Rel(policyholder, PRD_03, "Reports and tracks claims")
-  Rel(adjuster, PRD_03, "Manages claims")
-  Rel(PRD_03, PRD_01, "Checks coverage", "REST")
-  Rel(PRD_03, bank, "Sends claim payments", "SFTP")
-  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
+---
+title: "System Context: PRD-03 Claims Management (target state)"
+---
+flowchart TB
+  policyholder["<b>Policyholder</b><br/>[Person]<br/>Reports and tracks claims"]
+  adjuster["<b>Claims adjuster</b><br/>[Person]<br/>Handles claims from first notice to settlement"]
+  subgraph DOM["Policy & Claims Operations [Domain]"]
+    PRD_03["<b>PRD-03 Claims Management</b><br/>[Product in scope]<br/>Handles claims"]
+    PRD_01["<b>PRD-01 Policy Administration</b><br/>[Neighbouring Product]<br/>Issues and services policies"]
+  end
+  bank["<b>Harbor Bank payments</b><br/>[External system]<br/>External party"]
+  policyholder -- "Reports and tracks claims<br/>[HTTPS]" --> PRD_03
+  adjuster -- "Manages claims<br/>[HTTPS]" --> PRD_03
+  PRD_03 -- "Checks coverage<br/>[REST]" --> PRD_01
+  PRD_03 -- "Sends claim payments<br/>[SFTP]" --> bank
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+  class policyholder,adjuster person
+  class PRD_03 system
+  class PRD_01,bank external
+  style DOM fill:#ffffff,stroke:#444444,stroke-dasharray:6 4
 ```
 
-**Container diagram (C4 level 2, Phase 4):** the target-state applications inside a `System_Boundary` for the Product: every application with disposition Invest or Tolerate, every new application, and the receiving applications of Migrate; never an application being eliminated or migrated away from. Each is a `Container` (or `ContainerDb` for a data store) labelled with its App ID and name, with its target platform from the table as the technology. Shared platforms the Product uses are `Container_Ext`, neighbouring Products and external systems `System_Ext`, and the people who use the applications `Person`. Relationships follow the target integrations. For example:
+**Container diagram (C4 level 2, Phase 4):** the target-state applications inside a subgraph for the Product: every application with disposition Invest or Tolerate, every new application, and the receiving applications of Migrate; never an application being eliminated or migrated away from. Each is a container labelled with its App ID and name, with its target platform from the table as the technology (a data store uses the cylinder shape). Neighbouring Products and external systems go outside the subgraph, with the people who use the applications. Relationships follow the target integrations. For example:
 
 ```mermaid
-C4Container
-  title Container: PRD-03 Claims Management (target state)
-  Person(policyholder, "Policyholder")
-  Person(adjuster, "Claims adjuster")
-  Container_Ext(PLT_01, "PLT-01 MuleSoft Anypoint", "Shared platform", "Integration")
-  System_Ext(PRD_01, "PRD-01 Policy Administration", "Neighbouring Product")
-  System_Boundary(PRD_03, "PRD-03 Claims Management") {
-    Container(APP08, "APP08 Harbor Customer Portal", "Azure App Service", "Digital first notice of loss and claim tracking")
-    Container(APP07, "APP07 Guidewire ClaimCenter", "SaaS", "Claims system of record")
-    ContainerDb(APP06, "APP06 Claims Data Mart", "Azure SQL", "Claims reporting data")
-  }
-  Rel(policyholder, APP08, "Reports and tracks claims", "HTTPS")
-  Rel(adjuster, APP07, "Manages claims", "HTTPS")
-  Rel(APP08, APP07, "Creates claims", "REST via PLT-01")
-  Rel(APP07, PLT_01, "Coverage checks", "REST")
-  Rel(PLT_01, PRD_01, "Coverage checks", "REST")
-  Rel(APP07, APP06, "Loads claims nightly", "Batch")
-  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
+---
+title: "Container: PRD-03 Claims Management (target state)"
+---
+flowchart TB
+  policyholder["<b>Policyholder</b><br/>[Person]<br/>Reports and tracks claims"]
+  adjuster["<b>Claims adjuster</b><br/>[Person]<br/>Handles claims"]
+  subgraph PRD_03["PRD-03 Claims Management [Product]"]
+    APP08["<b>APP08 Harbor Customer Portal</b><br/>[Container: Azure App Service]<br/>Digital first notice of loss and claim tracking"]
+    APP07["<b>APP07 Guidewire ClaimCenter</b><br/>[Container: SaaS]<br/>Claims system of record"]
+    APP06[("<b>APP06 Claims Data Mart</b><br/>[Container: Azure SQL]<br/>Claims reporting data")]
+  end
+  PRD_01["<b>PRD-01 Policy Administration</b><br/>[Neighbouring Product]<br/>Policy system of record"]
+  policyholder -- "Reports and tracks claims<br/>[HTTPS]" --> APP08
+  adjuster -- "Manages claims<br/>[HTTPS]" --> APP07
+  APP08 -- "Creates claims<br/>[REST via PLT-01]" --> APP07
+  APP07 -- "Coverage checks<br/>[REST via PLT-01]" --> PRD_01
+  APP07 -- "Loads claims nightly<br/>[Batch]" --> APP06
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef external fill:#999999,stroke:#6b6b6b,color:#fff
+  class policyholder,adjuster person
+  class APP08,APP07,APP06 container
+  class PRD_01 external
+  style PRD_03 fill:#ffffff,stroke:#444444,stroke-dasharray:6 4
 ```
 <!-- /C4 -->
 
