@@ -76,8 +76,8 @@ Both add **9. Changes Since Previous Version** when updating an existing specifi
    and the skill. **Change type** in the header switches at any time; each type keeps its own saved work, so
    nothing is lost. `#domain` or `#product` at the end of the address opens a type directly.
 2. **Architect context.** The form, top to bottom: **Start with what you have** (all optional: the AppInfo
-   spreadsheet, an existing specification to update, see "Updating an existing specification", and a filled-in
-   intake.md), then the name (and, for a Product, its Domain), scope, business drivers, stakeholders and source
+   spreadsheet, a filled-in intake.md, and an existing specification to update, see "Updating an existing
+   specification"), then the name (and, for a Product, its Domain), scope, business drivers, stakeholders and source
    material (optional, see "Building source material from your documents"). **More options**, closed by default,
    holds additional conventions and document control; it opens by itself when one of its fields has a value (the
    sample, saved work or an intake.md), unless you closed it. Hints are one line each; **More** shows the rest.
