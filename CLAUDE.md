@@ -18,7 +18,7 @@ The repo is still named `l3-archspec-generator` (the earlier "L3 domain specific
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.13.0, extension id still `l3-archspec-generator`, settings still
+3. **VS Code extension** (`vscode-extension/`, 0.13.1, extension id still `l3-archspec-generator`, settings still
    `l3spec.*`): for networks where claude.ai is blocked. Model requests go to Claude through **GitHub Copilot**
    (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
    when it offers a Claude model, else Claude Code). Both backends must give the same experience.
@@ -79,7 +79,7 @@ can uninstall it from VS Code.
   Known issues; dispositions without TIME).
 - **C4 diagrams** are `flowchart TB` in C4 notation (types in brackets, four C4 colour classes, dashed boundary,
   legend), never Mermaid's `C4Context` / `C4Container` (they overlap arrows and labels; owner's decision). Lean
-  requests send C4 diagrams whole, because the Product Overview copies the System Context diagram unchanged.
+  requests and the size fallback send C4 diagrams whole, because the Product Overview copies the System Context diagram unchanged.
 - **Data strategy:** each target reporting use case is regulatory or non-regulatory and states whether an ADS
   (Approved Data Source) data product is used; the key entities table has **Published to ADS** (plain YES / NO).
 - **AI Strategy** (both types): table AI use case ID | Use case | Host application | AI platform | GALA ID | Human
@@ -152,7 +152,10 @@ can uninstall it from VS Code.
 - Templates: each type's `##` topic headings under Source material match its `topics` in `js/types.js` (the
   Source material outline and built material use the same list); keep them in step. Each topic is a table whose
   columns match its phase's skill table, with an example above it marked `_Example (removed before generation):_`.
-  If a skill table gains a column, add it to the template and to `CHECKS` in `js/intake-tables.js`.
+  If a skill table gains a column, add it to the template and to `CHECKS` in `js/intake-tables.js`. Exceptions:
+  columns the phase takes from Knowledge OS, AppInfo or the NFR standards stay out of the template (IDs, the
+  application attributes, TIME, data classification), so Applications is Application | PRAs supported | Known
+  issues and Application dispositions has no TIME column.
 - Samples: both are the fictional Harbor Point Insurance and agree with each other (Claims Management is PRD-03 in
   the Policy & Claims Operations Domain). Keep names, IDs and AI use cases consistent when editing either. Their
   form input is a filled-in template (`claims-architect-input.md`, `domain-architect-input.md`, by name, no IDs);
@@ -213,9 +216,9 @@ python3 tests/page/domain-e2e.py         # chooser, domain spec, product overvie
                                          # baseline drafts for both types (80)
 python3 tests/page/lean-requests-e2e.py  # lean requests, the 256 KiB limit, existing-spec mapping, Validation (112)
 python3 tests/page/workspace-e2e.py      # workspaces: sample, zips, loading, saving, the bar, _shared (92)
-python3 tests/page/attach-c4-e2e.py      # attachments in the reply box, C4 diagrams (37)
+python3 tests/page/attach-c4-e2e.py      # attachments in the reply box, C4 diagrams (38)
 python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (25)
-python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (34)
+python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (36)
 ```
 
 All need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model

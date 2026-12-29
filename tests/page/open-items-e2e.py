@@ -346,6 +346,8 @@ with sync_playwright() as pw:
     open(newp, "w").write("# Payments Hub — Product Architecture Specification\n\n## Document Control\n\n| Field | Value |\n|---|---|\n| Product | Payments Hub |\n| Domain | Money Movement |\n")
     np.set_input_files("#baselineInput", newp)
     np.wait_for_selector("#baselineInfo:not([hidden])")
+    try: np.wait_for_function("document.querySelector('input[name=domainName]').value === 'Payments Hub'", timeout=5000)   # the previous baseline's info box may still be showing
+    except Exception: pass
     ok(np.input_value("input[name=domainName]") == "Payments Hub" and np.input_value("input[name=parentL4]") == "Money Movement", "new-terms spec: Product and Domain filled")
     np.click("#resetBtn"); np.click("#resetBtn")
     np.set_input_files("#baselineInput", os.path.join(tempfile.mkdtemp(), "x.md") if False else newp)

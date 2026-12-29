@@ -143,6 +143,14 @@ with sync_playwright() as pw:
       s.phases.forEach((p, k) => { if (k >= 1 && k <= 7) { p.status = 'approved'; p.approved = k === 4 ? '## 5. Target State Application Landscape\\n\\n```mermaid\\n' + c4 + '```\\n' : '## ' + k + '. S\\n\\nText.'; } });
       const t = JSON.stringify(window.SPEC_TEST.messages(8)); s.phases.forEach((p, k) => Object.assign(p, keep[k])); return t; }""", blocks[0])
     ok("classDef person fill:#08427b" in m8 and "class PRD_03 system" in m8 and "style DOM fill:#ffffff" in m8, "the Product Overview request has the System Context diagram with its colour classes, to copy unchanged")
+    # Even when a request must drop the approved sections' diagrams to fit, the C4 diagram stays.
+    fb = pg.evaluate("""(c4) => { const T = window.SPEC_TEST, s = window.SPEC_APP.state(), keep = s.phases.map((p) => ({ status: p.status, approved: p.approved, turns: p.turns }));
+      const big = '```mermaid\\nflowchart LR\\n' + Array.from({ length: 300 }, (_, r) => '  N' + r + ' -- "flow ' + r + '" --> M' + r).join('\\n') + '\\n```';
+      s.phases.forEach((p, k) => { if (k >= 1 && k <= 7) { p.status = 'approved'; p.turns = []; p.approved = k === 4 ? '## 5. Target State Application Landscape\\n\\n' + big + '\\n\\n```mermaid\\n' + c4 + '```\\n' : '## ' + k + '. S\\n\\nText.'; } });
+      T.setLimit(Math.round(T.bytes(T.messages(8)) / 1024) - 4);
+      let r; try { const f = T.fit(8); const c = f.msgs[0].content, ap = c.slice(c.lastIndexOf('\\n<approved_sections>\\n')); r = { notes: f.notes, keptC4: ap.includes('classDef person') && ap.includes('class PRD_03 system'), bigGone: !ap.includes('N150 -- ') }; } catch (e) { r = { err: e.message }; }
+      T.setLimit(240); s.phases.forEach((p, k) => Object.assign(p, keep[k])); return r; }""", blocks[0])
+    ok(not fb.get("err") and fb.get("bigGone") and fb.get("keptC4") and any("remaining diagrams in the approved sections" in n for n in fb.get("notes", [])), "the size fallback drops other diagrams but keeps the C4 System Context diagram: " + repr(fb)[:200])
     ok("Restates the table" not in lc4 and "restates the table" not in lc4 and "Creates claims<br/>[REST via PLT-01]" in lc4 and "APP07 Guidewire ClaimCenter" in lc4, "C4 diagrams are never left out of later phases (their relationships carry facts)")
     # Rendered in the document view.
     pg.evaluate("""(c4) => { const s = window.SPEC_APP.state(); s.phases[4].status = 'approved'; s.phases[4].approved = '## 5. Target State Application Landscape\\n\\n```mermaid\\n' + c4 + '```\\n';
