@@ -96,8 +96,8 @@ can uninstall it from VS Code.
   most one row per section and change type (each row names every item affected). The full row-by-row log is a
   separate file, `<name>-changes-v<version>.md`, named in section 9. A baseline driver deleted from the drivers
   field is recorded as Retired. An uploaded spec of the other type is flagged.
-- **Diagrams:** C4 diagrams use Mermaid's native `C4Context` / `C4Container` (people and outside systems first,
-  then the boundary; about 12 elements at most; no `classDef`). A Product's Phase 4 draws a System Context and a
+- **Diagrams:** C4 diagrams are flowcharts in C4 notation (see the C4 rule above; about 12 elements at most). A
+  Product's Phase 4 draws a System Context and a
   Container diagram of the target state; a Domain's Phase 1 draws a System Context diagram (no Container diagram
   at Domain level). The skills mark the C4 rules with `<!-- C4 -->` … `<!-- /C4 -->`. Integration, data-flow and
   data-model diagrams are colour-coded (TIME dispositions, new applications, shared platforms, neighbouring
