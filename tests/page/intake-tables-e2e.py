@@ -43,16 +43,16 @@ def filled(tpl, pairs):
         assert a in tpl, a
         tpl = tpl.replace(a, b, 1)
     return tpl
-APPS_EMPTY = "| Application | PRAs supported | Owner | Platform / hosting | Build type | Lifecycle status | Known issues |\n|---|---|---|---|---|---|---|\n|  |  |  |  |  |  |  |"
-DISP_EMPTY = "| Application | TIME | Target PRAs | Target platform | Rationale | Dependencies / sequencing |\n|---|---|---|---|---|---|\n|  |  |  |  |  |  |  |"
+APPS_EMPTY = "| Application | PRAs supported | Known issues |\n|---|---|---|\n|  |  |  |"
+DISP_EMPTY = "| Application | Target PRAs | Target platform | Rationale | Dependencies / sequencing |\n|---|---|---|---|---|\n|  |  |  |  |  |"
 product = filled(PT, [
     ("## Product name\n\n<!-- For example: Claims Management -->", "## Product name\n\nMotor Claims"),
     ("<!-- The Domain this Product belongs to, for example: Policy & Claims Operations -->", "Retail Insurance"),
     ("**In scope**\n- \n", "**In scope**\n- Motor claims from FNOL to settlement\n"),
     ("| D1 |  |  |  |\n| D2 |  |  |  |", "| D1 | Faster motor claims | 12 days → 7 days | End of 2027 |\n| D2 |  |  |  |"),
-    (APPS_EMPTY, APPS_EMPTY.split("\n|  |")[0] + "\n| MotorClaims Core | Claim Handling | | Azure | Vendor | Strategic | |\n| Photo Intake | Damage Assessment | Lee Ann | SaaS | Vendor | | |"),
-    ("| Application | TIME | Target PRAs | Target platform | Rationale | Dependencies / sequencing |\n|---|---|---|---|---|---|\n|  |  |  |  |  |  |",
-     "| Application | TIME | Target PRAs | Target platform | Rationale | Dependencies / sequencing |\n|---|---|---|---|---|---|\n| Photo Intake | Keep | Damage Assessment | | Works well | |"),
+    (APPS_EMPTY, APPS_EMPTY.split("\n|  |")[0] + "\n| MotorClaims Core | Claim Handling | |\n| Photo Intake | | |"),
+    ("| Application | Target PRAs | Target platform | Rationale | Dependencies / sequencing |\n|---|---|---|---|---|\n|  |  |  |  |  |",
+     "| Application | Target PRAs | Target platform | Rationale | Dependencies / sequencing |\n|---|---|---|---|---|\n| Photo Intake | Damage Assessment | | | |"),
 ])
 pp = os.path.join(tmp, "motor-claims-intake.md"); open(pp, "w").write(product)
 
@@ -80,15 +80,15 @@ with sync_playwright() as pw:
     # Readiness: per phase, blank columns and values outside the allowed list.
     pg.wait_for_selector("#readyBox:not([hidden])")
     rb = pg.inner_text("#readyBox")
-    ok("Phase 3 · Applications" in rb and "Owner is blank for MotorClaims Core" in rb and "Lifecycle status is blank for Photo Intake" in rb, "readiness: blank Owner and Lifecycle status, by application")
-    ok("Phase 4 · Application dispositions" in rb and "“Keep” isn't a TIME value" in rb, "readiness: a value outside TIME is flagged")
+    ok("Phase 3 · Applications" in rb and "PRAs supported is blank for Photo Intake" in rb and "Owner" not in rb.split("Phase 4")[0], "readiness: Applications need PRAs supported, by application; no attribute columns")
+    ok("Phase 4 · Application dispositions" in rb and "Rationale is blank for Photo Intake" in rb and "TIME" not in rb.split("Phase 4 · Application dispositions")[1].split("Phase 5")[0], "readiness: dispositions need target PRAs and rationale, not TIME")
     ok("Not filled in:" in rb and "AI use cases (Phase 6)" in rb and "Product areas (PRAs) (Phase 1)" in rb, "readiness: empty topics listed with their phase")
     ok(rb.index("Phase 3 ·") < rb.index("Phase 4 ·"), "readiness: in phase order")
 
     # Fixing a gap in the box updates the check.
     box = pg.locator("textarea[name=sources]")
-    box.fill(box.input_value().replace("| Photo Intake | Keep |", "| Photo Intake | Tolerate |")); pg.wait_for_timeout(700)
-    ok("isn't a TIME value" not in pg.inner_text("#readyBox"), "readiness updates as the architect types")
+    box.fill(box.input_value().replace("| Photo Intake | Damage Assessment | | |", "| Photo Intake | Damage Assessment | | Works well |")); pg.wait_for_timeout(700)
+    ok("Rationale is blank for Photo Intake" not in pg.inner_text("#readyBox"), "readiness updates as the architect types")
 
     # Examples pasted straight into the Source material box are dropped before generation.
     box.fill(box.input_value() + "\n\n## AI use cases\n\n_Example (removed before generation):_\n\n| Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status |\n|---|---|---|---|---|---|---|\n| Scores each new claim for fraud risk at FNOL | FraudShield | Vendor model | GALA-1042 | SIU | Claim | Pilot |\n\n| Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status |\n|---|---|---|---|---|---|---|\n|  |  |  |  |  |  |  |\n")

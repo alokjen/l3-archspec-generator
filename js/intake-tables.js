@@ -89,9 +89,9 @@
     product: {
       "Product areas (PRAs)": { phase: 1, key: "PRA", need: ["Description", "Owner"] },
       "Target-state changes": { phase: 2, key: "PRA", need: ["Change type", "Rationale", "Driver"], values: { "Change type": CHANGE } },
-      "Applications": { phase: 3, key: "Application", need: ["PRAs supported", "Owner", "Platform / hosting", "Build type", "Lifecycle status"] },
+      "Applications": { phase: 3, key: "Application", need: ["PRAs supported"] },
       "Integrations": { phase: 3, key: "From", need: ["To", "What flows", "Pattern", "State"], values: { State: STATE } },
-      "Application dispositions": { phase: 4, key: "Application", need: ["TIME", "Target PRAs", "Rationale"], values: { TIME } },
+      "Application dispositions": { phase: 4, key: "Application", need: ["Target PRAs", "Rationale"] },
       "Data entities and systems of record": { phase: 5, key: "Entity", need: ["Target system of record", "Published to ADS"], values: { "Published to ADS": YESNO } },
       "Reporting and analytics": { phase: 5, key: "Use case", need: ["Type", "Consumers", "ADS data product"], values: { Type: REG }, regulation: true },
       "AI use cases": { phase: 6, key: "Use case (what it does)", need: ["Host application", "AI platform", "GALA ID", "Human oversight", "Data used", "Status"] },
@@ -112,6 +112,10 @@
     },
   };
   const norm = (s) => String(s || "").replace(/[*_`]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  // Attributes an application's App ID source (AppInfo) can supply, for a table that lists them as fromSource.
+  // No Product table does now: application attributes and TIME aren't in the intake; Phases 3 and 4 take them
+  // from Knowledge OS or AppInfo, or ask the architect.
+  const ATTR = { "TIME": "time_disposition" };
   const plain = (s) => String(s || "").replace(/[*_`]/g, "").trim();
 
   // The tables under each "## " topic heading of the Source material.
@@ -137,7 +141,9 @@
   // What's still missing, per phase. sources: the Source material text; update: an existing spec is loaded (so an
   // empty topic is fine: the baseline has it). Returns [] when the Source material doesn't use the template's
   // headings (a pasted document can't be checked this way).
-  function readiness(type, sources, update) {
+  // source(name): for an application with an official ID in AppInfo (the page's lookup), the attributes AppInfo
+  // gives; those columns then aren't needed from the architect (blank ones still are).
+  function readiness(type, sources, update, source) {
     const spec = CHECKS[type] || {}, topics = topicTables(stripEmpty(stripExamples(sources)));
     const known = Object.keys(spec).filter((t) => topics[norm(t)]);
     if (!known.length && !Object.keys(spec).some((t) => new RegExp("^##\\s+" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$", "m").test(sources || ""))) return [];
@@ -151,7 +157,12 @@
       const missing = {}, bad = [];
       tbl.rows.forEach((r) => {
         const name = plain(r[col(c.key)]) || "(a row with no " + c.key.replace(/ \(.*\)$/, "") + ")";
-        c.need.forEach((n) => { const k = col(n); if (k >= 0 && !plain(r[k])) (missing[n] = missing[n] || []).push(name); });
+        const given = c.fromSource && source ? source(plain(r[col(c.key)])) : null;
+        c.need.forEach((n) => {
+          const k = col(n);
+          if (given && c.fromSource.includes(n) && given[ATTR[n]]) return;   // AppInfo has it
+          if (k >= 0 && !plain(r[k])) (missing[n] = missing[n] || []).push(name);
+        });
         if (c.regulation) { const ty = col("Type"), rg = col("Regulation or obligation"); if (ty >= 0 && rg >= 0 && /^regulatory$/i.test(plain(r[ty])) && !plain(r[rg])) (missing["Regulation or obligation"] = missing["Regulation or obligation"] || []).push(name); }
         Object.keys(c.values || {}).forEach((n) => {
           const k = col(n), v = k >= 0 ? plain(r[k]) : "";

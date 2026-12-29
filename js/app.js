@@ -762,6 +762,7 @@
   // ---------- AppInfo spreadsheet (session only) ----------
   const AI = window.L3_APPINFO;
   function renderAppinfo() {
+    renderReady();   // the readiness check skips what AppInfo gives
     if (SRC) SRC.render();   // application IDs in the Applications table come from AppInfo
     const info = AI && AI.info();
     const box = $("appinfoInfo");
@@ -773,6 +774,8 @@
       " · <strong>" + info.rows.toLocaleString() + "</strong> applications</span></div>" +
       '<div class="appinfo-cols"><span class="ok">✓ distributed_id</span><span class="ok">✓ mainframe_id</span><span class="ok">✓ Dist (MF) ID</span><span class="ok">✓ application_name</span>' +
       (info.extraColumns ? '<span class="hint" style="margin:0">' + info.extraColumns + " other columns not used</span>" : "") + "</div>" +
+      '<p class="hint" style="margin:6px 0 0">Application attributes taken from the same row as the App ID: ' + (info.attrColumns && info.attrColumns.length ? "<strong>" + esc(info.attrColumns.join(", ")) + "</strong>" : "none found") +
+      (info.attrColumns && info.attrColumns.length < 10 ? '. Not in this file: ' + esc(["tech_mgr", "lifecycle", "software_type", "deploy_cur_src_bam", "deploy_cur_mapped", "time_disposition", "data_classification", "TRTC(RPO)", "TRTC(RTO)", "champion"].filter((c) => !(info.attrColumns || []).includes(c)).join(", ")) + " (those come from your input, or you're asked)" : "") + ".</p>" +
       '<p class="hint" style="margin:6px 0 0">App ID used: <strong>mainframe_id</strong> or <strong>Dist (MF) ID</strong>, whichever has a value; <strong>Dist (MF) ID</strong> when they differ. If neither has a value, the application has no official ID and you\'re asked for it. In memory for this session only.' +
       (live() ? "" : " The model can only search it when connected to Claude (not in copy/paste mode).") + "</p>";
     const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; b.textContent = "Remove";
@@ -844,6 +847,11 @@
     document.querySelectorAll("#intakeForm .invalid").forEach((el) => el.classList.remove("invalid"));
     $("intakeError").hidden = true;
     save(); renderFiles(); updateAutoToggle();
+    // The sample's AppInfo, as an architect would upload theirs (Phase 3 takes application attributes from it).
+    if (AI && SAMPLE.appinfo) {
+      const bytes = Uint8Array.from(atob(SAMPLE.appinfo.base64), (c) => c.charCodeAt(0));
+      AI.load(new File([bytes], SAMPLE.appinfo.name)).then(renderAppinfo).catch(() => {});
+    }
     const msg = $("sampleMsg");
     msg.hidden = false;
     msg.innerHTML = "<strong>Sample loaded:</strong> " + esc(SAMPLE.title) + ". All fields are filled, including the source material box. " +
@@ -1076,8 +1084,12 @@
     if (KEEP_KINDS.test(body) || !/^\s*(flowchart|graph)\b/m.test(body)) return false;
     return !body.split("\n").some((l) => /--\s*"[^"]*"\s*-?->|-->\s*\|[^|]*\||-\.\s*"[^"]*"\s*\.->|-\.->\s*\|[^|]*\||==\s*"[^"]*"\s*==>|==>\s*\|/.test(l) || /--\s+[^-">|][^>]*-->/.test(l));
   }
+  // A C4 diagram (a flowchart in C4 notation) keeps its styling lines: its colour classes are part of the notation,
+  // and the Product Overview copies the System Context diagram unchanged from the approved section.
+  const C4_DIAGRAM = /^\s*classDef\s+(person|system|container|external)\b/m;
   function leanSection(md) {
     return md.replace(/```mermaid\n([\s\S]*?)```/g, (m, body) => diagramOnlyRestates(body) ? DIAGRAM_NOTE
+      : C4_DIAGRAM.test(body) ? m
       : "```mermaid\n" + body.split("\n").filter((l) => !STYLE_LINE.test(l)).join("\n") + "```");
   }
   // The skill, split at its '## ' sections and, inside Workflow and Updating, at its '### ' sections.
@@ -1252,7 +1264,7 @@
       if (!drop) out.push(l);
     }
     // The C4 rules stay; their two example diagrams go (Validation checks against the rules).
-    const text = out.join("\n").replace(/<!-- C4 -->[\s\S]*?<!-- \/C4 -->/, (blk) => blk.replace(/For example:\n\n```mermaid\nC4\w+[\s\S]*?```\n?/g, "").replace(/<!-- \/?C4 -->\n?/g, ""));
+    const text = out.join("\n").replace(/<!-- C4 -->[\s\S]*?<!-- \/C4 -->/, (blk) => blk.replace(/For example:\n\n```mermaid\n[\s\S]*?```\n?/g, "").replace(/<!-- \/?C4 -->\n?/g, ""));
     return "This is the skill for " + PHASES[VALID].title + ". Left out because this phase doesn't use them: the Intake instructions, the 'Baseline draft' instructions and the example C4 diagrams (their rules are kept)" +
       (pre ? ", and the rules for updating an existing specification (the comparison with it was done in a separate step, given below)" : "") + ". Everything else is the complete skill.\n\n" + text;
   }
@@ -1308,7 +1320,8 @@
       state.baseline && p.id === VALID && state.phases[VALID].changeLog ? "UPDATE MODE: the architect supplied an existing specification. It was compared with the approved sections in a separate step; section 9, Changes Since Previous Version, is written by the tool from that comparison and added before the appendices. Do not write section 9: SECTION starts with '## Appendix A: Glossary'. Use <changes_since_previous_version> for the update-mode checks." :
       state.baseline ? "UPDATE MODE: the architect supplied an existing specification in <baseline_specification>. Follow the skill's 'Updating an existing specification' rules: start from the baseline's section that corresponds to this phase, carry forward what is still valid, apply the source precedence (MCP tools where the skill makes them first, then the architect's new input, then the baseline), keep baseline IDs, and never drop baseline content silently. The baseline may be incomplete" + (state.baseline.converted ? ", and here it was converted to text from a " + state.baseline.converted.kind + ": layout, diagrams, images and charts were not read" : "") + ". Use only what it actually states. Where it is missing, vague, ambiguous or contradictory for anything this phase needs, or where something is only referenced in a diagram, ask the architect (NEEDS_INPUT); never infer from slide or page titles alone, layout, or content you cannot see. [DIAGRAM …] blocks were rebuilt from the baseline's diagrams: use them as baseline content, cite the slide or page, and ask the architect to confirm anything read from an image or any unlabelled connection before relying on it. [Diagram only …] means a diagram could not be read. Draw this specification's own diagrams from its tables, not by copying the baseline's." + (baselineOpenCount() ? " The baseline marks unfinished information as [OPEN-nn: …] (or [TBC: …] in older specifications): treat each as an open item, ask about the ones that belong to this phase first, and keep their numbers (a [TBC] item gets the next free number)." : "") +
         (/\|\s*\**fail\**\s*\|/i.test(state.baseline.text) && p.id >= 1 && p.id <= LAST_OPEN ? " The baseline's validation appendix records findings marked Fail: corrections that were left for later. Where one concerns this section, propose the recorded correction and ask the architect to confirm it (NEEDS_INPUT), then apply it." : "") + (state.baseline.prefill && state.baseline.prefill.drivers != null ? " The Business drivers field was filled from the baseline and then edited by the architect: a baseline driver that is no longer in it was deleted on purpose, so record it as Retired in the change log without asking." : "") + (p.id === VALID ? " " + T.changeLog.rule(baselineVersion(), state.intake.version) : "") : "",
-      AI && AI.info() && live() ? "APPINFO: the architect uploaded their AppInfo spreadsheet (" + AI.info().rows.toLocaleString() + " applications). Use the appinfo_lookup tool for every application whose App ID you need and that Knowledge OS did not provide, by name or by any ID you have, following the skill's Application IDs standard. It returns app_id already chosen by the rule; when app_id is null the application has no official ID, so ask the architect for it; when several rows match, ask which one is meant." : "",
+      T.key === "product" && live() && !(AI && AI.info()) && p.id >= 3 && p.id <= 4 ? "NO APPINFO: the architect has not loaded their AppInfo spreadsheet in this session. If no Knowledge OS tool is available either, ask the architect first (NEEDS_INPUT) to load AppInfo in the form's AppInfo section and then reply here, before asking for any application's attributes; only if they say they can't, ask for the attributes." : "",
+      AI && AI.info() && live() ? "APPINFO: the architect uploaded their AppInfo spreadsheet (" + AI.info().rows.toLocaleString() + " applications). Use the appinfo_lookup tool for every application whose App ID you need and that Knowledge OS did not provide, by name or by any ID you have, following the skill's Application IDs standard. When the App ID comes from AppInfo, take that application's attributes from the same row (the lookup returns them as attributes): Owner, Platform / Hosting, Build type, Lifecycle status, TIME disposition, Data classification, RPO, RTO and Champion app, as the skill's current-state application landscape says. It returns app_id already chosen by the rule; when app_id is null the application has no official ID, so ask the architect for it; when several rows match, ask which one is meant." : "",
       state.autoAnswer ? "TEST RUN with fictional sample data: use NEEDS_INPUT only when a fact the section requires is completely missing. For edge cases, timing nuances, cross-references between sections and wording choices, choose the simplest reading consistent with the source material and earlier answers, state it in the section as a confirmed decision, and do not ask about it." : "",
       "</tool_protocol>",
     ].join("\n");
@@ -1860,6 +1873,7 @@
       "- If a question asks for a confirmation (for example by the Domain architecture board or the " + T.owner + "), state that it is confirmed.",
       "- Output only a numbered list whose numbers match the questions. No preamble.",
       "<source_material>\n" + (state.intake.sources || "") + "\n</source_material>",
+      SAMPLE && SAMPLE.ownerFacts ? "<product_owner_knowledge>\nWhat you know that isn't in the source material (use it to answer; never contradict it):\n" + SAMPLE.ownerFacts + "\n</product_owner_knowledge>" : "",
       "<earlier_answers>\n" + (earlier.join("\n\n") || "(none)") + "\n</earlier_answers>",
       "<questions>\n" + ph.parsed.questions + "\n</questions>",
     ].join("\n");
@@ -1931,6 +1945,12 @@
     return out;
   }
 
+  // The architect uploaded AppInfo after this phase began (for example when the phase asked for it): say so once.
+  function appinfoNowLoaded(ph) {
+    if (!AI || !AI.info() || !live() || ph.appinfoNoted || /APPINFO: the architect uploaded/.test(ph.base || "")) return "";
+    ph.appinfoNoted = true;
+    return "\n\n(The architect has now loaded their AppInfo spreadsheet: " + AI.info().rows.toLocaleString() + " applications. Use the appinfo_lookup tool for App IDs and, for an App ID from AppInfo, the application's attributes from the same row.)";
+  }
   async function sendReply() {
     const i = state.viewing, ph = state.phases[i];
     const txt = $("replyText").value.trim();
@@ -1957,7 +1977,7 @@
       if (ws.length) $("replyAttachMsg").hidden = false, $("replyAttachMsg").textContent = ws.map((a) => a.saved.error ? a.name + " was not saved to the workspace: " + a.saved.error : a.name + " saved to input/ as " + a.saved.name).join(". ") + ".";
       replyFiles = []; renderReplyFiles();
     }
-    ph.turns.push({ role: "user", content });
+    ph.turns.push({ role: "user", content: content + appinfoNowLoaded(ph) });
     $("replyText").value = "";
     generate(i);
   }
@@ -2032,10 +2052,16 @@
     $("carriedDismissBtn").onclick = () => { c.dismissed = true; save(); render(); };
   }
   // what the template tables still leave open, per phase, shown above Start generation (js/intake-tables.js).
+  // For the readiness check: an application with an official ID in the loaded AppInfo, and the attributes it gives.
+  function appinfoSource(name) {
+    if (!AI || !AI.info() || !name) return null;
+    const r = AI.lookup(name);
+    return r && r.total_matches === 1 && r.matches[0].app_id ? r.matches[0].attributes : null;
+  }
   function renderReady() {
     const box = $("readyBox");
     if (!box || !window.SPEC_INTAKE) return;
-    const f = readForm(), items = state.started ? [] : window.SPEC_INTAKE.readiness(T.key, f.sources || "", !!state.baseline);
+    const f = readForm(), items = state.started ? [] : window.SPEC_INTAKE.readiness(T.key, f.sources || "", !!state.baseline, appinfoSource);
     box.hidden = !items.length;
     if (!items.length) return;
     const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2355,6 +2381,6 @@
     assembleDoc, save, render,
   };
   window.SPEC_TEST = { base: (i) => buildBase(i), fit: (i) => fitMessages(i), bytes: (m) => bytesOf(m), messages: (i) => messagesFor(i),
-    setLean: (v) => { LEAN = !!v; }, ready: () => { renderReady(); return window.SPEC_INTAKE ? window.SPEC_INTAKE.readiness(T.key, readForm().sources || "", !!state.baseline) : []; }, projected: () => projectedValidationKiB(), sizeWarning: () => sizeWarning(), diagramsSoon: (id) => diagramsSoon(id), checkDiagrams: () => checkDiagrams(null), diagInflight: () => Object.keys(diagInflight).length, limit: () => REQUEST_LIMIT, setLimit: (kib) => { REQUEST_LIMIT = kib * 1024; retriedTight = false; }, mapBaseline: () => mapBaseline(), baselineUnits: (t) => baselineUnits(t), intakeSkill: () => intakeSkill(), diagramUnits: () => diagramUnits().map((u) => ({ heading: u.phase.heading, related: u.related.length })), diagramMessages: () => diagramMessages(diagramUnits()), validationSkill: () => validationSkill(), compareSoon: (id) => compareSoon(id), unitsFor: (ids, u) => changeUnitsFor(ids, u).map((x) => x.heading), inflight: () => Object.keys(inflight).length, changeLogBatches: () => changeLogBatches().map((g) => ({ sections: g.map((u) => u.heading), kib: bytesOf(changeLogMessages(g)) / 1024 })), start: (i) => startPhase(i), generate: (i) => generate(i), section9: () => section9(window.SPEC_APP.state().phases[VALID].changeLog), changeLogFile: () => changeLogFile(), parts: (i) => requestParts(messagesFor(i)), baselineFor: (i) => baselineFor(i), baselinePhaseOf: (t) => baselinePhaseOf(t), skillFor: (i) => skillFor(PHASES[i]), lean: (md) => leanSection(md), skill: () => SKILL, VALID };   // tests only: the request a phase would send
+    setLean: (v) => { LEAN = !!v; }, ready: () => { renderReady(); return window.SPEC_INTAKE ? window.SPEC_INTAKE.readiness(T.key, readForm().sources || "", !!state.baseline, appinfoSource) : []; }, projected: () => projectedValidationKiB(), sizeWarning: () => sizeWarning(), diagramsSoon: (id) => diagramsSoon(id), checkDiagrams: () => checkDiagrams(null), diagInflight: () => Object.keys(diagInflight).length, limit: () => REQUEST_LIMIT, setLimit: (kib) => { REQUEST_LIMIT = kib * 1024; retriedTight = false; }, mapBaseline: () => mapBaseline(), baselineUnits: (t) => baselineUnits(t), intakeSkill: () => intakeSkill(), diagramUnits: () => diagramUnits().map((u) => ({ heading: u.phase.heading, related: u.related.length })), diagramMessages: () => diagramMessages(diagramUnits()), validationSkill: () => validationSkill(), compareSoon: (id) => compareSoon(id), unitsFor: (ids, u) => changeUnitsFor(ids, u).map((x) => x.heading), inflight: () => Object.keys(inflight).length, changeLogBatches: () => changeLogBatches().map((g) => ({ sections: g.map((u) => u.heading), kib: bytesOf(changeLogMessages(g)) / 1024 })), start: (i) => startPhase(i), generate: (i) => generate(i), section9: () => section9(window.SPEC_APP.state().phases[VALID].changeLog), changeLogFile: () => changeLogFile(), parts: (i) => requestParts(messagesFor(i)), baselineFor: (i) => baselineFor(i), baselinePhaseOf: (t) => baselinePhaseOf(t), skillFor: (i) => skillFor(PHASES[i]), lean: (md) => leanSection(md), skill: () => SKILL, VALID };   // tests only: the request a phase would send
   fillForm(); renderBaseline(); updateAutoToggle(); render(); connect();
 })();

@@ -115,6 +115,10 @@ const sample = {
   fields,
   files: [],
   docs,
+  // What the product owner answers about applications not in the CMDB (auto-answer only; never in the form).
+  ownerFacts: fs.readFileSync(path.join(dir, "claims-cmdb-answers.md"), "utf8").trim(),
+  // Load sample data also loads the sample AppInfo (samples/workspace/AppInfo.xlsx), as an architect would.
+  appinfo: { name: "AppInfo.xlsx", base64: fs.readFileSync(path.join(__dirname, "..", "samples/workspace/AppInfo.xlsx")).toString("base64") },
   // Optional earlier version of the spec, for testing update mode ("Use sample baseline").
   baseline: fs.existsSync(path.join(dir, "baseline-spec-v1.0.md"))
     ? { name: "baseline-spec-v1.0.md", text: fs.readFileSync(path.join(dir, "baseline-spec-v1.0.md"), "utf8"),

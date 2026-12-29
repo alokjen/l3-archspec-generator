@@ -69,6 +69,17 @@ can uninstall it from VS Code.
   tool): search `distributed_id`, `mainframe_id`, `Dist (MF) ID` and `application_name`. The App ID is
   `mainframe_id` or `Dist (MF) ID`, whichever has a value; `Dist (MF) ID` when both differ. Neither → no official
   ID, ask the architect. `distributed_id` only helps find the row.
+- **Application attributes** (Product): Owner (`tech_mgr`), Lifecycle status (`lifecycle`), Build type
+  (`software_type`), Platform / Hosting (`deploy_cur_src_bam`, `deploy_cur_mapped`, comma-joined), TIME
+  (`time_disposition`), Data classification (`data_classification`), RPO (`TRTC(RPO)`), RTO (`TRTC(RTO)`) and
+  Champion app (`champion`) come from the App ID's source. The source wins and differences are listed; a blank uses
+  the architect's input, else ask. Not in Knowledge OS or AppInfo = probably not in the CMDB: use what the
+  architect's material gives, ask for the rest. Neither source loaded: Phase 3 asks to load AppInfo first. Source
+  TIME is used as decided. The intake template carries none of these (Applications: Application, PRAs supported,
+  Known issues; dispositions without TIME).
+- **C4 diagrams** are `flowchart TB` in C4 notation (types in brackets, four C4 colour classes, dashed boundary,
+  legend), never Mermaid's `C4Context` / `C4Container` (they overlap arrows and labels; owner's decision). Lean
+  requests send C4 diagrams whole, because the Product Overview copies the System Context diagram unchanged.
 - **Data strategy:** each target reporting use case is regulatory or non-regulatory and states whether an ADS
   (Approved Data Source) data product is used; the key entities table has **Published to ADS** (plain YES / NO).
 - **AI Strategy** (both types): table AI use case ID | Use case | Host application | AI platform | GALA ID | Human
@@ -202,8 +213,9 @@ python3 tests/page/domain-e2e.py         # chooser, domain spec, product overvie
                                          # baseline drafts for both types (80)
 python3 tests/page/lean-requests-e2e.py  # lean requests, the 256 KiB limit, existing-spec mapping, Validation (112)
 python3 tests/page/workspace-e2e.py      # workspaces: sample, zips, loading, saving, the bar, _shared (92)
-python3 tests/page/attach-c4-e2e.py      # attachments in the reply box, C4 diagrams (34)
+python3 tests/page/attach-c4-e2e.py      # attachments in the reply box, C4 diagrams (37)
 python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (25)
+python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (34)
 ```
 
 All need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model

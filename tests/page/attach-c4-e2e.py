@@ -121,20 +121,29 @@ with sync_playwright() as pw:
 
     # ---- C4 diagrams ----
     sk = pg.evaluate("() => { const T = window.SPEC_TEST, o = {}; for (let i = 0; i <= 9; i++) o[i] = T.skillFor(i); o.full = T.skill(); return o; }")
-    ok("C4Container" in sk["4"] and "<!-- C4 -->" not in sk["4"] and "## Diagram conventions" in sk["4"], "product Phase 4 gets the C4 conventions")
-    ok(all("C4Container" not in sk[str(i)] and "the C4 diagram conventions are left out" in sk[str(i)] and "**PRA maps:**" in sk[str(i)] for i in (1, 2, 3, 5, 6, 7, 8)), "other product phases leave out only the C4 conventions, and say so")
-    ok("C4Context` or `C4Container` first" in sk["9"] and "## Diagram conventions" not in sk["0"], "Validation gets the C4 rules; Intake draws no diagrams and gets none")
+    ok("title: \"Container: PRD-03" in sk["4"] and "<!-- C4 -->" not in sk["4"] and "## Diagram conventions" in sk["4"], "product Phase 4 gets the C4 conventions")
+    ok(all("**C4 diagrams:**" not in sk[str(i)] and "the C4 diagram conventions are left out" in sk[str(i)] and "**PRA maps:**" in sk[str(i)] for i in (1, 2, 3, 5, 6, 7, 8)), "other product phases leave out only the C4 conventions, and say so")
+    ok("C4 diagrams: `flowchart TB` after the front-matter title" in sk["9"] and "**C4 diagrams:**" in sk["9"] and "title: \"Container" not in sk["9"] and "## Diagram conventions" not in sk["0"], "Validation gets the C4 rules; Intake draws no diagrams and gets none")
     ok("Produce a C4 System Context diagram and a C4 Container diagram of the target state" in sk["4"] and "then the C4 System Context diagram from the Target State Application Landscape, copied unchanged" in sk["8"], "Phase 4 draws both; the Product Overview reuses the System Context diagram")
-    ok("C4Context` or `C4Container` first" in sk["9"] and "The C4 Container diagram holds exactly the target-state applications" in sk["9"], "Validation checks C4 syntax and that the Container diagram matches the target applications")
-    blocks = re.findall(r"```mermaid\n(C4\w+.*?)```", sk["full"], re.S)
-    ok(len(blocks) == 2, "the product skill has a System Context and a Container example")
+    ok("never `C4Context` or `C4Container`" in sk["9"] and "The C4 Container diagram holds exactly the target-state applications" in sk["9"], "Validation checks C4 syntax and that the Container diagram matches the target applications")
+    c4part = sk["full"][sk["full"].index("**C4 diagrams:**"):]
+    blocks = re.findall(r"```mermaid\n(---\ntitle: \"(?:System Context|Container):.*?)```", c4part, re.S)
+    ok(len(blocks) == 2 and all("flowchart TB" in b and "C4Context" not in b and "classDef person" in b and "direction" not in b for b in blocks), "the product skill has a System Context and a Container example, drawn as flowcharts with the C4 classes")
+    ok("Do not use Mermaid's own C4 diagram types" in sk["full"] and "[Container: <technology>]" in sk["full"] and "No `direction` line inside the subgraph" in sk["full"], "skill: C4 notation as flowcharts; element types in the labels; no direction inside the boundary")
     parsed = pg.evaluate("""async (bs) => { const out = []; for (const b of bs) { try { await window.mermaid.parse(b); out.push('ok'); } catch (e) { out.push(String(e.message || e).slice(0, 120)); } } return out; }""", blocks)
     ok(parsed == ["ok", "ok"], "both examples parse with the page's Mermaid: " + repr(parsed))
     allb = re.findall(r"```mermaid\n(.*?)```", sk["full"], re.S)
     allp = pg.evaluate("""async (bs) => { const out = []; for (const b of bs) { try { await window.mermaid.parse(b); out.push('ok'); } catch (e) { out.push(b.split('\\n')[0] + ': ' + String(e.message || e).slice(0, 80)); } } return out; }""", allb)
     ok(len(allb) >= 8 and all(x == "ok" for x in allp), "every Mermaid example in the product skill parses (%d): %s" % (len(allb), [x for x in allp if x != "ok"]))
     ok("classDef platform" in sk["full"] and "class BANK external" in sk["full"] and "classDef ads" in sk["full"] and "classDef sor" in sk["full"] and "colours included" in sk["9"], "integration, data-flow and data-model diagrams are colour-coded, with legends, and Validation checks the colours")
-    ok(pg.evaluate("(md) => window.SPEC_TEST.lean(md) === md", "## 5. Target\n\n```mermaid\n" + blocks[1] + "```\n"), "C4 diagrams are never left out of later phases (their relationships carry facts)")
+    lc4 = pg.evaluate("(md) => window.SPEC_TEST.lean(md)", "## 5. Target\n\n```mermaid\n" + blocks[1] + "```\n")
+    ok(lc4 == "## 5. Target\n\n```mermaid\n" + blocks[1] + "```\n", "a C4 diagram keeps its styling lines in later phases (its colours are part of the notation)")
+    # The Product Overview copies the System Context diagram unchanged, so its request carries it whole.
+    m8 = pg.evaluate("""(c4) => { const s = window.SPEC_APP.state(), keep = s.phases.map((p) => ({ status: p.status, approved: p.approved }));
+      s.phases.forEach((p, k) => { if (k >= 1 && k <= 7) { p.status = 'approved'; p.approved = k === 4 ? '## 5. Target State Application Landscape\\n\\n```mermaid\\n' + c4 + '```\\n' : '## ' + k + '. S\\n\\nText.'; } });
+      const t = JSON.stringify(window.SPEC_TEST.messages(8)); s.phases.forEach((p, k) => Object.assign(p, keep[k])); return t; }""", blocks[0])
+    ok("classDef person fill:#08427b" in m8 and "class PRD_03 system" in m8 and "style DOM fill:#ffffff" in m8, "the Product Overview request has the System Context diagram with its colour classes, to copy unchanged")
+    ok("Restates the table" not in lc4 and "restates the table" not in lc4 and "Creates claims<br/>[REST via PLT-01]" in lc4 and "APP07 Guidewire ClaimCenter" in lc4, "C4 diagrams are never left out of later phases (their relationships carry facts)")
     # Rendered in the document view.
     pg.evaluate("""(c4) => { const s = window.SPEC_APP.state(); s.phases[4].status = 'approved'; s.phases[4].approved = '## 5. Target State Application Landscape\\n\\n```mermaid\\n' + c4 + '```\\n';
       for (let k = 0; k <= 9; k++) if (k !== 4) { s.phases[k].status = 'approved'; s.phases[k].approved = s.phases[k].approved || ('## ' + k + '. Section\\n\\nText.'); } s.viewing = 'doc'; window.SPEC_APP.save(); window.SPEC_APP.render(); }""", blocks[1])
@@ -149,13 +158,13 @@ with sync_playwright() as pw:
         pg.evaluate("() => { window.SPEC_APP.state(); }")
     dk = pg.evaluate("() => { const T = window.SPEC_TEST, o = {}; for (let i = 0; i <= 9; i++) o[i] = T.skillFor(i); o.full = T.skill(); return o; }")
     if pg.evaluate("window.SPEC_APP.type") == "domain":
-        ok("C4Context" in dk["1"] and "Produce a C4 System Context diagram (see Diagram conventions)" in dk["1"] and all("C4Context" not in dk[str(i)] for i in range(2, 9)), "domain: the Domain Overview draws the System Context diagram; other phases leave out the C4 conventions")
-        dblocks = re.findall(r"```mermaid\n(C4\w+.*?)```", dk["full"], re.S)
+        ok("title: \"System Context: Policy" in dk["1"] and "Produce a C4 System Context diagram (see Diagram conventions)" in dk["1"] and all("**C4 diagrams:**" not in dk[str(i)] for i in range(2, 9)), "domain: the Domain Overview draws the System Context diagram; other phases leave out the C4 conventions")
+        dblocks = re.findall(r"```mermaid\n(---\ntitle: \"System Context:.*?)```", dk["full"], re.S)
         dparsed = pg.evaluate("""async (bs) => { const out = []; for (const b of bs) { try { await window.mermaid.parse(b); out.push('ok'); } catch (e) { out.push(String(e.message || e).slice(0, 120)); } } return out; }""", dblocks)
         dall = re.findall(r"```mermaid\n(.*?)```", dk["full"], re.S)
         dallp = pg.evaluate("""async (bs) => { const out = []; for (const b of bs) { try { await window.mermaid.parse(b); out.push('ok'); } catch (e) { out.push(b.split('\\n')[0] + ': ' + String(e.message || e).slice(0, 80)); } } return out; }""", dall)
         ok(all(x == "ok" for x in dallp) and "class FIN neighbour" in dk["full"], "domain: every Mermaid example parses (%d), and integration diagrams are colour-coded: %s" % (len(dall), [x for x in dallp if x != "ok"]))
-        ok(dparsed == ["ok"] and "```mermaid\nC4Container" not in dk["full"], "domain: its System Context example parses; no Container diagram at Domain level")
+        ok(dparsed == ["ok"] and "title: \"Container" not in dk["full"], "domain: its System Context example parses; no Container diagram at Domain level")
     else:
         ok(False, "domain page loaded")
     ok(not errors, "no page errors" + ("" if not errors else ": " + errors[0]))
