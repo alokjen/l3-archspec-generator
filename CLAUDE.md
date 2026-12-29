@@ -18,7 +18,7 @@ The repo is still named `l3-archspec-generator` (the earlier "L3 domain specific
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.13.1, extension id still `l3-archspec-generator`, settings still
+3. **VS Code extension** (`vscode-extension/`, 0.13.2, extension id still `l3-archspec-generator`, settings still
    `l3spec.*`): for networks where claude.ai is blocked. Model requests go to Claude through **GitHub Copilot**
    (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
    when it offers a Claude model, else Claude Code). Both backends must give the same experience.
@@ -138,7 +138,7 @@ can uninstall it from VS Code.
   - `vscode-extension/media/web/` and `media/vendor/` ← the extension's `build.js` (gitignored).
 - **Saved work:** `l3spec.product.v1` and `l3spec.domain.v1` (one per type), `l3spec.lastType`. Work from the
   earlier single-type page (`l3spec.state.v1`; in VS Code the `l3spec.pageState` global state) is carried into
-  Product once (form, source material, baseline; its approved sections offered as an "earlier draft" download),
+  Product once (form, source material, baseline; its sections aren't carried and there's no notice),
   marked `l3spec.state.v1.carried`, and otherwise left untouched. Workspaces: `l3spec.ws.*` keys and the
   `l3spec-ws` IndexedDB (the sample workspace and an opened zip).
 - Extension: `extension.js` (host, Copilot backend, backend choice, per-type page store under
@@ -194,6 +194,11 @@ can uninstall it from VS Code.
 - The **Baseline coverage** panel stays separate from Source material (owner's choice). **Generate draft from
   baseline** works for both types: each type's `draft` in `js/types.js` holds its sections, order, ID rule and
   per-section instructions (Product Overview written last; Domain Overview drafted first, in document order).
+- **The form is kept simple** (owner's choice): one "Start with what you have" box (AppInfo, existing
+  specification, filled-in intake.md), one-line hints with the rest behind **More** (`.more-btn` + `.more`),
+  Source material in three steps (pasting rows is a link in step 1), auto-answer in the sample bar, and
+  Additional conventions and Document control in a closed **More options** that opens when one of its fields has
+  a value. No carried-over notice and no AppInfo lookup box. Keep new hints to one line.
 - The intake form has `autocomplete="off"` so the browser doesn't restore old values after a reload (switching
   type in the browser reloads the page).
 - OKF (Open Knowledge Format) was considered and not adopted for AppInfo.
@@ -213,12 +218,13 @@ The extension tests run both backends with a fake `claude` and a throw-away sand
 ```
 python3 tests/page/open-items-e2e.py     # product: open items, findings, update mode, imports (68 checks)
 python3 tests/page/domain-e2e.py         # chooser, domain spec, product overview / AI / section 9, carry-over,
-                                         # baseline drafts for both types (80)
+                                         # baseline drafts for both types (79)
 python3 tests/page/lean-requests-e2e.py  # lean requests, the 256 KiB limit, existing-spec mapping, Validation (112)
 python3 tests/page/workspace-e2e.py      # workspaces: sample, zips, loading, saving, the bar, _shared (92)
 python3 tests/page/attach-c4-e2e.py      # attachments in the reply box, C4 diagrams (38)
 python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (25)
-python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (36)
+python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (37)
+python3 tests/page/simple-form-e2e.py    # the simpler form, both types: one upload box, short hints, More options (42)
 ```
 
 All need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model

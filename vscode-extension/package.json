@@ -2,7 +2,7 @@
   "name": "l3-archspec-generator",
   "displayName": "Architecture Spec Generator",
   "description": "Generates Domain and Product architecture specifications with the domain-architecture-spec and product-architecture-spec skills, using Claude through GitHub Copilot or Claude Code.",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "publisher": "local-enterprise-architecture",
   "license": "UNLICENSED",
   "private": true,

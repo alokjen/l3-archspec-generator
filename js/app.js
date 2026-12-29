@@ -17,6 +17,21 @@
   const VALIDATION_RULE = "Run every check of the skill's " + PHASES[VALID].title.replace(/^Phase \d+ — /, "") + " phase against the approved sections. SECTION must contain these headings: '## Appendix A: Glossary', '## Appendix B: Open Items & Assumptions' and '## Appendix C: Validation Results' (table: Check | Result | Notes). Appendix B lists every open item [OPEN-nn] found in the approved sections, in number order, as a table: Item | Section | What is needed | Depends on it | Owner (write 'Not assigned' when no owner is given); if there are none, write 'No open items.' Keep each item's number. Open items are not check failures: complete every check the known content allows, and add the row 'Open items' with Result 'Incomplete (N open)' or 'Pass (none)'. Also check that every reference to an open item (OPEN-nn) names an item described somewhere in the specification. Do not create open items in this phase. If a check finds an error in approved content (not missing data), use NEEDS_INPUT and state the exact correction in QUESTIONS so the architect can reopen that phase; the architect may instead choose to continue with the findings unresolved.";
   const $ = (id) => document.getElementById(id);
 
+  // A hint's "More" shows the rest of it; "More options" opens by itself once one of its fields
+  // has a value, unless the architect closed it.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".more-btn"); if (!b) return;
+    const m = b.nextElementSibling; if (!m || !m.classList.contains("more")) return;
+    e.preventDefault();
+    if (!b.dataset.label) b.dataset.label = b.textContent;
+    m.hidden = !m.hidden; b.textContent = m.hidden ? b.dataset.label : "Less";
+  });
+  function syncMoreOpts() {
+    const mo = document.getElementById("moreOpts"), f = document.getElementById("intakeForm");
+    if (!mo || mo.dataset.closed || mo.open) return;
+    if (["frameworks", "version", "author", "status", "reviewers"].some((n) => (f.elements[n].value || "").trim())) { mo.open = true; mo.dataset.auto = "1"; }
+  }
+  document.getElementById("moreOpts").addEventListener("toggle", (e) => { const mo = e.target; if (!mo.open) mo.dataset.closed = "1"; });
   // ---------- Specification type: labels, and the Domain / Product chooser ----------
   (function applyType() {
     document.title = T.text.appTitle;
@@ -59,7 +74,7 @@
   if (state.carried && !load()) save();
   // Work saved by the earlier, single-type form (9 phases, under "l3spec.state.v1") is a Product specification.
   // Its form, source material and baseline carry over; its sections don't, because the phases changed. The old
-  // copy is left untouched, and the sections it had approved stay downloadable as a draft from the form.
+  // copy is left untouched.
   function carryOverEarlierWork() {
     if (T.key !== "product") return null;
     const old = window.SPEC_STORE.get(LEGACY_KEY);
@@ -67,9 +82,7 @@
     window.SPEC_STORE.set(LEGACY_KEY + ".carried", true);
     const s = freshState();
     s.intake = old.intake; s.baseline = old.baseline || null; s.src = old.src || null;
-    const order = [7, 1, 2, 3, 4, 5, 6, 8];      // the earlier document order: summary first, appendices last
-    const sections = (old.phases || []).length ? order.map((k) => (old.phases[k] || {}).approved).filter(Boolean) : [];
-    s.carried = { sections: sections.length, draft: sections.length ? "# " + (old.intake.domainName || "Specification") + " — earlier draft (not validated)\n\n" + sections.join("\n\n") + "\n" : "" };
+    s.carried = true;   // saved once below; the earlier sections are not carried (the phases changed)
     return s;
   }
   // Work saved before open items existed marks deferred points as [TBC: …]: give each an open item number.
@@ -140,6 +153,7 @@
   function fillForm() {
     const f = $("intakeForm");
     Object.entries(state.intake).forEach(([k, v]) => { if (f.elements[k]) f.elements[k].value = v; });
+    syncMoreOpts();
     renderFiles();
   }
   function validateIntake(o) {
@@ -357,6 +371,7 @@
     }
     const f = $("intakeForm");
     keys.forEach((k) => { if (f.elements[k]) { f.elements[k].value = parsed.fields[k]; f.elements[k].classList.remove("invalid"); } });
+    syncMoreOpts();
     state.intake = readForm();
     $("intakeError").hidden = true;
     save(); updateAutoToggle(); renderReady();
@@ -767,31 +782,20 @@
     const info = AI && AI.info();
     const box = $("appinfoInfo");
     box.classList.remove("ai-error");
-    box.hidden = !info; $("appinfoTry").hidden = !info;
-    if (!info) { box.innerHTML = ""; $("appinfoResults").innerHTML = ""; return; }
+    box.hidden = !info;
+    if (!info) { box.innerHTML = ""; return; }
     box.innerHTML = '<div class="appinfo-top"><span><strong>AppInfo loaded:</strong> ' + esc(info.name) +
       (info.sheet ? " · sheet <strong>" + esc(info.sheet) + "</strong>" + (info.otherSheets.length ? " (other sheets ignored: " + esc(info.otherSheets.join(", ")) + ")" : "") : "") +
       " · <strong>" + info.rows.toLocaleString() + "</strong> applications</span></div>" +
-      '<div class="appinfo-cols"><span class="ok">✓ distributed_id</span><span class="ok">✓ mainframe_id</span><span class="ok">✓ Dist (MF) ID</span><span class="ok">✓ application_name</span>' +
+      '<button type="button" class="linkish more-btn">Columns used</button><div class="more" hidden><div class="appinfo-cols"><span class="ok">✓ distributed_id</span><span class="ok">✓ mainframe_id</span><span class="ok">✓ Dist (MF) ID</span><span class="ok">✓ application_name</span>' +
       (info.extraColumns ? '<span class="hint" style="margin:0">' + info.extraColumns + " other columns not used</span>" : "") + "</div>" +
       '<p class="hint" style="margin:6px 0 0">Application attributes taken from the same row as the App ID: ' + (info.attrColumns && info.attrColumns.length ? "<strong>" + esc(info.attrColumns.join(", ")) + "</strong>" : "none found") +
       (info.attrColumns && info.attrColumns.length < 10 ? '. Not in this file: ' + esc(["tech_mgr", "lifecycle", "software_type", "deploy_cur_src_bam", "deploy_cur_mapped", "time_disposition", "data_classification", "TRTC(RPO)", "TRTC(RTO)", "champion"].filter((c) => !(info.attrColumns || []).includes(c)).join(", ")) + " (those come from your input, or you're asked)" : "") + ".</p>" +
       '<p class="hint" style="margin:6px 0 0">App ID used: <strong>mainframe_id</strong> or <strong>Dist (MF) ID</strong>, whichever has a value; <strong>Dist (MF) ID</strong> when they differ. If neither has a value, the application has no official ID and you\'re asked for it. In memory for this session only.' +
-      (live() ? "" : " The model can only search it when connected to Claude (not in copy/paste mode).") + "</p>";
+      (live() ? "" : " The model can only search it when connected to Claude (not in copy/paste mode).") + "</p></div>";
     const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; b.textContent = "Remove";
-    b.onclick = () => { AI.clear(); $("appinfoQ").value = ""; renderAppinfo(); };
+    b.onclick = () => { AI.clear(); renderAppinfo(); };
     box.querySelector(".appinfo-top").appendChild(b);
-  }
-  function appinfoSearch() {
-    const r = AI.lookup($("appinfoQ").value), out = $("appinfoResults");
-    if (r.error) { out.innerHTML = '<p class="hint">' + esc(r.error) + "</p>"; return; }
-    if (!r.total_matches) { out.innerHTML = '<p class="hint">No match. The model would ask whether the application has an official ID; if not, it is numbered APP01, APP02…</p>'; return; }
-    const cols = [["distributed_id", "distributed_id"], ["mainframe_id", "mainframe_id"], ["dist_mf_id", "Dist (MF) ID"], ["application_name", "application_name"]];
-    out.innerHTML = '<p class="hint">' + r.total_matches + " match" + (r.total_matches === 1 ? "" : "es") + (r.total_matches > 1 ? ": the model would ask you which one." : ".") +
-      (r.more_not_shown ? " Showing the first " + r.matches.length + "." : "") + "</p><table><thead><tr>" + cols.map(([, l]) => "<th>" + esc(l) + "</th>").join("") + "<th>App ID used</th></tr></thead><tbody>" +
-      r.matches.map((m) => "<tr>" + cols.map(([f, l]) => '<td class="' + (m.matched_on === l ? "hit" : "") + '">' + esc(m[f] || "—") + "</td>").join("") +
-        "<td>" + (m.app_id ? '<span class="chosen">' + esc(m.app_id) + '</span> <span class="hint">(' + esc(m.app_id_from) + (m.note ? "; " + esc(m.note) : "") + ")</span>"
-          : '<span class="ask">No official application ID: the model asks you for it</span>') + "</td></tr>").join("") + "</tbody></table>";
   }
   if (AI) {
     $("appinfoInput").addEventListener("change", async (e) => {
@@ -801,8 +805,6 @@
       try { await AI.load(file); renderAppinfo(); }
       catch (err) { AI.clear(); renderAppinfo(); box.hidden = false; box.classList.add("ai-error"); box.textContent = "Couldn't use " + file.name + ": " + ((err && err.message) || err); }
     });
-    $("appinfoGo").onclick = appinfoSearch;
-    $("appinfoQ").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); appinfoSearch(); } });
   }
   // The lookup tool for a phase, when a spreadsheet is loaded and the model can call tools.
   function phaseTools(ph) {
@@ -846,12 +848,12 @@
     state.intake = readForm();
     document.querySelectorAll("#intakeForm .invalid").forEach((el) => el.classList.remove("invalid"));
     $("intakeError").hidden = true;
-    save(); renderFiles(); updateAutoToggle();
+    save(); renderFiles(); updateAutoToggle(); syncMoreOpts();
     loadSampleAppinfo();
     const msg = $("sampleMsg");
     msg.hidden = false;
     msg.innerHTML = "<strong>Sample loaded:</strong> " + esc(SAMPLE.title) + ". All fields are filled, including the source material box. " +
-      "If a phase still asks questions, the auto-answer option below answers them for you; you still approve each phase to continue. " +
+      "If a phase still asks questions, the auto-answer option above answers them for you; you still approve each phase to continue. " +
       "Click <strong>Start generation</strong> to begin. Clear the Domain first if you want to see the required-field check.";
   }
   // True only when the form holds the sample exactly as shipped, so auto-answers
@@ -2046,16 +2048,6 @@
     : i === VALID && findingCount() ? "Approved with findings (" + findingCount() + ")" : STATUS_LABEL.approved;
   const STATUS_COLOR = { not_started: "var(--s-not)", generating: "var(--s-gen)", needs_input: "var(--s-input)", review: "var(--s-review)", approved: "var(--s-ok)" };
 
-  // Notice for work carried over from the earlier single-type form, with its approved sections as a draft.
-  function renderCarried() {
-    const c = state.carried, show = !!(c && !c.dismissed);
-    $("carriedNote").hidden = !show;
-    if (!show) return;
-    $("carriedDraft").textContent = c.sections ? "Its " + c.sections + " approved section" + (c.sections === 1 ? "" : "s") + " can be downloaded as an earlier draft." : "";
-    $("carriedDraftBtn").hidden = !c.draft;
-    $("carriedDraftBtn").onclick = () => saveText((state.intake.domainName || "product").toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-earlier-draft.md", c.draft, () => {});
-    $("carriedDismissBtn").onclick = () => { c.dismissed = true; save(); render(); };
-  }
   // what the template tables still leave open, per phase, shown above Start generation (js/intake-tables.js).
   // For the readiness check: an application with an official ID in the loaded AppInfo, and the attributes it gives.
   function appinfoSource(name) {
@@ -2078,10 +2070,10 @@
   }
   function render() {
     renderReady();
+    syncMoreOpts();
     document.body.classList.toggle("has-ws", !!state.workspace);   // workspace wording in the reply box
     { const w = sizeWarning(); ["sizeWarnIntake", "sizeWarnPhase"].forEach((id) => { const el = $(id); if (el) { el.hidden = !w; el.innerHTML = w; } }); }
     renderTracker();
-    renderCarried();
     const v = state.viewing;
     $("intakeView").hidden = !(v === null || v === "intake");
     $("phaseView").hidden = !(typeof v === "number");

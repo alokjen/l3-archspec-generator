@@ -558,7 +558,7 @@
     ui.alt = ui.alt || {};
     Object.entries(SECTIONS).forEach(([key, inputId]) => {
       const input = $(inputId); if (!input) return;
-      const row = input.closest(".baseline-row"), fs = input.closest("fieldset");
+      const row = input.closest(".baseline-row"), fs = input.closest(".upl");
       let line = $("wsFrom-" + key);
       const item = u && u[key];
       let html = "", same = false;
@@ -596,8 +596,8 @@
   }
 
   // ---------- Source material after a workspace load ----------
-  // Step 1 lists the folder's input/ documents (upload behind "Add another file"); step 2 keeps the Applications
-  // table (pasting behind "Paste rows"); step 3 says whether the saved source material still covers the documents.
+  // Step 1 lists the folder's input/ documents (upload behind "Add another file") and keeps the Applications
+  // table (pasting behind "Paste rows"); step 2 says whether the saved source material still covers the documents.
   function srcLines() {
     const w = APP.state().workspace, u = w && w.used;
     const on = !!(u && u.docs);
@@ -617,13 +617,13 @@
       (ui.alt.src1 || !n ? "" : ' <button type="button" class="linkish" data-alt="src1">Add another file</button>') +
       (ui.alt.src1 && n ? '<div class="hint" style="margin:4px 0 0">A file added here is used for this specification only. Put it in the folder\'s input/ to share it.</div>' : "") : "");
     row1.hidden = !!(on && n && !ui.alt.src1); if (hint1) hint1.hidden = row1.hidden;
-    // Step 2: applications.
-    const s2 = step("srcPaste"), paste = [$("srcPaste"), $("srcPasteBtn").closest(".baseline-row"), s2.querySelector(":scope > p.hint")];
+    // Step 1, continued: applications.
+    const linkRow = $("srcPasteLink").closest(".baseline-row"), wrap = $("srcPasteWrap");
     const lists = on ? ((APP.state().src || {}).docs || []).filter((d) => d.status === "apps").map((d) => d.name) : [];
-    put("src2", s2.querySelector("h3"), on ? (lists.length ? "Applications from <strong>" + lists.map(esc).join(", ") + "</strong> in input/." : "No application list in input/.") +
+    put("src2", $("srcDocList"), on ? (lists.length ? "Applications from <strong>" + lists.map(esc).join(", ") + "</strong> in input/." : "No application list in input/.") +
       (ui.alt.src2 ? "" : ' <button type="button" class="linkish" data-alt="src2">Paste rows</button>') : "");
-    paste.forEach((e) => { if (e) e.hidden = !!(on && !ui.alt.src2); });
-    // Step 3: is the saved source material still up to date?
+    linkRow.hidden = on; wrap.hidden = on ? !ui.alt.src2 : !wrap.dataset.open;
+    // Step 2: is the saved source material still up to date?
     const s3 = step("srcBuildBtn");
     let h3 = "";
     if (on) {
@@ -631,17 +631,17 @@
       const changed = sm ? u.docs.filter((d) => !sm.modified || (d.modified && d.modified > sm.modified)) : [];
       if (rv && rv.at && (!sm || new Date(rv.at) > new Date(sm.modified))) h3 = "Built in this session (" + esc(rv.at) + "). It's saved with the specification as source-material.md.";
       else if (sm && changed.length) h3 = "<strong>" + changed.length + " document" + (changed.length === 1 ? " changed or was" : "s changed or were") + " added since the saved source material was built</strong>" + (sm.by ? " (by " + esc(sm.by) + ", " + esc(day(sm.modified)) + ")" : "") + ": " + changed.map((d) => esc(d.name)).join(", ") + ". " + '<button type="button" class="btn" id="wsRebuild">Build again</button>';
-      else if (sm) h3 = "Up to date: the saved source material" + (sm.by ? " (by " + esc(sm.by) + ", " + esc(day(sm.modified)) + ")" : "") + " already covers the documents in input/, and it's in the box in step 4. Build again only to re-read them.";
+      else if (sm) h3 = "Up to date: the saved source material" + (sm.by ? " (by " + esc(sm.by) + ", " + esc(day(sm.modified)) + ")" : "") + " already covers the documents in input/, and it's in the box below. Build again only to re-read them.";
       else if (n) h3 = "Not built yet for this folder: click <strong>Build source material</strong>. The result is saved to output/ with the specification, so colleagues don't need to build it again.";
     }
     put("src3", s3.querySelector("h3"), h3);
-    // Steps 1 and 2 fold into one summary line; anything that needs attention is named in it.
-    const st1 = s1.closest(".step"), st2 = s2.closest(".step"), st3 = s3.closest(".step"), st4 = step("srcOutlineBtn").closest(".step");
+    // Step 1 folds into one summary line; anything that needs attention is named in it.
+    const st1 = s1.closest(".step"), st2 = st1, st3 = s3.closest(".step"), st4 = step("srcOutlineBtn").closest(".step");
     let sum = $("wsFrom-srcsum");
     if (!on) {
       if (sum) sum.remove();
       [st1, st2].forEach((e) => { e.hidden = false; });
-      st3.querySelector(".stepn").textContent = "3"; st4.querySelector(".stepn").textContent = "4";
+      st3.querySelector(".stepn").textContent = "2"; st4.querySelector(".stepn").textContent = "3";
     } else {
       const srcDocs = ((APP.state().src || {}).docs || []);
       const apps = [...document.querySelectorAll("#srcAppsTbl tbody tr")];
@@ -654,7 +654,7 @@
         (attention.length ? ' · <span class="ws-attn">' + attention.length + " need" + (attention.length === 1 ? "s" : "") + " attention:</span> " + attention.join("; ") + "." : filesN ? " · all read" + (apps.length ? ", and every application has an official ID." : ".") : "") +
         ' <button type="button" class="linkish" id="wsSrcDetails">' + (ui.alt.srcDetails ? "Hide details" : "Show details") + "</button>";
       [st1, st2].forEach((e) => { e.hidden = !ui.alt.srcDetails; });
-      st3.querySelector(".stepn").textContent = ui.alt.srcDetails ? "3" : "1"; st4.querySelector(".stepn").textContent = ui.alt.srcDetails ? "4" : "2";
+      st3.querySelector(".stepn").textContent = ui.alt.srcDetails ? "2" : "1"; st4.querySelector(".stepn").textContent = ui.alt.srcDetails ? "3" : "2";
       $("wsSrcDetails").onclick = () => { ui.alt.srcDetails = !ui.alt.srcDetails; srcLines(); };
     }
     document.querySelectorAll("#wsFrom-src1 [data-alt], #wsFrom-src2 [data-alt]").forEach((b) => { b.onclick = () => { ui.alt[b.dataset.alt] = true; srcLines(); }; });

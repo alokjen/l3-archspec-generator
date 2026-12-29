@@ -75,10 +75,12 @@ Both add **9. Changes Since Previous Version** when updating an existing specifi
    follows the type: the form's labels and required fields, the phases, the template, the sample, the document
    and the skill. **Change type** in the header switches at any time; each type keeps its own saved work, so
    nothing is lost. `#domain` or `#product` at the end of the address opens a type directly.
-2. **Architect context.** The form, top to bottom: the AppInfo spreadsheet (optional), an existing specification
-   to update (optional, see "Updating an existing specification"), filling the form from a Markdown file
-   (optional), then the name (and, for a Product, its Domain), scope, business drivers, stakeholders, source
-   material (optional, see "Building source material from your documents") and any additional conventions.
+2. **Architect context.** The form, top to bottom: **Start with what you have** (all optional: the AppInfo
+   spreadsheet, an existing specification to update, see "Updating an existing specification", and a filled-in
+   intake.md), then the name (and, for a Product, its Domain), scope, business drivers, stakeholders and source
+   material (optional, see "Building source material from your documents"). **More options**, closed by default,
+   holds additional conventions and document control; it opens by itself when one of its fields has a value (the
+   sample, saved work or an intake.md), unless you closed it. Hints are one line each; **More** shows the rest.
 3. **Input gate.** If a required field is missing, generation stops before anything is sent to Claude and lists
    exactly what is needed. With a baseline attached, only the name (and the Domain, for a Product) is required.
 4. **Phase-by-phase generation.** For each phase the page sends Claude the type's full skill text, a strict reply
@@ -126,7 +128,7 @@ marked where it belongs and finished later.
   now have and click **Update specification**. Only the phases that raised or refer to those items are revised,
   every other item keeps its number, and the Product Overview (for a Product) and Validation run again for you to approve.
   Findings are corrected by reopening the phase concerned. To finish another time or on another machine,
-  download the specification and upload it later under **Start from an existing specification**: its open items
+  download the specification and upload it later as the **Existing specification** (under **Start with what you have**): its open items
   are asked about first, recorded findings are proposed as corrections, and the next minor version (for example
   1.0 → 1.1) is proposed.
 
@@ -148,7 +150,7 @@ It opens the page in a VS Code tab and sends model requests to Claude through Gi
 Model API) or Claude Code (its `claude` command, with its own sign-in). By default it uses Copilot when it offers a
 Claude model, otherwise Claude Code; the page works the same either way. The libraries are bundled, so nothing loads
 from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.1, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.2, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **Architecture Spec Generator: Open**. The extension runs on its own: the page and both skills are bundled
 inside the VSIX, so it doesn't need this project folder to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -166,9 +168,8 @@ Work in progress is kept in the browser's local storage, separately for each typ
 current type's work.
 
 **Work saved by the earlier, single-type form** (before Domain and Product) is a product specification: the first
-time the Product type opens, its form, source material and baseline are carried over, and a notice offers its
-approved sections as a download ("earlier draft"). Its phases run again, because the sections changed. The earlier
-saved copy itself is left untouched. The VS Code extension does the same with the work it kept.
+time the Product type opens, its form, source material and baseline are carried over, without a notice. Its
+sections aren't carried over, because the phases changed. The earlier saved copy itself is left untouched. The VS Code extension does the same with the work it kept.
 
 ## Enterprise standards built into the skill
 
@@ -207,7 +208,7 @@ MCP tools are only available in the VS Code extension. On the hosted page, the a
 
 ## AppInfo spreadsheet
 
-Under **AppInfo spreadsheet (optional)**, the first section on the form, upload your AppInfo export (.xlsx, or .csv) to look up official
+Under **Start with what you have** → **AppInfo spreadsheet**, the first row on the form, upload your AppInfo export (.xlsx, or .csv) to look up official
 application IDs:
 
 - Only the sheet named **AppInfo** is used (other sheets are ignored), with a single header row. It must have the
@@ -215,10 +216,10 @@ application IDs:
 - The application attributes are read too when the columns are there: `tech_mgr` (Owner), `lifecycle`,
   `software_type` (Build type), `deploy_cur_src_bam` and `deploy_cur_mapped` (Platform / Hosting, joined with a
   comma), `time_disposition`, `data_classification`, `TRTC(RPO)`, `TRTC(RTO)` and `champion`. The panel lists the
-  ones it found. They're used only for a row with an official App ID; a blank cell is asked about. Other columns
+  ones it found under **Columns used**. They're used only for a row with an official App ID; a blank cell is asked about. Other columns
   aren't used.
 - It's read on your machine with the JSZip library the page already uses (no spreadsheet library is added) and kept
-  in memory for this session only: upload it each session. **Try a lookup** runs the same search the model uses.
+  in memory for this session only: upload it each session.
 - While generating, the model searches it with an `appinfo_lookup` tool, by name or by any ID, and only the rows a
   search returns are sent to the model. Knowledge OS (MCP) is searched first.
 - The search covers all four columns: an exact match on `distributed_id`, `mainframe_id` or `Dist (MF) ID`, or a
@@ -231,25 +232,25 @@ application IDs:
 
 ## Building source material from your documents
 
-**Source material** ("and product knowledge" or "and domain knowledge") is optional, and you don't have to type it. In four steps:
+**Source material** ("and product knowledge" or "and domain knowledge") is optional, and you don't have to type it. In three steps:
 
 1. **Upload what you already have**: decks (.pptx), Word (.docx), PDFs, Markdown, Confluence pages exported as Word
    (.doc, which is HTML) or HTML, and application spreadsheets (.xlsx, .csv). Several at once; everything is read in
    the browser, and diagrams in decks, PDFs and Markdown are converted as for an existing specification. Documents
    are kept in memory only, so after reloading the page, upload them again to rebuild. Older binary `.doc`, `.ppt`
    and `.xls` files must be saved in the newer format first.
-2. **Applications**: paste rows from Excel (tab-separated, or comma-separated with quoted values), or upload a
-   spreadsheet. Columns are matched by their headers in any order (application, ID, owner, platform or hosting,
+   **Applications**: a spreadsheet of applications fills the Applications table, or click **Paste application rows
+   from Excel** to paste rows (tab-separated, or comma-separated with quoted values). Columns are matched by their headers in any order (application, ID, owner, platform or hosting,
    lifecycle or status); other columns are kept as details. Without a header row, columns are read in that order.
    IDs come from the AppInfo spreadsheet when it's uploaded.
-3. **Build source material**: one model call per document (default model tier) lists what it states by topic, each
+2. **Build source material**: one model call per document (default model tier) lists what it states by topic, each
    line tagged with its document and where in it; one more call (complex tier) finds conflicts between documents or
    with the application list, and the most important facts no document covers. No MCP tools are called, and nothing
    is added that isn't in a document. You review it: untick lines, edit them, choose between conflicting values (or
    leave them for the phase to ask) and answer the gap questions you can. **Add to the form** puts it in the box as
    Markdown, with sources kept, closed by a marker line; your own notes stay below it under "Added by the architect"
    and are never overwritten when you add again.
-4. **Anything else you know**: type into the box, or click **Use an outline** for the type's topic headings (the
+3. **Anything else you know**: type into the box, or click **Use an outline** for the type's topic headings (the
    same as its Markdown template's). Empty headings are removed when generation starts.
 
 If you build but don't add the result to the form, or change the review after adding it, **Start generation** asks
@@ -263,7 +264,7 @@ Knowledge OS and an AppInfo spreadsheet enriched with domain data will be added 
 
 ## Filling the form from a Markdown file
 
-Under **Fill the form from a Markdown file**, upload a Markdown file instead of typing into the form. Click
+Under **Start with what you have** → **Filled-in intake.md**, upload a Markdown file instead of typing into the form. Click
 **Download template** for the chosen type's blank file (`templates/product-intake-template.md` or
 `templates/domain-intake-template.md`):
 
@@ -328,7 +329,7 @@ A workspace is a folder a team shares (for example on SharePoint): one folder pe
 
 ## Updating an existing specification
 
-Under **Start from an existing specification**, upload an existing specification of the chosen type (a product
+Under **Start with what you have** → **Existing specification**, upload an existing specification of the chosen type (a product
 specification, or an earlier L3 domain specification, for Product; a domain specification for Domain) in
 Markdown, PowerPoint (.pptx) or PDF. If it looks like the other type, the page says so and offers to switch. The page then runs in update mode:
 

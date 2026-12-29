@@ -64,6 +64,8 @@ with sync_playwright() as pw:
 
     # Load AppInfo: the panel lists the attribute columns.
     pg.set_input_files("#appinfoInput", APPINFO); pg.wait_for_selector("#appinfoInfo:not([hidden])"); pg.wait_for_timeout(800)
+    ok(pg.is_hidden("#appinfoInfo .appinfo-cols") and "74" in pg.inner_text("#appinfoInfo .appinfo-top"), "AppInfo panel: one line, with the columns behind 'Columns used'")
+    pg.click("#appinfoInfo .more-btn")
     panel = pg.inner_text("#appinfoInfo")
     ok("tech_mgr, lifecycle, software_type, deploy_cur_src_bam, deploy_cur_mapped, time_disposition, data_classification, TRTC(RPO), TRTC(RTO), champion" in panel, "AppInfo panel: lists the attribute columns read")
 

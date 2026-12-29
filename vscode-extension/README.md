@@ -13,14 +13,13 @@ and **Download .md** all work as on the hosted version, and the same with either
   VS Code. **Change type** in the page's header switches between them without losing anything (the extension
   redraws the page on the other type).
 - Work saved by an earlier version (0.10 and before, Product only) carries over into Product the first time it
-  opens: the form, source material and baseline, with its approved sections offered as an earlier draft. Its
-  phases run again, because the sections changed.
+  opens: the form, source material and baseline. Its phases run again, because the sections changed.
 - It runs on its own. The page and both skills (`product-architecture-spec` and `domain-architecture-spec`) are
   bundled inside the VSIX, so it doesn't need the project folder or your claude.ai account. To change a skill,
   rebuild the VSIX (see the end of this file) and reinstall it.
-- Filling the form from a Markdown file (with **Download template**) works here too.
+- Filling the form from a Markdown file (**Filled-in intake.md**, with **Download template**) works here too.
 - Updating an existing specification works here too: upload a Markdown, PowerPoint (.pptx) or PDF spec under
-  **Start from an existing specification**. Decks and PDFs are converted to text inside VS Code with bundled
+  **Existing specification** (under **Start with what you have**). Decks and PDFs are converted to text inside VS Code with bundled
   libraries; nothing is sent anywhere except to the model.
 
 ## Requirements
@@ -38,7 +37,7 @@ and **Download .md** all work as on the hosted version, and the same with either
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.13.1 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.13.2 once it's installed.
 
 ## Use
 
