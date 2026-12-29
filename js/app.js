@@ -847,11 +847,7 @@
     document.querySelectorAll("#intakeForm .invalid").forEach((el) => el.classList.remove("invalid"));
     $("intakeError").hidden = true;
     save(); renderFiles(); updateAutoToggle();
-    // The sample's AppInfo, as an architect would upload theirs (Phase 3 takes application attributes from it).
-    if (AI && SAMPLE.appinfo) {
-      const bytes = Uint8Array.from(atob(SAMPLE.appinfo.base64), (c) => c.charCodeAt(0));
-      AI.load(new File([bytes], SAMPLE.appinfo.name)).then(renderAppinfo).catch(() => {});
-    }
+    loadSampleAppinfo();
     const msg = $("sampleMsg");
     msg.hidden = false;
     msg.innerHTML = "<strong>Sample loaded:</strong> " + esc(SAMPLE.title) + ". All fields are filled, including the source material box. " +
@@ -868,6 +864,13 @@
     const keys = new Set(Object.keys(expected).concat(Object.keys(o)));
     for (const k of keys) if ((o[k] || "").trim() !== (expected[k] || "").trim()) return false;
     return true;
+  }
+  // The sample's AppInfo, as an architect would upload theirs (Phase 3 takes application attributes from it). AppInfo
+  // is kept in memory only, so it is loaded again after a reload while the unchanged sample is on the form.
+  function loadSampleAppinfo() {
+    if (!AI || !SAMPLE || !SAMPLE.appinfo || AI.info()) return Promise.resolve();
+    const bytes = Uint8Array.from(atob(SAMPLE.appinfo.base64), (c) => c.charCodeAt(0));
+    return AI.load(new File([bytes], SAMPLE.appinfo.name)).then(renderAppinfo).catch(() => {});
   }
   function updateAutoToggle() { $("autoAnswerWrap").hidden = !isUnmodifiedSample(readForm()); }
   if (SAMPLE && SAMPLE.fields) { $("sampleBar").hidden = false; $("loadSampleBtn").onclick = loadSample; }
@@ -1374,7 +1377,9 @@
   // The real block: "<tag>" or "<tag attr…>" at the start of a line (notes and instructions mention the tag too).
   function stripDiagrams(text, tag) {
     const re = new RegExp("(\\n<" + tag + "(?: [^>]*)?>\\n)([\\s\\S]*?)(</" + tag + ">)");
-    return text.replace(re, (m, a, body, b) => a + body.replace(/```mermaid[\s\S]*?```/g, NO_DIAGRAM) + b);
+    // The approved sections keep their C4 diagrams: they are small, and the Product Overview copies the System Context
+    // diagram unchanged.
+    return text.replace(re, (m, a, body, b) => a + body.replace(/```mermaid\n?([\s\S]*?)```/g, (d, inner) => tag === "approved_sections" && C4_DIAGRAM.test(inner) ? d : NO_DIAGRAM) + b);
   }
   function trimSourceTopics(text, i) {
     const left = [];
@@ -2383,4 +2388,5 @@
   window.SPEC_TEST = { base: (i) => buildBase(i), fit: (i) => fitMessages(i), bytes: (m) => bytesOf(m), messages: (i) => messagesFor(i),
     setLean: (v) => { LEAN = !!v; }, ready: () => { renderReady(); return window.SPEC_INTAKE ? window.SPEC_INTAKE.readiness(T.key, readForm().sources || "", !!state.baseline, appinfoSource) : []; }, projected: () => projectedValidationKiB(), sizeWarning: () => sizeWarning(), diagramsSoon: (id) => diagramsSoon(id), checkDiagrams: () => checkDiagrams(null), diagInflight: () => Object.keys(diagInflight).length, limit: () => REQUEST_LIMIT, setLimit: (kib) => { REQUEST_LIMIT = kib * 1024; retriedTight = false; }, mapBaseline: () => mapBaseline(), baselineUnits: (t) => baselineUnits(t), intakeSkill: () => intakeSkill(), diagramUnits: () => diagramUnits().map((u) => ({ heading: u.phase.heading, related: u.related.length })), diagramMessages: () => diagramMessages(diagramUnits()), validationSkill: () => validationSkill(), compareSoon: (id) => compareSoon(id), unitsFor: (ids, u) => changeUnitsFor(ids, u).map((x) => x.heading), inflight: () => Object.keys(inflight).length, changeLogBatches: () => changeLogBatches().map((g) => ({ sections: g.map((u) => u.heading), kib: bytesOf(changeLogMessages(g)) / 1024 })), start: (i) => startPhase(i), generate: (i) => generate(i), section9: () => section9(window.SPEC_APP.state().phases[VALID].changeLog), changeLogFile: () => changeLogFile(), parts: (i) => requestParts(messagesFor(i)), baselineFor: (i) => baselineFor(i), baselinePhaseOf: (t) => baselinePhaseOf(t), skillFor: (i) => skillFor(PHASES[i]), lean: (md) => leanSection(md), skill: () => SKILL, VALID };   // tests only: the request a phase would send
   fillForm(); renderBaseline(); updateAutoToggle(); render(); connect();
+  if (state.autoAnswer || isUnmodifiedSample(readForm())) loadSampleAppinfo();
 })();

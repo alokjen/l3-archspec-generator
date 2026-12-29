@@ -79,6 +79,13 @@ with sync_playwright() as pw:
     ok((look("FNOL Call Centre Desktop")["matches"][0].get("attributes") or {}).get("owner") is None, "lookup: a blank tech_mgr is null (the architect's input is used, or asked)")
     dm = look("Claims Data Mart")["matches"][0]
     ok(dm["app_id"] is None and "attributes" not in dm, "lookup: no official ID, so AppInfo isn't the source: no attributes")
+    # A .csv export with the attribute columns first (column 0) is read the same way.
+    csvp = os.path.join(ROOT, "tests/page/.appinfo-attrs.csv")
+    open(csvp, "w").write("tech_mgr,TRTC(RPO),distributed_id,mainframe_id,Dist (MF) ID,application_name,champion\nAda Lane,2 hours,D-1,CSV1,,CSV Test App,Yes\n")
+    pg.set_input_files("#appinfoInput", csvp); pg.wait_for_timeout(800); os.remove(csvp)
+    ca = (look("CSV Test App")["matches"][0].get("attributes") or {})
+    ok(ca.get("owner") == "Ada Lane" and ca.get("rpo") == "2 hours" and ca.get("champion_app") == "Yes" and ca.get("build_type") is None, "a .csv AppInfo gives the attributes too, including from its first column; a missing column is null")
+    pg.set_input_files("#appinfoInput", APPINFO); pg.wait_for_timeout(800)
     tool = pg.evaluate("window.L3_APPINFO.tool().description")
     ok("tech_mgr" in tool and "TRTC(RPO)" in tool and "null means blank" in tool, "the lookup tool tells the model about the attributes")
 
@@ -105,6 +112,8 @@ with sync_playwright() as pw:
     ok("| Application | Target PRAs | Target platform |" in src and "| Application | PRAs supported | Known issues |" in src and "Champion app" not in src and "Raj Mehta, Claims IT Manager | On premises" not in src, "sample: applications have no attribute columns")
     ok(p2.evaluate("window.L3_APPINFO.info() && window.L3_APPINFO.info().rows") and p2.is_visible("#appinfoInfo"), "Load sample data also loads the sample AppInfo")
     ok(p2.evaluate("window.SPEC_TEST.ready().length") == 0, "sample: with its AppInfo loaded, readiness flags nothing")
+    p2.reload(); p2.wait_for_timeout(1500)
+    ok(p2.evaluate("!!(window.L3_APPINFO.info() && window.L3_APPINFO.info().rows)"), "after a reload with the unchanged sample on the form, the sample AppInfo is loaded again (AppInfo is kept in memory only)")
     owner = p2.evaluate("window.L3_SAMPLE.ownerFacts") or ""
     ok("Claims Lakehouse" in owner and "15 minutes" in owner and "| Migrate (to the Claims Lakehouse) |" in owner and "Claims Lakehouse | Claims Reporting | None yet" in src and "Azure Databricks" not in src.split("## Integrations")[0].split("## Applications")[1],
        "sample: the owner's answers for applications not in the CMDB are kept for auto-answer, not put in the form")
