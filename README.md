@@ -68,10 +68,12 @@ Both add **9. Changes Since Previous Version** when updating an existing specifi
 - **AI Strategy** (both): a table of AI use cases with Use case, Host application, AI platform, GALA ID, Human
   oversight, Data used and Status, from the architect only (there is no enterprise AI standard or MCP tool yet).
 - **Published to ADS** (both): the data strategy's key entities table has a YES / NO column.
-- **PRA and capability maps** (both) lay their boxes out horizontally, in rows of four. In a Product, the
-  current-state PRA map is coloured by maturity, the target-state map by change type, and the current-state
-  PRA-to-application mapping colours PRAs by maturity and applications by TIME disposition; each diagram has a
-  one-line legend. A Domain's map colours its Domain capabilities by change type.
+- **PRA and capability maps** (both) lay their boxes out horizontally, in rows of three, with the ID and name on
+  two lines. In a Product, the current-state PRA map is coloured by maturity and the target-state map by change
+  type. The **PRA-to-application mappings** put each application on the left with the PRAs it supports fanned out
+  to its right, so arrows don't cross: the current state colours applications by TIME and PRAs by maturity; the
+  target state shows only target applications, each saying what it replaces, coloured by disposition, with PRAs
+  by change type. Each diagram has a one-line legend. A Domain's map colours its Domain capabilities by change type.
 
 ## How it works
 
@@ -170,7 +172,7 @@ It opens the page in a VS Code tab and sends model requests to Claude through Gi
 Model API) or Claude Code (its `claude` command, with its own sign-in). By default it uses Copilot when it offers a
 Claude model, otherwise Claude Code; the page works the same either way. The libraries are bundled, so nothing loads
 from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.5, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.6, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **Architecture Spec Generator: Open**. The extension runs on its own: the page and both skills are bundled
 inside the VSIX, so it doesn't need this project folder to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.

@@ -275,23 +275,24 @@ When an existing specification is supplied as a baseline, add section **9. Chang
 
 ## Diagram conventions (Mermaid)
 
-**Domain map (Phase 3):** `flowchart TB`, one `subgraph` per Product (label: product ID and name) containing its PRAs as nodes ("PRA-03 Name"), and one subgraph "Domain capabilities" with the DCAPs. Node IDs such as `PRD_02_PRA_03` and `DCAP_01`. Lay the boxes out **horizontally**: Mermaid stacks unconnected boxes vertically inside a subgraph, so
+**Domain map (Phase 3):** `flowchart TB`, one `subgraph` per Product (label: product ID and name) containing its PRAs as nodes ("PRA-03 Name"), and one subgraph "Domain capabilities" with the DCAPs. Node IDs such as `PRD_02_PRA_03` and `DCAP_01`. Labels have two lines, the ID in bold and the name (`PRD_01_PRA_01["<b>PRA-01</b><br/>Quote to Bind"]`), and the block starts with `%%{init: {"flowchart": {"wrappingWidth": 220, "nodeSpacing": 30, "rankSpacing": 30}, "themeVariables": {"fontSize": "16px"}}}%%`. Lay the boxes out **horizontally**: Mermaid stacks unconnected boxes vertically inside a subgraph, so
 
 - each subgraph has `direction LR` and its boxes are joined by invisible links (`PRD_01_PRA_01 ~~~ PRD_01_PRA_02 ~~~ PRD_01_PRA_03`), in table order;
-- with more than four boxes, split them into rows of four: unlabelled row subgraphs (`subgraph PRD_03_R1[" "]`, `direction LR`, `style PRD_03_R1 fill:none,stroke:none`) joined by `PRD_03_R1 ~~~ PRD_03_R2`, inside the Product subgraph with `direction TB`;
+- with more than three boxes, split them into rows of three: unlabelled row subgraphs (`subgraph PRD_03_R1[" "]`, `direction LR`, `style PRD_03_R1 fill:none,stroke:none`) joined by `PRD_03_R1 ~~~ PRD_03_R2`, inside the Product subgraph with `direction TB`;
 - the Product subgraphs and "Domain capabilities" are stacked with invisible links (`PRD_01 ~~~ PRD_02 ~~~ DCAPS`).
 
 Colour Domain capabilities by change type, with a one-line legend under the diagram:
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 220, "nodeSpacing": 30, "rankSpacing": 30}, "themeVariables": {"fontSize": "16px"}}}%%
 flowchart TB
   subgraph PRD_01["PRD-01 Policy Administration"]
     direction LR
-    PRD_01_PRA_01["PRA-01 Quote to Bind"] ~~~ PRD_01_PRA_02["PRA-02 Endorsements"] ~~~ PRD_01_PRA_03["PRA-03 Renewals"]
+    PRD_01_PRA_01["<b>PRA-01</b><br/>Quote to Bind"] ~~~ PRD_01_PRA_02["<b>PRA-02</b><br/>Endorsements"] ~~~ PRD_01_PRA_03["<b>PRA-03</b><br/>Renewals"]
   end
   subgraph DCAPS["Domain capabilities"]
     direction LR
-    DCAP_01["DCAP-01 Customer Correspondence"] ~~~ DCAP_02["DCAP-02 Document Management"]
+    DCAP_01["<b>DCAP-01</b><br/>Customer Correspondence"] ~~~ DCAP_02["<b>DCAP-02</b><br/>Document Management"]
   end
   PRD_01 ~~~ DCAPS
   classDef retained fill:#e8eef7,stroke:#4a6fa5
