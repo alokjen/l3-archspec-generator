@@ -27,6 +27,8 @@
     } else if (m.type === "wsDone") {
       waiting.delete(m.id);
       if (m.ok) w.resolve(m.result); else { const err = new Error(m.message || "The workspace request failed."); err.code = m.code || ""; err.status = m.status || 0; w.reject(err); }
+    } else if (m.type === "limitsDone") {
+      waiting.delete(m.id); w.resolve({ images: m.images !== false, maxRequestBytes: m.maxRequestBytes || 0, limitFrom: m.limitFrom || "" });
     } else if (m.type === "saveDone") {
       waiting.delete(m.id);
       if (m.ok) w.resolve({ path: m.path });
@@ -69,7 +71,13 @@
 
   // Images are attached through VS Code's Language Model API (VS Code 1.106 or later). Whether the chosen model
   // accepts them is only known when it is asked; a refusal comes back as an error with code images_unsupported.
-  sample.limits = async () => ({ images: true });
+  // The request limit comes from the model the extension uses (see requestLimits in extension.js).
+  sample.limits = () => new Promise((resolve) => {
+    const id = ++seq;
+    const t = setTimeout(() => { if (waiting.delete(id)) resolve({ images: true }); }, 15000);
+    waiting.set(id, { resolve: (v) => { clearTimeout(t); resolve(v); }, reject: () => { clearTimeout(t); resolve({ images: true }); } });
+    vscodeApi.postMessage({ type: "limits", id });
+  });
 
   const downloads = {
     save({ filename, data }) {

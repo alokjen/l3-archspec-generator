@@ -37,7 +37,7 @@ and **Download .md** all work as on the hosted version, and the same with either
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.13.2 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.13.4 once it's installed.
 
 ## Use
 
@@ -118,6 +118,12 @@ With `auto`, people who already used the extension with GitHub Copilot see no ch
 **Architecture Spec Generator: Choose model** lists Copilot's models (Claude models first; or set `l3spec.model`), or Claude
 Code's (its default, opus, sonnet, haiku, or a model name you type; or set `l3spec.claudeCode.model`), depending on
 the backend.
+
+**Request size.** The hosted page's 256 KiB limit doesn't apply here: each request may be as large as the chosen
+model takes. Copilot reports each model's input limit; Claude Code's models take 200,000 tokens. The page counts 3
+bytes per token and keeps 16,000 tokens for the reply (about 530 KiB with Claude Code), and shows the figure under
+**Attach files**. The Output panel logs it ("Request limit: …"). After changing the backend or model, reopen the page
+so it uses the new limit.
 
 ## How the Claude Code backend works
 
