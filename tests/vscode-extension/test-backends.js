@@ -81,6 +81,11 @@ const ok = C.ok;
   const done3 = await wait(() => posted.find((m) => m.id === 3 && m.type !== "sampleDelta"));
   ok(done3.type === "sampleError" && done3.code === "permission_denied" && /sign in/.test(done3.message), "sign-in error explained: " + done3.message.slice(0, 120));
   delete process.env.FAKE_MODE;
+  // Request limit, Claude Code: 200,000 tokens less 16,000 for the reply, at 3 bytes per token.
+  posted.length = 0; delete process.env.FAKE_MODE;
+  onMsg({ type: "limits", id: 40 });
+  const lim1 = await wait(() => posted.find((m) => m.id === 40 && m.type === "limitsDone"));
+  ok(lim1.maxRequestBytes === (200000 - 16000) * 3 && /Claude Code, 200,000 tokens/.test(lim1.limitFrom) && lim1.images, "request limit from Claude Code: " + lim1.maxRequestBytes + " bytes (" + lim1.limitFrom + ")");
   // 4. Copilot available -> auto uses Copilot (fake model)
   posted.length = 0;
   copilotModels = [{ id: "claude-opus-5.5", family: "claude-opus", name: "Claude Opus 5.5", sendRequest: async () => ({ stream: (async function* () { yield new (class LanguageModelTextPart { constructor() { this.value = "from copilot"; } })(); })() }) }];
@@ -93,6 +98,14 @@ const ok = C.ok;
   onMsg({ type: "sample", id: 4, input: "x", images: [], useTools: false, pageTools: [] });
   const done4 = await wait(() => posted.find((m) => m.id === 4 && m.type !== "sampleDelta"));
   ok(done4.type === "sampleDone" && done4.text === "from copilot" && done4.model === "claude-opus-5.5", "auto picks Copilot when it has a Claude model");
+  copilotModels[0].maxInputTokens = 128000; posted.length = 0;
+  onMsg({ type: "limits", id: 41 });
+  const lim2 = await wait(() => posted.find((m) => m.id === 41 && m.type === "limitsDone"));
+  ok(lim2.maxRequestBytes === (128000 - 16000) * 3 && /Claude Opus 5.5 through GitHub Copilot, 128,000 tokens/.test(lim2.limitFrom), "request limit from the Copilot model's input limit: " + lim2.maxRequestBytes + " bytes");
+  delete copilotModels[0].maxInputTokens; posted.length = 0;
+  onMsg({ type: "limits", id: 42 });
+  const lim3 = await wait(() => posted.find((m) => m.id === 42 && m.type === "limitsDone"));
+  ok(!lim3.maxRequestBytes && lim3.images, "a Copilot model that reports no input limit: the page keeps its default");
   // 5. forced Claude Code even with Copilot present
   config.backend = "claudeCode"; posted.length = 0; process.env.FAKE_LOG = C.T + "/fc5.json";
   onMsg({ type: "sample", id: 5, input: "x", images: [], useTools: false, pageTools: [] });

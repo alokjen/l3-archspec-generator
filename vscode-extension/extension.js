@@ -103,6 +103,21 @@ async function resolveBackend(context) {
   }
 }
 
+// How much text one request may carry, from the model the backend uses: GitHub Copilot reports each model's input
+// limit; Claude Code's models take 200,000 tokens. Counted at 3 bytes per token (Markdown tables and IDs are
+// denser than prose), with 16,000 tokens kept for the reply. The hosted page's 256 KiB limit doesn't apply here.
+const CLAUDE_CODE_INPUT_TOKENS = 200000, REPLY_TOKENS = 16000, BYTES_PER_TOKEN = 3;
+async function requestLimits(context) {
+  try {
+    const b = await resolveBackend(context);
+    const tokens = b.kind === "claudeCode" ? CLAUDE_CODE_INPUT_TOKENS : (b.model.maxInputTokens || 0);
+    if (!tokens) return { images: true };
+    const from = b.kind === "claudeCode" ? "Claude Code, " + tokens.toLocaleString("en-US") + " tokens" : b.model.name + " through GitHub Copilot, " + tokens.toLocaleString("en-US") + " tokens";
+    log("Request limit: " + from + " -> " + Math.round((tokens - REPLY_TOKENS) * BYTES_PER_TOKEN / 1024) + " KiB per request");
+    return { images: true, maxRequestBytes: Math.max(0, (tokens - REPLY_TOKENS) * BYTES_PER_TOKEN), limitFrom: from };
+  } catch (e) { return { images: true }; }
+}
+
 async function pickBackend(context) {
   const cc = CC.findClaude();
   let copilotNote = "";
@@ -252,6 +267,7 @@ function callPageTool(requestId, call, token) {
 async function handleMessage(context, msg, pending) {
   if (!msg || !msg.type) return;
   if (msg.type === "sample") return runModel(context, msg, pending);
+  if (msg.type === "limits") return post(Object.assign({ type: "limitsDone", id: msg.id }, await requestLimits(context)));
   if (msg.type === "abort") { const c = pending.get(msg.id); if (c) c.cancel(); return; }
   if (msg.type === "pageToolResult") { const done = pageCalls.get(msg.callId); if (done) done(msg); return; }
   if (msg.type === "store") {

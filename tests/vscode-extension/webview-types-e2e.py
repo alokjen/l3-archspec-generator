@@ -96,6 +96,14 @@ with sync_playwright() as pw:
     pg.click("#typeChangeBtn"); pg.click(".chooser-opt[data-type=product]"); pg.wait_for_timeout(200)
     open_page(host_messages())
     ok(pg.input_value("input[name=domainName]") == "Claims Management" and "Edited just before switching" in pg.input_value("textarea[name=drivers]") and pg.is_hidden("#carriedNote"), "back on Product: its work is kept, not carried over again")
+    # The request limit comes from the extension (the model's input limit), not the hosted page's 256 KiB.
+    open_page("product")
+    lim = [m for m in pg.evaluate("window.__msgs") if m["type"] == "limits"]
+    ok(len(lim) >= 1, "the page asks the extension for the request limit")
+    pg.evaluate("(id) => window.postMessage({ type: 'limitsDone', id, images: true, maxRequestBytes: 552000, limitFrom: 'Claude Code, 200,000 tokens' }, '*')", lim[-1]["id"] if lim else 0)
+    pg.wait_for_timeout(300)
+    note = pg.text_content(".reply-attach .attach-limit") or ""
+    ok("about 530 KiB (Claude Code, 200,000 tokens)" in note and "Keep attachments small." in note, "the Attach files note shows the model's limit: " + note[:120])
     ok(not errors, "no page errors: " + "; ".join(errors[:3]))
     b.close()
 print("--", sum(res), "passed,", len(res) - sum(res), "failed")
