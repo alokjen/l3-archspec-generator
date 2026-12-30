@@ -305,9 +305,10 @@
         <label id="replyLabel" for="replyText">Your answers</label>
         <textarea id="replyText" rows="6"></textarea>
         <div class="reply-attach">
-          <input id="replyFiles" type="file" multiple hidden accept=".pptx,.ppsx,.potx,.ppt,.pdf,.docx,.doc,.html,.htm,.mht,.mhtml,.md,.markdown,.txt,.xlsx,.xlsm,.csv">
+          <input id="replyFiles" type="file" multiple hidden accept=".pptx,.ppsx,.potx,.ppt,.pdf,.docx,.doc,.html,.htm,.mht,.mhtml,.md,.markdown,.txt,.xlsx,.xlsm,.csv,.png,.jpg,.jpeg">
           <button id="replyAttachBtn" class="btn btn-small" type="button">Attach files</button>
-          <span class="hint">Word, PDF, PowerPoint, Markdown, text or a spreadsheet: what they say is used for this reply and added to your Source material<span class="ws-only-inline"> (and the file is saved to the workspace folder's input/)</span>.</span>
+          <span class="hint">Word, PDF, PowerPoint, Markdown, text, a spreadsheet, or a picture (PNG or JPEG): what they say is used for this reply and added to your Source material<span class="ws-only-inline"> (and the file is saved to the workspace folder's input/)</span>.</span>
+          <p class="hint attach-limit"><strong>Keep attachments small.</strong> Each request to Claude is limited to about <span id="attachLimitKiB">240</span> KiB<span id="attachLimitFrom"></span>, and a request over the limit stops generation. Pictures are scaled down to fit; for a long document, use <strong>Build source material</strong> on the form instead.</p>
           <ul id="replyFileList" class="reply-files"></ul>
           <p id="replyAttachMsg" class="hint" hidden></p>
         </div>
@@ -354,7 +355,7 @@
       <div id="wsDocBar" class="ws-docbar" hidden></div>
       <details id="openPanel" class="open-panel" open hidden>
         <summary><strong>Open items (<span id="openCount">0</span>)</strong>: fill in what you now know</summary>
-        <p class="hint">Answer any open items you now have the information for, and leave the rest empty. <strong>Update specification</strong> revises only the phases that raised or refer to the items you answered, keeps every other item open with the same number, then runs <span data-t="tailNames">the Product Overview and Validation</span> again for you to approve. Your answers are saved here until you update. To finish another time or on another machine, download the specification and later upload it as the <strong>Existing specification</strong>: its open items are asked about first.</p>
+        <p class="hint"><strong>You don't need to open a phase to answer.</strong> Type the answers you now have and click <strong>Update specification</strong>: only the phases that raised or refer to them are revised, every other item keeps its number, then <span data-t="tailNames">the Product Overview and Validation</span> run again for you to approve. <button type="button" class="linkish more-btn">More</button><span class="more" hidden> Open a phase only to rewrite or correct its content yourself. Your answers are saved here until you update. To finish another time or on another machine, keep the saved or downloaded specification: uploaded later as the <strong>Existing specification</strong> (or found in a workspace's output/), it offers <strong>Finish open items</strong>, which picks up where you left off.</span></p>
         <div id="openList"></div>
         <div class="actions left">
           <button id="fillOpenBtn" class="btn btn-primary" type="button">Update specification</button>

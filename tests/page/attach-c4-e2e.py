@@ -43,16 +43,28 @@ def connected(pg):
 EXTRACT = """(() => { const use = window.claude.use; window.__extract = [];
   window.claude.use = async (n) => { const f = await use(n); if (n !== 'sample') return f;
     const g = async (m, o) => { const all = typeof m === 'string' ? m : m.map((x) => x.content).join('\\n\\n');
-      if (/^You are reading one document that an enterprise architect uploaded/.test(all)) { window.__extract.push(all);
+      if (/^You are reading one document that an enterprise architect uploaded/.test(all)) { window.__extract.push(all); (window.__imgs = window.__imgs || []).push(((o && o.images) || []).map((x) => x.size + ':' + x.type));
         return { text: JSON.stringify({ items: [{ topic: 'integ', text: 'APP07 sends payments to Harbor Bank over SFTP nightly.', where: 'section 3' }, { topic: 'apps', text: 'APP09 Claims Analytics is retired in 2027.', where: 'table 2' }] }) }; }
       return f(m, o); };
-    g.limits = f.limits; return g; }; })();"""
+    g.limits = async () => window.__noImages ? Object.assign({}, await f.limits(), { images: false }) : f.limits(); return g; }; })();"""
 
 tmp = tempfile.mkdtemp()
 small = os.path.join(tmp, "target-integrations.md"); open(small, "w").write("# Target integrations\n\nAPP07 calls PRD-01 for coverage checks over REST through PLT-01.\n")
 large = os.path.join(tmp, "workshop-notes.txt"); open(large, "w").write("Workshop notes. " * 4000)
 apps = os.path.join(tmp, "apps.csv"); open(apps, "w").write("Application,Owner,Platform,Lifecycle\nHarbor Claims Portal,Ana Ruiz,Azure,Supported\n")
 png = os.path.join(tmp, "whiteboard.png"); open(png, "wb").write(b"\x89PNG\r\n\x1a\n0000")
+# A real, detailed picture well over the size a request can carry (noise does not compress), and two long notes.
+from PIL import Image
+from PIL import ImageDraw
+im = Image.linear_gradient("L").resize((3000, 2000)).convert("RGB")
+noise = Image.frombytes("L", (3000, 2000), bytes(b % 24 for b in os.urandom(3000 * 2000))).convert("RGB")
+im = Image.blend(im, noise, 0.35); d = ImageDraw.Draw(im)
+for k in range(12): d.rectangle([100 + k * 230, 300 + (k % 3) * 400, 280 + k * 230, 520 + (k % 3) * 400], outline=(20, 40, 160), width=6)
+photo = os.path.join(tmp, "whiteboard-photo.png"); im.save(photo)
+noisy = os.path.join(tmp, "static.png"); Image.frombytes("RGB", (2400, 1800), os.urandom(2400 * 1800 * 3)).save(noisy)
+shot = os.path.join(tmp, "integration-diagram.jpg"); Image.new("RGB", (900, 600), (240, 240, 255)).save(shot, quality=90)
+long1 = os.path.join(tmp, "notes-1.txt"); open(long1, "w").write("Decision notes. " * 2400)
+long2 = os.path.join(tmp, "notes-2.txt"); open(long2, "w").write("More notes here. " * 2300)
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get("L3_CHROME") or None)
@@ -112,6 +124,40 @@ with sync_playwright() as pw:
     pg.set_input_files("#replyFiles", [png]); pg.click("#sendReplyBtn"); pg.wait_for_timeout(600)
     ok(pg.is_visible("#replyError") and "can't be read" in pg.inner_text("#replyError") and pg.evaluate("window.SPEC_APP.state().phases[1].turns.length") == n_turns, "an unreadable file stops the reply with a clear message; nothing is sent")
     pg.locator("#replyFileList li button").first.click()
+    # Pictures: PNG and JPEG are read like a document's pictures, scaled down to fit; the box says to keep files small.
+    ok(".png" in pg.get_attribute("#replyFiles", "accept") and ".jpg" in pg.get_attribute("#replyFiles", "accept") and "picture (PNG or JPEG)" in pg.inner_text(".reply-attach"), "Attach files takes PNG and JPEG pictures")
+    ok("Keep attachments small." in pg.inner_text(".reply-attach") and "about 240 KiB" in pg.inner_text(".reply-attach") and "stops generation" in pg.inner_text(".reply-attach"), "the box warns that a request over about 240 KiB stops generation")
+    pg.evaluate("window.__imgs = []; window.__extract.length = 0")
+    pg.evaluate("""() => { const s = window.SPEC_APP.state(), ph = s.phases[1]; ph.status = 'review'; window.SPEC_APP.render(); }""")
+    ok(os.path.getsize(photo) > 1024 * 1024, "test photo is %d KiB" % (os.path.getsize(photo) // 1024))
+    pg.set_input_files("#replyFiles", [photo, shot]); pg.click("#sendReplyBtn")
+    pg.wait_for_function("() => !window.SPEC_APP.busy() && /whiteboard-photo/.test(window.SPEC_APP.state().phases[1].turns.filter((t) => t.role === 'user').pop().content)", timeout=30000)
+    imgs = pg.evaluate("window.__imgs")
+    sizes = [int(x.split(":")[0]) for call in imgs for x in call]
+    ok(len(imgs) == 2 and all(len(c) == 1 for c in imgs) and all(n <= 150 * 1024 for n in sizes), "each picture goes to the extraction, at most 150 KiB: " + repr(imgs))
+    ok(any(x.endswith("image/jpeg") for c in imgs for x in c), "a large picture is re-encoded as JPEG to fit")
+    src = pg.evaluate("window.SPEC_APP.state().intake.sources")
+    ok("### From whiteboard-photo.png" in src and "what the picture shows, extracted)" in src and "### From integration-diagram.jpg" in src, "what a picture shows is added to Source material")
+    ok("whiteboard-photo.png" in pg.evaluate("window.__extract[0]") and "[IMAGE IMG-1 whiteboard-photo.png]" in pg.evaluate("window.__extract[0]"), "the extraction names the picture")
+    pg.evaluate("""() => { const s = window.SPEC_APP.state(), ph = s.phases[1]; ph.status = 'review'; window.SPEC_APP.render(); }""")
+    pg.set_input_files("#replyFiles", [noisy]); pg.click("#sendReplyBtn"); pg.wait_for_timeout(3000)
+    ok(pg.is_visible("#replyError") and "too detailed to send even after scaling it down" in pg.inner_text("#replyError"), "a picture that can't be made small enough is refused, with what to do")
+    pg.locator("#replyFileList li button").first.click()
+    # Too much text for one reply: stopped before anything is added or saved.
+    pg.evaluate("""() => { const s = window.SPEC_APP.state(), ph = s.phases[1]; ph.status = 'review'; window.SPEC_APP.render(); }""")
+    n_turns = pg.evaluate("window.SPEC_APP.state().phases[1].turns.length"); before = pg.evaluate("window.SPEC_APP.state().intake.sources")
+    n_in = pg.evaluate("() => window.SPEC_WS.test.files().filter((p) => p.startsWith('Claims Management/input/')).length")
+    pg.set_input_files("#replyFiles", [long1, long2]); pg.click("#sendReplyBtn"); pg.wait_for_timeout(800)
+    e = pg.inner_text("#replyError")
+    ok(pg.is_visible("#replyError") and "more than one reply can carry" in e and "Nothing was added" in e and "Build source material" in e, "too much attached text stops the reply with a clear message: " + e[:120])
+    ok(pg.evaluate("window.SPEC_APP.state().phases[1].turns.length") == n_turns and pg.evaluate("window.SPEC_APP.state().intake.sources") == before
+       and pg.evaluate("() => window.SPEC_WS.test.files().filter((p) => p.startsWith('Claims Management/input/')).length") == n_in, "nothing was sent, added to Source material or saved to input/")
+    pg.locator("#replyFileList li button").first.click(); pg.locator("#replyFileList li button").first.click()
+    # Without image support (copy/paste mode, or a connection that can't send pictures): a clear message.
+    pg.evaluate("window.__noImages = true")
+    pg.set_input_files("#replyFiles", [shot]); pg.click("#sendReplyBtn"); pg.wait_for_timeout(600)
+    ok(pg.is_visible("#replyError") and "can't send pictures" in pg.inner_text("#replyError") and "Describe what it shows" in pg.inner_text("#replyError"), "no image support: says so and asks for a description")
+    pg.evaluate("window.__noImages = false"); pg.locator("#replyFileList li button").first.click()
     # Answers box: same control.
     pg.evaluate("""() => { const s = window.SPEC_APP.state(), ph = s.phases[1]; ph.status = 'needs_input'; ph.parsed = { status: 'NEEDS_INPUT', questions: '1. Who owns PRA-01?', section: '' }; window.SPEC_APP.render(); }""")
     ok(pg.inner_text("#replyLabel") == "Your answers" and pg.is_visible("#replyAttachBtn"), "the Your answers box has Attach files too")

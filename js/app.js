@@ -126,6 +126,7 @@
       try { downloads = await window.claude.use("downloads"); } catch (e) { downloads = null; }
     }
     mode = sample ? "live" : "manual";
+    applyHostLimits();   // in VS Code: the model's request limit (does not hold up the page)
     const c = $("connStatus");
     c.className = "conn " + (sample ? "conn-ok" : "conn-manual");
     c.textContent = sample ? (window.L3_CONNECTED_LABEL || "Connected to Claude") : "Manual mode (copy / paste)";
@@ -207,6 +208,7 @@
       sw.onclick = () => window.SPEC_SWITCH(other.key);
       w.appendChild(sw); info.appendChild(w);
     }
+    const fo = finishOffer(); if (fo) info.appendChild(fo);
     const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; b.textContent = "Remove";
     b.onclick = () => { state.baseline = null; baselineImages = []; save(); renderBaseline(); updateAutoToggle(); };
     info.appendChild(b);
@@ -1374,6 +1376,22 @@
   // 254 KiB, stepping down to 244 and then 232 KiB if the hosted page rejects a request as too large.
   let REQUEST_LIMIT = 254 * 1024, retriedTight = false;
   const LIMIT_STEPS = [244 * 1024, 232 * 1024];
+  // In VS Code there is no 256 KiB limit: the request limit comes from the model (GitHub Copilot reports its
+  // input limit; Claude Code's models take 200,000 tokens), counted at 3 bytes per token, with room for the reply.
+  let LIMIT_FROM = "";
+  async function applyHostLimits() {
+    if (HOSTED || !sample || typeof sample.limits !== "function") return renderAttachLimit();
+    try {
+      const L = await sample.limits();
+      if (L && L.maxRequestBytes >= 32 * 1024) { REQUEST_LIMIT = Math.floor(L.maxRequestBytes); LIMIT_FROM = L.limitFrom || "the model's input limit"; }
+    } catch (e) { /* keep the default */ }
+    renderAttachLimit();
+  }
+  function renderAttachLimit() {
+    const k = $("attachLimitKiB"), f = $("attachLimitFrom"); if (!k) return;
+    k.textContent = HOSTED || !LIMIT_FROM ? "240" : String(Math.floor(REQUEST_LIMIT / 1024 / 10) * 10);
+    f.textContent = HOSTED || !LIMIT_FROM ? "" : " (" + LIMIT_FROM + ")";
+  }
   const bytesOf = (msgs) => msgs.reduce((n, m) => n + enc.encode(String(m.content)).length, 0);
   const NO_DIAGRAM = "[Diagram left out to keep this request within size limits: the tables say the same.]";
   // The real block: "<tag>" or "<tag attr…>" at the start of a line (notes and instructions mention the tag too).
@@ -1738,7 +1756,7 @@
           .map((u) => ({ u, kib: enc.encode(u.text).length / 1024 })).sort((x, y) => y.kib - x.kib).slice(0, 3);
         const label = (u) => { const ks = unitPhases(u); return ks.length ? ks.map((k) => "Phase " + k).join(" and ") : "no phase"; };
         if (kept.length) blTop = " The largest sections of the existing specification it still sends: " + kept.map((x) => "'" + x.u.head + "' " + Math.max(1, Math.round(x.kib)) + " KiB (" + label(x.u) + ")").join(", ") + "."; } }
-    const e = new Error("This phase's request is " + kib + " KiB even after leaving out diagrams, over the page's limit of " + Math.round(REQUEST_LIMIT / 1024) + " KiB per request (the hosted page allows 256 KiB; a little room is kept for how the request is sent). Its largest parts: " + top + "." + blTop + (notes.length ? " Already left out: " + notes.join("; ") + "." : "") + " Shorten the largest one you can (for example remove from Source material what the existing specification already says), or run this specification in the VS Code extension.");
+    const e = new Error("This phase's request is " + kib + " KiB even after leaving out diagrams, over the page's limit of " + Math.round(REQUEST_LIMIT / 1024) + " KiB per request (" + (HOSTED || !LIMIT_FROM ? "the hosted page allows 256 KiB; a little room is kept for how the request is sent" : "from " + LIMIT_FROM) + "). Its largest parts: " + top + "." + blTop + (notes.length ? " Already left out: " + notes.join("; ") + "." : "") + " Shorten the largest one you can (for example remove from Source material what the existing specification already says)," + (HOSTED ? " or run this specification in the VS Code extension" : " or choose a model with a larger input limit ('Architecture Spec Generator: Choose model')") + ".");
     e.code = "too_large"; throw e;
   }
 
@@ -1908,6 +1926,10 @@
   // with pictures, goes through the Source material extraction first (one call per part). In a workspace, the
   // file is also saved to the folder's input/.
   const ATTACH_INLINE = 40000;
+  // What one reply's attachments may add to the Source material. The Source material goes with every later
+  // request, so a larger addition would push those requests over the limit and stop generation.
+  // In VS Code the request limit comes from the model, so the budget grows with it (never below 48 KiB).
+  const attachTotalMax = () => HOSTED ? 48 * 1024 : Math.max(48 * 1024, Math.round(REQUEST_LIMIT * 0.19));
   let replyFiles = [];
   function renderReplyFiles() {
     $("replyFileList").innerHTML = replyFiles.map((f, k) => "<li>" + esc(f.name) + ' <button type="button" data-k="' + k + '" title="Remove" aria-label="Remove ' + esc(f.name) + '">×</button></li>').join("");
@@ -1925,6 +1947,8 @@
     for (const f of files) {
       msg("Reading " + f.name + "…");
       const r = await SRC.readFile(f);
+      if (r.picture && !(await imagesSupported()))
+        throw new Error(f.name + " is a picture, and " + (live() ? "this connection can't send pictures to the model" : "pictures can only be read when connected to Claude (not in copy/paste mode)") + ". Describe what it shows in your reply instead.");
       let text, how;
       if (r.apps) { text = appsTable(r.apps.apps); how = "application list"; }
       else if ((r.text || "").length <= ATTACH_INLINE && !(r.images || []).length) { text = r.text.trim(); how = "as written"; }
@@ -1932,15 +1956,22 @@
         if (mode !== "live") throw new Error(f.name + " is too large to attach in copy/paste mode (" + Math.round(r.text.length / 1000) + "k characters" + ((r.images || []).length ? ", with pictures" : "") + "). Add it to Source material and build it there instead.");
         msg("Reading " + f.name + ": pulling out what it states, like Build source material (one model call per part)…");
         text = await SRC.extractDoc(f.name, r.kind || "document", r.text || "", r.images || []);
-        how = "what it states, extracted";
+        how = r.picture ? "what the picture shows, extracted" : "what it states, extracted";
         if (!text.trim()) throw new Error("Nothing could be read from " + f.name + ".");
       }
-      let saved = null;
-      if (state.workspace && window.SPEC_WS && window.SPEC_WS.saveInput) {
-        msg("Saving " + f.name + " to the workspace's input/…");
-        try { saved = await window.SPEC_WS.saveInput(f); } catch (e) { saved = { error: (e && e.message) || String(e) }; }
+      out.push({ name: f.name, text, how, saved: null, file: f });
+    }
+    const added = out.reduce((n, a) => n + new Blob([a.text]).size, 0);
+    const ATTACH_TOTAL_MAX = attachTotalMax();
+    if (added > ATTACH_TOTAL_MAX) {
+      msg("");
+      throw new Error("The attached files add " + Math.round(added / 1024) + " KiB of text, more than one reply can carry (" + Math.round(ATTACH_TOTAL_MAX / 1024) + " KiB): every later request would go over the limit and generation would stop. Nothing was added. Attach fewer or shorter files, or add long documents with Build source material on the form.");
+    }
+    if (state.workspace && window.SPEC_WS && window.SPEC_WS.saveInput) {
+      for (const a of out) {
+        msg("Saving " + a.name + " to the workspace's input/…");
+        try { a.saved = await window.SPEC_WS.saveInput(a.file); } catch (e) { a.saved = { error: (e && e.message) || String(e) }; }
       }
-      out.push({ name: f.name, text, how, saved });
     }
     // Add to Source material, under the architect's own heading (never overwritten by Build source material).
     let src = (state.intake.sources || "").replace(/\s+$/, "");
@@ -2145,7 +2176,7 @@
       (ph.timings || []).length ? "Time taken: " + ph.timings.map((t) => t.step + " " + Math.floor(t.ms / 60000) + ":" + String(Math.round(t.ms / 1000) % 60).padStart(2, "0")).join("; ") + "." : ""].filter(Boolean).join(" ");
     const sec = ph.status === "approved" ? ph.approved : parsed && parsed.section;
     $("sectionBox").hidden = generating || !sec;
-    if (sec && !generating) renderMd($("sectionBody"), i === VALID ? sec : describeRefs(sec), markOpen);
+    if (sec && !generating) renderMd($("sectionBody"), i === VALID ? sec : describeRefs(sec), markOpen).then(() => { if (i === VALID) linkAppendixB($("sectionBody")); });
     $("manualBox").hidden = !(mode === "manual" && !generating && ph.status !== "approved");
     if (mode === "manual" && ph.status !== "approved") showManual(i);
 
@@ -2202,10 +2233,113 @@
       (n ? " The specification is incomplete: " + n + " open item" + (n === 1 ? "" : "s") + " (see Open items below and Appendix B)." : "") +
       (findingCount() ? " " + findingCount() + " validation finding" + (findingCount() === 1 ? "" : "s") + " to correct (see Appendix C)." : "");
     renderOpenPanel();
-    renderMd($("docBody"), assembleDoc(), markOpen);
+    renderMd($("docBody"), assembleDoc(), markOpen).then(() => linkAppendixB($("docBody")));
   }
 
   // ---------- Fill open items ----------
+  // Every open item links to the phase that raised it (worked out from where its [OPEN-nn: …] marker is), in
+  // Appendix B and in the Open items panel, which groups the items by phase.
+  const phaseLabel = (k) => "Phase " + k + " · " + PHASES[k].short;
+  function goToOpenItem(k, id) {
+    if (busy) return;
+    state.viewing = k; save(); render();
+    setTimeout(() => {
+      const m = Array.from($("phaseView").querySelectorAll("mark.open-item")).find((x) => new RegExp("OPEN-0*" + id + "\\b").test(x.textContent));
+      if (m) { m.scrollIntoView({ block: "center" }); m.classList.add("oi-flash"); setTimeout(() => m.classList.remove("oi-flash"), 2600); }
+      else $("phaseView").scrollIntoView({ block: "start" });
+    }, 350);
+  }
+  function linkAppendixB(el) {
+    const items = new Map(allOpenItems().map((it) => [it.id, it]));
+    el.querySelectorAll("table tr").forEach((tr) => {
+      const c = tr.cells; if (!c || c.length < 2 || c[0].tagName !== "TD") return;
+      const m = (c[0].textContent || "").match(/^\s*\[?OPEN-0*(\d+)\b/); if (!m) return;
+      const it = items.get(Number(m[1])); if (!it) return;
+      const a = document.createElement("button"); a.type = "button"; a.className = "linkish oi-phase"; a.textContent = phaseLabel(it.phase);
+      a.title = "Open " + PHASES[it.phase].title + " at OPEN-" + pad(it.id);
+      a.onclick = () => goToOpenItem(it.phase, it.id);
+      c[1].appendChild(document.createElement("br")); c[1].appendChild(a);
+    });
+  }
+  // Finish open items. A specification this tool produced and saved unfinished ("Draft — incomplete" in its
+  // Document Control, every section under the type's own heading) is loaded section by section as the approved
+  // phases, so the session is as it was when it was saved: the Open items panel answers the items and revises only
+  // the phases they're in, then the tail phases. Anything else, or a finished specification, is a normal update.
+  function unfinishedSpec(text) {
+    if (!text) return null;
+    const st = text.match(/^\|\s*Status\s*\|\s*([^|\n]+)\|/im);
+    if (!st || !/draft\s*[—–-]\s*incomplete/i.test(st[1])) return null;
+    const lines = text.split("\n"), at = (re) => lines.findIndex((l) => re.test(l.trim()));
+    const body = PHASES.filter((p) => p.inDoc && p.id !== VALID);
+    const heads = body.map((p) => ({ k: p.id, at: lines.findIndex((l) => l.trim() === "## " + p.heading) }));
+    if (heads.some((h) => h.at < 0)) return null;
+    const aAt = at(/^##\s+Appendix A\b/), bAt = at(/^##\s+Appendix B\b/), cAt = at(new RegExp("^##\\s+" + T.changeLog.heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$"));
+    if (aAt < 0 || bAt < 0) return null;
+    const vAt = cAt >= 0 && cAt < aAt ? cAt : aAt;
+    const stops = heads.map((h) => h.at).concat([vAt]).sort((a, b) => a - b);
+    const sections = {};
+    for (const h of heads) {
+      const end = stops.find((s) => s > h.at); if (end == null) return null;
+      sections[h.k] = lines.slice(h.at, end).join("\n").trim();
+      if (/_Not yet approved\._/.test(sections[h.k])) return null;
+    }
+    sections[VALID] = lines.slice(vAt).join("\n").trim();
+    // Items raised at intake have no section of their own: rebuild them from Appendix B's rows.
+    const marked = new Set(); Object.keys(sections).forEach((k) => { if (Number(k) !== VALID) openItemsIn(sections[k]).forEach((it) => marked.add(it.id)); });
+    const appB = lines.slice(bAt, lines.findIndex((l, n) => n > bAt && /^##\s/.test(l.trim())) >>> 0 || undefined);
+    const intake = [], ids = new Set(marked);
+    appB.forEach((l) => {
+      const c = l.split("|").slice(1, -1).map((x) => x.trim()); const m = c[0] && c[0].match(/^\[?OPEN-0*(\d+)\b/);
+      if (!m) return; const id = Number(m[1]); ids.add(id);
+      if (!marked.has(id)) intake.push("- [OPEN-" + pad(id) + ": " + (c[2] || "see Appendix B") + (c[4] && !/^(none|—|-)?$/i.test(c[4]) ? " — owner: " + c[4] : "") + "]");
+    });
+    const version = ((text.match(/^\|\s*Version\s*\|\s*([^|\n]+?)\s*\|/im) || [])[1] || "").replace(/[*`]/g, "").trim();
+    return { sections, intake, version, open: ids.size };
+  }
+  function finishOffer() {
+    const u = state.baseline && !state.started && unfinishedSpec(state.baseline.text);
+    if (!u) return null;
+    const w = document.createElement("div"); w.className = "finish-offer"; w.id = "finishOffer";
+    w.innerHTML = "<strong>This is an unfinished specification made by this tool</strong> (" + (u.version ? "version " + esc(u.version) + ", " : "") + u.open + " open item" + (u.open === 1 ? "" : "s") + "). " +
+      "<strong>Finish open items</strong> picks up where it was left: its sections become the approved phases, you answer the open items, and only the phases they're in are revised, then " + esc(TAIL.map((k) => PHASES[k].short).join(" and ")) + ". Or start generation for a full update.";
+    const fb = document.createElement("button"); fb.type = "button"; fb.className = "btn btn-primary"; fb.id = "finishOpenBtn"; fb.textContent = "Finish open items";
+    fb.onclick = finishOpenItemsFromSpec; w.appendChild(fb);
+    return w;
+  }
+  const nextMinor = (v) => { const m = String(v || "").match(/(\d+)\.(\d+)/); return m ? m[1] + "." + (Number(m[2]) + 1) : ""; };
+  function finishOpenItemsFromSpec() {
+    const b = state.baseline, u = b && unfinishedSpec(b.text);
+    if (!u || busy) return;
+    // The Product Overview and Validation run again after the answers, from the form's scope and drivers: they must
+    // be there (a workspace's intake.md fills them; otherwise Analyze baseline or the architect).
+    const o = readForm(), need = REQUIRED.filter(([k]) => !meaningful(o[k]));
+    document.querySelectorAll("#intakeForm .invalid").forEach((el) => el.classList.remove("invalid"));
+    if (need.length) {
+      need.forEach(([k]) => $("intakeForm").elements[k].classList.add("invalid"));
+      const fo = $("finishOffer"); let p = fo && fo.querySelector(".finish-need");
+      if (fo && !p) { p = document.createElement("p"); p.className = "finish-need"; fo.insertBefore(p, $("finishOpenBtn")); }
+      if (p) p.innerHTML = "<strong>Fill in first:</strong> " + esc(need.map(([, l]) => l).join(", ")) + ". " + esc(TAIL.map((k) => PHASES[k].short).join(" and ")) + " run again after your answers and use them. <strong>Analyze baseline</strong> fills them from the specification, or type them; then click Finish open items again.";
+      return;
+    }
+    state.intake = Object.assign({}, state.intake, o);
+    PHASES.forEach((p) => {
+      const t = p.id === 0
+        ? "## Intake Summary\n\nCarried over from " + b.name + (u.version ? " (version " + u.version + ")" : "") + ", saved unfinished; its sections are the approved phases. " +
+          (u.intake.length ? "Open items raised at intake:\n\n" + u.intake.join("\n") : "No open items were raised at intake.")
+        : u.sections[p.id];
+      state.phases[p.id] = { status: "approved", base: "", turns: [], parsed: { status: "READY_FOR_REVIEW", section: t, questions: "" }, approved: t, fromSpec: true };
+    });
+    // In a workspace the version is already set from the folder's saved versions (the next minor one).
+    if (u.version) { b.prefill = Object.assign({}, b.prefill || {}, { versionWas: u.version }); if (!state.workspace) state.intake.version = nextMinor(u.version) || state.intake.version; }
+    state.intake.status = "Draft";
+    // Section 9 compares with the saved specification: its sections are unchanged, so only revised phases are compared.
+    b.cmp = {}; PHASES.forEach((p) => { if (p.id && p.id !== VALID) b.cmp[p.id] = { key: cmpKey(p.id), rows: [], short: [], findings: [] }; });
+    state.finishing = { from: b.name, version: u.version, at: localDate() };
+    state.started = true; state.current = VALID; state.viewing = "doc";
+    save(); fillForm(); render();
+    const msg = $("fillOpenMsg"); msg.hidden = false; msg.className = "alert alert-info";
+    msg.innerHTML = "<strong>Picked up " + esc(b.name) + (u.version ? " (version " + esc(u.version) + ")" : "") + ".</strong> Its sections are the approved phases. Answer the open items you can below, then click <strong>Update specification</strong>. The new version will be " + esc(state.intake.version || "the next minor version") + ".";
+  }
   let fillBusy = false;
   function renderOpenPanel() {
     const items = allOpenItems(), box = $("openPanel");
@@ -2213,17 +2347,27 @@
     if (!items.length) return;
     $("openCount").textContent = items.length;
     const list = $("openList"); list.innerHTML = "";
-    items.forEach((it) => {
+    let group = null;
+    items.slice().sort((a, b) => a.phase - b.phase || a.id - b.id).forEach((it) => {
+      if (!group || group.phase !== it.phase) {
+        const n = items.filter((x) => x.phase === it.phase).length;
+        group = { phase: it.phase, el: document.createElement("div") }; group.el.className = "open-group";
+        const h = document.createElement("div"); h.className = "open-group-head";
+        h.innerHTML = "<strong>" + esc(phaseLabel(it.phase)) + "</strong> <span class=\"muted\">(" + n + " open item" + (n === 1 ? "" : "s") + ")</span> ";
+        const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost btn-sm"; b.textContent = "Open phase";
+        const first = it.id; b.onclick = () => goToOpenItem(it.phase, first); b.disabled = fillBusy;
+        h.appendChild(b); group.el.appendChild(h); list.appendChild(group.el);
+      }
       const row = document.createElement("div"); row.className = "open-row";
       row.innerHTML = '<div class="open-head"><mark class="open-item">OPEN-' + pad(it.id) + '</mark> <span>' + esc(it.text) + "</span></div>" +
-        '<div class="hint">Raised in ' + esc(PHASES[it.phase].short) + (it.refs.length ? "; also referred to in " + esc(it.refs.map((k) => PHASES[k].short).join(", ")) : "") +
-        (it.owner ? " · Owner: " + esc(it.owner) : " · No owner") + "</div>";
+        '<div class="hint">' + (it.refs.length ? "Also referred to in " + esc(it.refs.map((k) => "Phase " + k + " · " + PHASES[k].short).join(", ")) + " · " : "") +
+        (it.owner ? "Owner: " + esc(it.owner) : "No owner") + "</div>";
       const ta = document.createElement("textarea"); ta.rows = 2; ta.dataset.id = it.id;
       ta.placeholder = "Answer, when you have it (leave empty to keep it open)";
       ta.value = (state.openDrafts || {})[it.id] || "";
       ta.oninput = () => { state.openDrafts = state.openDrafts || {}; state.openDrafts[it.id] = ta.value; save(); };
       ta.disabled = fillBusy;
-      row.appendChild(ta); list.appendChild(row);
+      row.appendChild(ta); group.el.appendChild(row);
     });
     $("fillOpenBtn").disabled = fillBusy || busy || !live();
     $("fillOpenNote").textContent = live() ? "" : "Updating the specification needs a Claude connection (not available in copy/paste mode). You can reopen a phase and answer there instead.";
@@ -2367,6 +2511,7 @@
     },
     parseIntake, importIntake,
     setBaseline(name, text) { setBaseline(name, text, null, []); },
+    finishOffer: () => finishOffer(), unfinished: (t) => unfinishedSpec(t),
     async loadAppinfo(file) { await AI.load(file); renderAppinfo(); },
     appinfo: () => AI && AI.info(),
     addSourceDocs: (files) => SRC.addFiles(files),
