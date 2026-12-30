@@ -136,7 +136,7 @@ Needed: the PRAs (Product Areas) within the Product, their descriptions, owners,
 - Give every PRA a PRA ID (see Enterprise architecture standards).
 - List only the PRAs the architect supplied. If the input describes capabilities at a finer grain than a PRA (sub-capabilities, functions or processes), propose how they roll up into PRAs and ask for confirmation. Never add levels below PRA.
 - Produce a table: PRA ID | PRA | Description | Owner | Maturity / Pain points.
-- Produce a Mermaid PRA map (see Diagram conventions).
+- Produce a Mermaid PRA map, laid out horizontally and color-coded by maturity (see Diagram conventions).
 - Write a short narrative on the current-state PRA landscape: strengths, gaps, duplication, pain points, all grounded in the architect's input.
 
 **Checkpoint 1:** Present the section, list open questions, get approval.
@@ -147,7 +147,7 @@ Needed: the target PRAs and, for each, its change type relative to current state
 
 - Classify every PRA as **Retained**, **Enhanced**, **New**, **Consolidated** or **Retired**. Ask for any you cannot classify from the input.
 - Produce a table: PRA ID | PRA | Change type | Rationale | Linked driver.
-- Produce a Mermaid target-state PRA map, color-coded by change type.
+- Produce a Mermaid target-state PRA map, laid out horizontally and color-coded by change type.
 - Write a narrative linking PRA changes to the business drivers from Phase 0.
 - Confirm every current PRA is accounted for (carried, changed or retired) and every new PRA has a rationale.
 
@@ -165,13 +165,13 @@ Needed: application inventory with the PRAs each supports, plus key attributes (
 - Produce a table: App ID | Application | Supported PRAs | Owner | Platform / Hosting | Build type | Lifecycle status | TIME disposition | Data classification (source) | RPO | RTO | Champion app | Known issues. Determine each App ID as the Application IDs standard says, and state under the table where the IDs came from (Knowledge OS, AppInfo, the architect, the baseline, or assigned).
 - **Application attributes come from the same source as the App ID.** Once an application's App ID is determined, take its Owner, Platform / Hosting, Build type, Lifecycle status, TIME disposition, Data classification, RPO, RTO and Champion app from that same source:
   - **Knowledge OS:** the matching Knowledge OS fields.
-  - **AppInfo** (the row the App ID came from): Owner from `tech_mgr`; Lifecycle status from `lifecycle`; Build type from `software_type`; Platform / Hosting from `deploy_cur_src_bam` and `deploy_cur_mapped`, both shown, separated by a comma (only one if the other is blank, once if they are the same); TIME disposition from `time_disposition`; Data classification from `data_classification`; RPO from `TRTC(RPO)`; RTO from `TRTC(RTO)`; Champion app from `champion`. Copy the values as they are.
+  - **AppInfo** (the row the App ID came from): Owner from `tech_mgr`; Lifecycle status from `lifecycle`; Build type from `software_type`; Platform / Hosting from `deploy_cur_src_bam` and `deploy_cur_mapped`, both shown, separated by a comma (only one if the other is blank, once if they are the same); TIME disposition from `time_disposition`; Data classification from `data_classification`; RPO from `TRPC(RPO)`; RTO from `TRTC(RTO)`; Champion app from `champion`. Copy the values as they are.
   - **Not in Knowledge OS or AppInfo** (no official ID, so the application is probably not in the CMDB; this includes new target applications): use the attributes the architect's input already gives (for example an application inventory in the source material), and stop and ask the architect only for the ones it doesn't (NEEDS_INPUT), listing each application and the attributes still needed, before writing its row. Say in the question that the application was not found and is probably not in the CMDB. Record any the architect defers as open items. Never assume a value.
   - **Neither Knowledge OS nor AppInfo available in the session:** first ask the architect to load their AppInfo spreadsheet (or to connect Knowledge OS) and then reply, before asking for any attributes. Only if they say they can't, ask for every application's attributes.
   - Where the architect's input also gives a value that differs from the source's, use the source's value and list each difference under the table (application, attribute, the architect's value).
   - Where the source has no value for an attribute (a blank cell), use the architect's input if it gives one; otherwise ask (or record an open item if the architect chooses).
   - Say under the table which applications' attributes came from Knowledge OS, from AppInfo and from the architect. The Data classification column also shows its source in each cell.
-- Produce a Mermaid PRA-to-application mapping diagram.
+- Produce a Mermaid PRA-to-application mapping diagram, with PRAs color-coded by maturity and applications by TIME disposition.
 - Produce a Mermaid integration / context diagram if integration information is provided. If it is not, ask whether it should be included.
 - Call out observations: PRAs with no application support, PRAs served by several overlapping applications, end-of-life or high-risk systems.
 
@@ -284,7 +284,7 @@ Open items are not check failures. Complete every check that the known content a
 
 **Diagrams**
 - Every Mermaid block is syntactically valid: correct diagram keyword, unique node IDs without spaces, labels containing special characters wrapped in double quotes, balanced `subgraph` / `end`, `classDef` defined before use. C4 diagrams: `flowchart TB` after the front-matter title (never `C4Context` or `C4Container`), no `direction` line inside the scope subgraph, every element with one of the four C4 classes, and no other `classDef` or `style`. If a Mermaid renderer or CLI is available (e.g. `npx @mermaid-js/mermaid-cli`), render each diagram to confirm.
-- Diagram content matches the corresponding tables exactly, colours included: change types, TIME dispositions, node roles in integration and data-flow diagrams, and Published to ADS in the data model, each with its legend. The C4 Container diagram holds exactly the target-state applications of the Target State Application Landscape, and the System Context diagram in the Product Overview is the same as the one in the Target State Application Landscape.
+- Diagram content matches the corresponding tables exactly, colours included: maturity in the current-state PRA map and mapping, change types, TIME dispositions, node roles in integration and data-flow diagrams, and Published to ADS in the data model, each with its legend. The C4 Container diagram holds exactly the target-state applications of the Target State Application Landscape, and the System Context diagram in the Product Overview is the same as the one in the Target State Application Landscape.
 
 **Tone**
 - The text reads as an enterprise architect wrote it (see Tone).
@@ -313,28 +313,59 @@ When an existing specification is supplied as a baseline, add section **9. Chang
 
 ## Diagram conventions (Mermaid)
 
-**PRA maps:** `flowchart TB`, with one `subgraph` for the Product containing its PRAs as nodes. Derive node IDs from the PRA IDs (for example `PRA_01` for PRA-01, replacing characters Mermaid does not allow), show the PRA ID and name in each label, and show the Product and its Domain in the subgraph label.
+**PRA maps:** `flowchart TB`, with one `subgraph` for the Product (its label shows the Product and its Domain) containing its PRAs as nodes, laid out **horizontally in rows of four**, in table order. Derive node IDs from the PRA IDs (for example `PRA_01` for PRA-01, replacing characters Mermaid does not allow), and show the PRA ID and name in each label. Mermaid stacks unconnected boxes vertically inside a subgraph, so build the rows explicitly:
+
+- each row is an unlabelled subgraph (`subgraph R1[" "]`, `R2`…) with `direction LR`, its PRAs joined by invisible links (`PRA_01 ~~~ PRA_02 ~~~ PRA_03 ~~~ PRA_04`);
+- the rows are joined the same way (`R1 ~~~ R2`), and the Product subgraph has `direction TB`;
+- each row gets `style R1 fill:none,stroke:none`, and the Product subgraph `style D fill:#fafafa,stroke:#cbd5e1`;
+- with four PRAs or fewer, one row.
+
+Colours, with a one-line legend under the diagram:
+
+- **Current-state PRA map:** by the maturity in the current-state PRA table's Maturity / Pain points column: `low`, `medium`, `high`, and `unknown` where the table gives no maturity. Legend: "Red: low maturity · Amber: medium · Green: high · Grey, dashed: not known."
+- **Target-state PRA map:** by change type (Retained / Enhanced / New / Consolidated / Retired), with the classes below. Legend: "Blue: Retained · Amber: Enhanced · Green: New · Purple: Consolidated · Red, dashed: Retired."
 
 ```mermaid
 flowchart TB
   subgraph D["Claims Management (Product) · Domain: Policy & Claims Operations"]
-    PRA_01["PRA-01 First Notice of Loss"]
-    PRA_02["PRA-02 Fraud Screening"]
-    PRA_03["PRA-03 Claims Settlement"]
+    direction TB
+    subgraph R1[" "]
+      direction LR
+      PRA_01["PRA-01 First Notice of Loss"] ~~~ PRA_02["PRA-02 Coverage Verification"] ~~~ PRA_03["PRA-03 Claim Triage & Assignment"] ~~~ PRA_04["PRA-04 Fraud Screening"]
+    end
+    subgraph R2[" "]
+      direction LR
+      PRA_05["PRA-05 Reserve Management"] ~~~ PRA_06["PRA-06 Claims Settlement"]
+    end
+    R1 ~~~ R2
   end
+  classDef low fill:#f7e1e1,stroke:#b03a3a
+  classDef medium fill:#fff4d6,stroke:#c99a1a
+  classDef high fill:#e3f4e1,stroke:#3c8a36
+  classDef unknown fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3
+  class PRA_01,PRA_04 low
+  class PRA_02,PRA_03,PRA_05 medium
+  class PRA_06 high
+  style R1 fill:none,stroke:none
+  style R2 fill:none,stroke:none
+  style D fill:#fafafa,stroke:#cbd5e1
+```
+
+Target-state classes (same layout):
+
+```mermaid
+flowchart TB
   classDef retained fill:#e8eef7,stroke:#4a6fa5
   classDef enhanced fill:#fff4d6,stroke:#c99a1a
   classDef new fill:#e3f4e1,stroke:#3c8a36
   classDef consolidated fill:#efe6f7,stroke:#7a4fa8
   classDef retired fill:#f7e1e1,stroke:#b03a3a,stroke-dasharray:4 3
-  class PRA_01 retained
-  class PRA_02 enhanced
-  class PRA_03 new
 ```
 
-In target-state PRA maps, apply the change-type classes (Retained / Enhanced / New / Consolidated / Retired) and include a legend node or legend line in the narrative.
+**PRA-to-application mapping:** `flowchart LR`, with PRAs on the left and applications on the right, linked by edges.
 
-**PRA-to-application mapping:** `flowchart LR`, with PRAs on the left and applications on the right, linked by edges. In target state, color applications by disposition (Tolerate / Invest / Migrate / Eliminate) and show migration paths with dashed edges (`-.->`) from retiring to receiving applications.
+- **Current state:** colour the PRAs by maturity (the current-state PRA map's classes) and the applications by TIME disposition (`tolerate`, `invest`, `migrate`, `eliminate`, as in the Product Overview diagram; `unknown` where Knowledge OS, AppInfo or the architect gives none yet). Legend: "PRAs: red low, amber medium, green high maturity · Applications: grey Tolerate, green Invest, amber Migrate, red dashed Eliminate."
+- **Target state:** colour applications by disposition (Tolerate / Invest / Migrate / Eliminate, and `newapp` for a new application) and show migration paths with dashed edges (`-.->`) from retiring to receiving applications.
 
 **Integration diagrams:** `flowchart LR`, with edges labelled by integration type or data exchanged (e.g. `A -- "REST: Orders" --> B`). Colour every node by what it is, and add a one-line legend under the diagram:
 

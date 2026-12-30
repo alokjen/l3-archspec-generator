@@ -33,6 +33,7 @@ for (const rel of [
   "js/doc-extract.js",
   "js/appinfo.js",
   "js/intake-tables.js",
+  "js/rich-text.js",
   "js/sources.js",
   "js/workspace.js",
   "samples/workspace/sample-workspace.js",

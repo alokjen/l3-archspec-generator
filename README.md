@@ -68,6 +68,10 @@ Both add **9. Changes Since Previous Version** when updating an existing specifi
 - **AI Strategy** (both): a table of AI use cases with Use case, Host application, AI platform, GALA ID, Human
   oversight, Data used and Status, from the architect only (there is no enterprise AI standard or MCP tool yet).
 - **Published to ADS** (both): the data strategy's key entities table has a YES / NO column.
+- **PRA and capability maps** (both) lay their boxes out horizontally, in rows of four. In a Product, the
+  current-state PRA map is coloured by maturity, the target-state map by change type, and the current-state
+  PRA-to-application mapping colours PRAs by maturity and applications by TIME disposition; each diagram has a
+  one-line legend. A Domain's map colours its Domain capabilities by change type.
 
 ## How it works
 
@@ -166,7 +170,7 @@ It opens the page in a VS Code tab and sends model requests to Claude through Gi
 Model API) or Claude Code (its `claude` command, with its own sign-in). By default it uses Copilot when it offers a
 Claude model, otherwise Claude Code; the page works the same either way. The libraries are bundled, so nothing loads
 from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.4, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.5, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **Architecture Spec Generator: Open**. The extension runs on its own: the page and both skills are bundled
 inside the VSIX, so it doesn't need this project folder to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -231,7 +235,7 @@ application IDs:
   columns `distributed_id`, `mainframe_id`, `Dist (MF) ID` and `application_name`.
 - The application attributes are read too when the columns are there: `tech_mgr` (Owner), `lifecycle`,
   `software_type` (Build type), `deploy_cur_src_bam` and `deploy_cur_mapped` (Platform / Hosting, joined with a
-  comma), `time_disposition`, `data_classification`, `TRTC(RPO)`, `TRTC(RTO)` and `champion`. The panel lists the
+  comma), `time_disposition`, `data_classification`, `TRPC(RPO)` (an older export's `TRTC(RPO)` is read too), `TRTC(RTO)` and `champion`. The panel lists the
   ones it found under **Columns used**. They're used only for a row with an official App ID; a blank cell is asked about. Other columns
   aren't used.
 - It's read on your machine with the JSZip library the page already uses (no spreadsheet library is added) and kept
@@ -344,6 +348,14 @@ A workspace is a folder a team shares (for example on SharePoint): one folder pe
 - **Attachments while reviewing:** **Attach files** under Requested changes or Your answers adds a document or a
   picture to Source material (under "Added by the architect") and, in a workspace, saves it to the folder's
   `input/`. See "Attaching files while reviewing" below.
+
+## Writing your answers
+
+**Your answers** and **Requested changes** work like a small Word document: **1.** numbering and **•** bullets,
+indent and outdent, bold and italic, from the toolbar or the keyboard. Type `1. ` or `- ` at the start of a line
+to start a list, Enter for the next item, Tab to indent it under the one above, Shift+Tab to go back a level. A
+list copied from Word or a web page keeps its structure when pasted; anything else is pasted as plain text. Your
+reply is sent to Claude as Markdown, so it sees exactly which points sit under which.
 
 ## Attaching files while reviewing
 

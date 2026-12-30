@@ -18,7 +18,7 @@ The repo is still named `l3-archspec-generator` (the earlier "L3 domain specific
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.13.4, extension id still `l3-archspec-generator`, settings still
+3. **VS Code extension** (`vscode-extension/`, 0.13.5, extension id still `l3-archspec-generator`, settings still
    `l3spec.*`): for networks where claude.ai is blocked. Model requests go to Claude through **GitHub Copilot**
    (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
    when it offers a Claude model, else Claude Code). Both backends must give the same experience.
@@ -71,7 +71,7 @@ can uninstall it from VS Code.
   ID, ask the architect. `distributed_id` only helps find the row.
 - **Application attributes** (Product): Owner (`tech_mgr`), Lifecycle status (`lifecycle`), Build type
   (`software_type`), Platform / Hosting (`deploy_cur_src_bam`, `deploy_cur_mapped`, comma-joined), TIME
-  (`time_disposition`), Data classification (`data_classification`), RPO (`TRTC(RPO)`), RTO (`TRTC(RTO)`) and
+  (`time_disposition`), Data classification (`data_classification`), RPO (`TRPC(RPO)`), RTO (`TRTC(RTO)`) and
   Champion app (`champion`) come from the App ID's source. The source wins and differences are listed; a blank uses
   the architect's input, else ask. Not in Knowledge OS or AppInfo = probably not in the CMDB: use what the
   architect's material gives, ask for the rest. Neither source loaded: Phase 3 asks to load AppInfo first. Source
@@ -102,7 +102,11 @@ can uninstall it from VS Code.
   at Domain level). The skills mark the C4 rules with `<!-- C4 -->` … `<!-- /C4 -->`. Integration, data-flow and
   data-model diagrams are colour-coded (TIME dispositions, new applications, shared platforms, neighbouring
   Products, external parties, ADS data products, systems of record) and each has a one-line legend; Validation
-  checks the colours.
+  checks the colours. PRA and capability maps lay boxes out horizontally in rows of four (Mermaid stacks
+  unconnected boxes vertically in a subgraph, so rows are unlabelled `direction LR` subgraphs joined by `~~~`;
+  owner's request). A Product's current-state PRA map is coloured by maturity, and its current-state
+  PRA-to-application mapping colours PRAs by maturity and applications by TIME (owner's choice; the current
+  integration diagram keeps its role colours).
 - **Open items** (skill core rule 5): in Phases 0–7 (Product) or 0–8 (Domain) the architect may continue without
   every answer; each gap becomes `[OPEN-nn: what is needed — owner: …]` where it belongs, numbered across the spec,
   never reused, never filled by assumption. `[TBC]` is retired. References elsewhere carry the item's description
@@ -127,7 +131,10 @@ can uninstall it from VS Code.
   `js/sources.js` (Build source material), `js/appinfo.js`, `js/doc-extract.js` (pptx/pdf/diagrams),
   `js/workspace.js` (shared workspaces, through `window.SPEC_APP` hooks in `app.js`; folder and SharePoint access
   come from the extension as `window.L3_HOST_WS`), `js/intake-tables.js` (`window.SPEC_INTAKE`: drops the
-  templates' examples and blank rows, and the readiness check).
+  templates' examples and blank rows, and the readiness check), `js/rich-text.js` (`window.SPEC_RICH`: the reply
+  box's Word-like editor; `#replyText` is a contenteditable whose `.value` reads and writes Markdown, so the rest
+  of the page treats it like the textarea it replaced). A new page script must also be added to the extension's
+  `build.js` list.
 - **Skills:** built from parts. `skill/shared/` (both types), `skill/product/` and `skill/domain/` (each type's own;
   `SKILL.src.md` lists the parts with `@include`), `skill/vars.json` (`{{NAME}}` wording that differs inside shared
   parts). If a phase or section changes, change the type's `phases` in `js/types.js` too; the page tests check they
@@ -237,8 +244,9 @@ python3 tests/page/workspace-e2e.py      # workspaces: sample, zips, loading, sa
 python3 tests/page/open-items-nav-e2e.py # phase links, Open items panel by phase, Finish open items (38)
 python3 tests/page/attach-c4-e2e.py      # attachments and pictures in the reply box, their size limits, C4 diagrams (49)
 python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (25)
-python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (37)
+python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (38)
 python3 tests/page/simple-form-e2e.py    # the simpler form, both types: one upload box, short hints, More options (46)
+python3 tests/page/rich-reply-e2e.py     # the reply box's Word-like editor: lists, indent, paste from Word, Markdown sent (22)
 ```
 
 All need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model

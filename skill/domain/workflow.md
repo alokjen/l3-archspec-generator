@@ -42,7 +42,7 @@ Needed: the Domain's Products, each Product's PRAs (summarised), and the Domain'
 
 - Products table: Product ID | Product | Purpose | Product owner | Key PRAs (summary) | Status (current, new, retiring) | Product specification (if any).
 - Domain capabilities table: DCAP ID | Capability | Description | Products that use it | Change type (Retained, Enhanced, New, Consolidated, Retired) | Rationale | Linked driver.
-- Produce a Mermaid map of the Domain: one subgraph per Product with its PRAs, and the Domain capabilities in their own subgraph, coloured by change type.
+- Produce a Mermaid map of the Domain: one subgraph per Product with its PRAs, and the Domain capabilities in their own subgraph, coloured by change type, with the boxes laid out horizontally (see Diagram conventions).
 - Write a short narrative: overlaps between Products, gaps, and the PRAs that would be better as Domain capabilities, only as the architect describes them. Propose changes only as proposals.
 
 **Checkpoint 3.**

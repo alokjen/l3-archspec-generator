@@ -24,7 +24,7 @@ Needed: the PRAs (Product Areas) within the Product, their descriptions, owners,
 - Give every PRA a PRA ID (see Enterprise architecture standards).
 - List only the PRAs the architect supplied. If the input describes capabilities at a finer grain than a PRA (sub-capabilities, functions or processes), propose how they roll up into PRAs and ask for confirmation. Never add levels below PRA.
 - Produce a table: PRA ID | PRA | Description | Owner | Maturity / Pain points.
-- Produce a Mermaid PRA map (see Diagram conventions).
+- Produce a Mermaid PRA map, laid out horizontally and color-coded by maturity (see Diagram conventions).
 - Write a short narrative on the current-state PRA landscape: strengths, gaps, duplication, pain points, all grounded in the architect's input.
 
 **Checkpoint 1:** Present the section, list open questions, get approval.
@@ -35,7 +35,7 @@ Needed: the target PRAs and, for each, its change type relative to current state
 
 - Classify every PRA as **Retained**, **Enhanced**, **New**, **Consolidated** or **Retired**. Ask for any you cannot classify from the input.
 - Produce a table: PRA ID | PRA | Change type | Rationale | Linked driver.
-- Produce a Mermaid target-state PRA map, color-coded by change type.
+- Produce a Mermaid target-state PRA map, laid out horizontally and color-coded by change type.
 - Write a narrative linking PRA changes to the business drivers from Phase 0.
 - Confirm every current PRA is accounted for (carried, changed or retired) and every new PRA has a rationale.
 
@@ -53,13 +53,13 @@ Needed: application inventory with the PRAs each supports, plus key attributes (
 - Produce a table: App ID | Application | Supported PRAs | Owner | Platform / Hosting | Build type | Lifecycle status | TIME disposition | Data classification (source) | RPO | RTO | Champion app | Known issues. Determine each App ID as the Application IDs standard says, and state under the table where the IDs came from (Knowledge OS, AppInfo, the architect, the baseline, or assigned).
 - **Application attributes come from the same source as the App ID.** Once an application's App ID is determined, take its Owner, Platform / Hosting, Build type, Lifecycle status, TIME disposition, Data classification, RPO, RTO and Champion app from that same source:
   - **Knowledge OS:** the matching Knowledge OS fields.
-  - **AppInfo** (the row the App ID came from): Owner from `tech_mgr`; Lifecycle status from `lifecycle`; Build type from `software_type`; Platform / Hosting from `deploy_cur_src_bam` and `deploy_cur_mapped`, both shown, separated by a comma (only one if the other is blank, once if they are the same); TIME disposition from `time_disposition`; Data classification from `data_classification`; RPO from `TRTC(RPO)`; RTO from `TRTC(RTO)`; Champion app from `champion`. Copy the values as they are.
+  - **AppInfo** (the row the App ID came from): Owner from `tech_mgr`; Lifecycle status from `lifecycle`; Build type from `software_type`; Platform / Hosting from `deploy_cur_src_bam` and `deploy_cur_mapped`, both shown, separated by a comma (only one if the other is blank, once if they are the same); TIME disposition from `time_disposition`; Data classification from `data_classification`; RPO from `TRPC(RPO)`; RTO from `TRTC(RTO)`; Champion app from `champion`. Copy the values as they are.
   - **Not in Knowledge OS or AppInfo** (no official ID, so the application is probably not in the CMDB; this includes new target applications): use the attributes the architect's input already gives (for example an application inventory in the source material), and stop and ask the architect only for the ones it doesn't (NEEDS_INPUT), listing each application and the attributes still needed, before writing its row. Say in the question that the application was not found and is probably not in the CMDB. Record any the architect defers as open items. Never assume a value.
   - **Neither Knowledge OS nor AppInfo available in the session:** first ask the architect to load their AppInfo spreadsheet (or to connect Knowledge OS) and then reply, before asking for any attributes. Only if they say they can't, ask for every application's attributes.
   - Where the architect's input also gives a value that differs from the source's, use the source's value and list each difference under the table (application, attribute, the architect's value).
   - Where the source has no value for an attribute (a blank cell), use the architect's input if it gives one; otherwise ask (or record an open item if the architect chooses).
   - Say under the table which applications' attributes came from Knowledge OS, from AppInfo and from the architect. The Data classification column also shows its source in each cell.
-- Produce a Mermaid PRA-to-application mapping diagram.
+- Produce a Mermaid PRA-to-application mapping diagram, with PRAs color-coded by maturity and applications by TIME disposition.
 - Produce a Mermaid integration / context diagram if integration information is provided. If it is not, ask whether it should be included.
 - Call out observations: PRAs with no application support, PRAs served by several overlapping applications, end-of-life or high-risk systems.
 
@@ -172,7 +172,7 @@ Run every check below and report the results to the architect as a short validat
 
 **Diagrams**
 - Every Mermaid block is syntactically valid: correct diagram keyword, unique node IDs without spaces, labels containing special characters wrapped in double quotes, balanced `subgraph` / `end`, `classDef` defined before use. C4 diagrams: `flowchart TB` after the front-matter title (never `C4Context` or `C4Container`), no `direction` line inside the scope subgraph, every element with one of the four C4 classes, and no other `classDef` or `style`. If a Mermaid renderer or CLI is available (e.g. `npx @mermaid-js/mermaid-cli`), render each diagram to confirm.
-- Diagram content matches the corresponding tables exactly, colours included: change types, TIME dispositions, node roles in integration and data-flow diagrams, and Published to ADS in the data model, each with its legend. The C4 Container diagram holds exactly the target-state applications of the Target State Application Landscape, and the System Context diagram in the Product Overview is the same as the one in the Target State Application Landscape.
+- Diagram content matches the corresponding tables exactly, colours included: maturity in the current-state PRA map and mapping, change types, TIME dispositions, node roles in integration and data-flow diagrams, and Published to ADS in the data model, each with its legend. The C4 Container diagram holds exactly the target-state applications of the Target State Application Landscape, and the System Context diagram in the Product Overview is the same as the one in the Target State Application Landscape.
 
 **Tone**
 - The text reads as an enterprise architect wrote it (see Tone).
