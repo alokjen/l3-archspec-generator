@@ -26,7 +26,7 @@ def route(r):
 
 skill = open(os.path.join(ROOT, "skill/dist/product-architecture-spec/SKILL.md")).read()
 ok("| TIME disposition | Data classification (source) | RPO | RTO | Champion app | Known issues." in skill, "skill: the inventory table has TIME disposition, RPO, RTO and Champion app")
-ok(all(c in skill for c in ["`tech_mgr`", "`lifecycle`", "`software_type`", "`deploy_cur_src_bam` and `deploy_cur_mapped`", "`time_disposition`", "`data_classification`", "`TRTC(RPO)`", "`TRTC(RTO)`", "`champion`"]), "skill: every AppInfo column is named for its attribute")
+ok(all(c in skill for c in ["`tech_mgr`", "`lifecycle`", "`software_type`", "`deploy_cur_src_bam` and `deploy_cur_mapped`", "`time_disposition`", "`data_classification`", "`TRPC(RPO)`", "`TRTC(RTO)`", "`champion`"]), "skill: every AppInfo column is named for its attribute")
 ok("Application attributes come from the same source as the App ID" in skill and "use the source's value and list each difference" in skill and "use the architect's input if it gives one; otherwise ask" in skill, "skill: same source as the App ID; source wins, differences listed; blanks use the architect's input, else ask")
 ok("probably not in the CMDB" in skill and "stop and ask the architect only for the ones it doesn't" in skill and "use the attributes the architect's input already gives" in skill and "this includes new target applications" in skill, "skill: an application not in Knowledge OS or AppInfo (new target ones too) pauses and asks for its attributes")
 ok("first ask the architect to load their AppInfo spreadsheet" in skill and "Only if they say they can't, ask for every application's attributes" in skill, "skill: with neither source, Phase 3 asks to load AppInfo first")
@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     ok(pg.is_hidden("#appinfoInfo .appinfo-cols") and "74" in pg.inner_text("#appinfoInfo .appinfo-top"), "AppInfo panel: one line, with the columns behind 'Columns used'")
     pg.click("#appinfoInfo .more-btn")
     panel = pg.inner_text("#appinfoInfo")
-    ok("tech_mgr, lifecycle, software_type, deploy_cur_src_bam, deploy_cur_mapped, time_disposition, data_classification, TRTC(RPO), TRTC(RTO), champion" in panel, "AppInfo panel: lists the attribute columns read")
+    ok("tech_mgr, lifecycle, software_type, deploy_cur_src_bam, deploy_cur_mapped, time_disposition, data_classification, TRPC(RPO), TRTC(RTO), champion" in panel, "AppInfo panel: lists the attribute columns read")
 
     look = lambda q: pg.evaluate("(q) => window.L3_APPINFO.lookup(q)", q)
     m = look("Guidewire ClaimCenter v8")["matches"][0]
@@ -83,13 +83,18 @@ with sync_playwright() as pw:
     ok(dm["app_id"] is None and "attributes" not in dm, "lookup: no official ID, so AppInfo isn't the source: no attributes")
     # A .csv export with the attribute columns first (column 0) is read the same way.
     csvp = os.path.join(ROOT, "tests/page/.appinfo-attrs.csv")
-    open(csvp, "w").write("tech_mgr,TRTC(RPO),distributed_id,mainframe_id,Dist (MF) ID,application_name,champion\nAda Lane,2 hours,D-1,CSV1,,CSV Test App,Yes\n")
+    open(csvp, "w").write("tech_mgr,TRPC(RPO),distributed_id,mainframe_id,Dist (MF) ID,application_name,champion\nAda Lane,2 hours,D-1,CSV1,,CSV Test App,Yes\n")
     pg.set_input_files("#appinfoInput", csvp); pg.wait_for_timeout(800); os.remove(csvp)
     ca = (look("CSV Test App")["matches"][0].get("attributes") or {})
+    # An AppInfo with the column name this page used before (TRTC(RPO)) is still read.
+    open(csvp, "w").write("tech_mgr,TRTC(RPO),distributed_id,mainframe_id,Dist (MF) ID,application_name\nBo Old,3 hours,D-2,OLD1,,Old Header App\n")
+    pg.set_input_files("#appinfoInput", csvp); pg.wait_for_timeout(800)
+    oa = (look("Old Header App")["matches"][0].get("attributes") or {}); os.remove(csvp)
+    ok(oa.get("rpo") == "3 hours", "the older column name TRTC(RPO) is still read as RPO")
     ok(ca.get("owner") == "Ada Lane" and ca.get("rpo") == "2 hours" and ca.get("champion_app") == "Yes" and ca.get("build_type") is None, "a .csv AppInfo gives the attributes too, including from its first column; a missing column is null")
     pg.set_input_files("#appinfoInput", APPINFO); pg.wait_for_timeout(800)
     tool = pg.evaluate("window.L3_APPINFO.tool().description")
-    ok("tech_mgr" in tool and "TRTC(RPO)" in tool and "null means blank" in tool, "the lookup tool tells the model about the attributes")
+    ok("tech_mgr" in tool and "RPO from TRPC(RPO)" in tool and "null means blank" in tool, "the lookup tool tells the model about the attributes")
 
     # The phases are told to take the attributes from the App ID's row.
     pg.locator("textarea[name=sources]").fill("")

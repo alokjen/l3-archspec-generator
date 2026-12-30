@@ -1,27 +1,58 @@
 ## Diagram conventions (Mermaid)
 
-**PRA maps:** `flowchart TB`, with one `subgraph` for the Product containing its PRAs as nodes. Derive node IDs from the PRA IDs (for example `PRA_01` for PRA-01, replacing characters Mermaid does not allow), show the PRA ID and name in each label, and show the Product and its Domain in the subgraph label.
+**PRA maps:** `flowchart TB`, with one `subgraph` for the Product (its label shows the Product and its Domain) containing its PRAs as nodes, laid out **horizontally in rows of four**, in table order. Derive node IDs from the PRA IDs (for example `PRA_01` for PRA-01, replacing characters Mermaid does not allow), and show the PRA ID and name in each label. Mermaid stacks unconnected boxes vertically inside a subgraph, so build the rows explicitly:
+
+- each row is an unlabelled subgraph (`subgraph R1[" "]`, `R2`…) with `direction LR`, its PRAs joined by invisible links (`PRA_01 ~~~ PRA_02 ~~~ PRA_03 ~~~ PRA_04`);
+- the rows are joined the same way (`R1 ~~~ R2`), and the Product subgraph has `direction TB`;
+- each row gets `style R1 fill:none,stroke:none`, and the Product subgraph `style D fill:#fafafa,stroke:#cbd5e1`;
+- with four PRAs or fewer, one row.
+
+Colours, with a one-line legend under the diagram:
+
+- **Current-state PRA map:** by the maturity in the current-state PRA table's Maturity / Pain points column: `low`, `medium`, `high`, and `unknown` where the table gives no maturity. Legend: "Red: low maturity · Amber: medium · Green: high · Grey, dashed: not known."
+- **Target-state PRA map:** by change type (Retained / Enhanced / New / Consolidated / Retired), with the classes below. Legend: "Blue: Retained · Amber: Enhanced · Green: New · Purple: Consolidated · Red, dashed: Retired."
 
 ```mermaid
 flowchart TB
   subgraph D["Claims Management (Product) · Domain: Policy & Claims Operations"]
-    PRA_01["PRA-01 First Notice of Loss"]
-    PRA_02["PRA-02 Fraud Screening"]
-    PRA_03["PRA-03 Claims Settlement"]
+    direction TB
+    subgraph R1[" "]
+      direction LR
+      PRA_01["PRA-01 First Notice of Loss"] ~~~ PRA_02["PRA-02 Coverage Verification"] ~~~ PRA_03["PRA-03 Claim Triage & Assignment"] ~~~ PRA_04["PRA-04 Fraud Screening"]
+    end
+    subgraph R2[" "]
+      direction LR
+      PRA_05["PRA-05 Reserve Management"] ~~~ PRA_06["PRA-06 Claims Settlement"]
+    end
+    R1 ~~~ R2
   end
+  classDef low fill:#f7e1e1,stroke:#b03a3a
+  classDef medium fill:#fff4d6,stroke:#c99a1a
+  classDef high fill:#e3f4e1,stroke:#3c8a36
+  classDef unknown fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3
+  class PRA_01,PRA_04 low
+  class PRA_02,PRA_03,PRA_05 medium
+  class PRA_06 high
+  style R1 fill:none,stroke:none
+  style R2 fill:none,stroke:none
+  style D fill:#fafafa,stroke:#cbd5e1
+```
+
+Target-state classes (same layout):
+
+```mermaid
+flowchart TB
   classDef retained fill:#e8eef7,stroke:#4a6fa5
   classDef enhanced fill:#fff4d6,stroke:#c99a1a
   classDef new fill:#e3f4e1,stroke:#3c8a36
   classDef consolidated fill:#efe6f7,stroke:#7a4fa8
   classDef retired fill:#f7e1e1,stroke:#b03a3a,stroke-dasharray:4 3
-  class PRA_01 retained
-  class PRA_02 enhanced
-  class PRA_03 new
 ```
 
-In target-state PRA maps, apply the change-type classes (Retained / Enhanced / New / Consolidated / Retired) and include a legend node or legend line in the narrative.
+**PRA-to-application mapping:** `flowchart LR`, with PRAs on the left and applications on the right, linked by edges.
 
-**PRA-to-application mapping:** `flowchart LR`, with PRAs on the left and applications on the right, linked by edges. In target state, color applications by disposition (Tolerate / Invest / Migrate / Eliminate) and show migration paths with dashed edges (`-.->`) from retiring to receiving applications.
+- **Current state:** colour the PRAs by maturity (the current-state PRA map's classes) and the applications by TIME disposition (`tolerate`, `invest`, `migrate`, `eliminate`, as in the Product Overview diagram; `unknown` where Knowledge OS, AppInfo or the architect gives none yet). Legend: "PRAs: red low, amber medium, green high maturity · Applications: grey Tolerate, green Invest, amber Migrate, red dashed Eliminate."
+- **Target state:** colour applications by disposition (Tolerate / Invest / Migrate / Eliminate, and `newapp` for a new application) and show migration paths with dashed edges (`-.->`) from retiring to receiving applications.
 
 **Integration diagrams:** `flowchart LR`, with edges labelled by integration type or data exchanged (e.g. `A -- "REST: Orders" --> B`). Colour every node by what it is, and add a one-line legend under the diagram:
 

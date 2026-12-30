@@ -302,8 +302,19 @@
       </div>
 
       <div id="replyBox" class="reply" hidden>
-        <label id="replyLabel" for="replyText">Your answers</label>
-        <textarea id="replyText" rows="6"></textarea>
+        <label id="replyLabel">Your answers</label>
+        <div class="rich-editor">
+          <div class="rich-tools" id="replyTools" role="toolbar" aria-label="Formatting">
+            <button type="button" data-cmd="insertOrderedList" title="Numbering (or type 1. at the start of a line)">1.</button>
+            <button type="button" data-cmd="insertUnorderedList" title="Bullets (or type - at the start of a line)">&bull;</button>
+            <button type="button" data-cmd="outdent" title="Decrease indent (Shift+Tab)">&#8676;</button>
+            <button type="button" data-cmd="indent" title="Increase indent (Tab)">&#8677;</button>
+            <button type="button" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+            <button type="button" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+            <span class="hint">Numbering and bullets work like in Word: type "1. " or "- ", Tab to indent, Shift+Tab to go back.</span>
+          </div>
+          <div id="replyText" class="rich-text" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="replyLabel"></div>
+        </div>
         <div class="reply-attach">
           <input id="replyFiles" type="file" multiple hidden accept=".pptx,.ppsx,.potx,.ppt,.pdf,.docx,.doc,.html,.htm,.mht,.mhtml,.md,.markdown,.txt,.xlsx,.xlsm,.csv,.png,.jpg,.jpeg">
           <button id="replyAttachBtn" class="btn btn-small" type="button">Attach files</button>
@@ -377,6 +388,7 @@
 <script src="js/doc-extract.js"></script>
 <script src="js/appinfo.js"></script>
 <script src="js/intake-tables.js"></script>
+<script src="js/rich-text.js"></script>
 <script src="js/sources.js"></script>
 <script src="js/app.js"></script>
 <script src="samples/workspace/sample-workspace.js"></script>

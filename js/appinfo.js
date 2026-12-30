@@ -27,12 +27,13 @@
     ["tech_mgr", "tech_mgr"], ["lifecycle", "lifecycle"], ["software_type", "software_type"],
     ["deploy_cur_src_bam", "deploy_cur_src_bam"], ["deploy_cur_mapped", "deploy_cur_mapped"],
     ["time_disposition", "time_disposition"], ["data_classification", "data_classification"],
-    ["trtc_rpo", "TRTC(RPO)"], ["trtc_rto", "TRTC(RTO)"], ["champion", "champion"],
+    ["trtc_rpo", "TRPC(RPO)"], ["trtc_rto", "TRTC(RTO)"], ["champion", "champion"],
   ];
   const ALL = COLUMNS.concat(ATTR_COLUMNS);
   const key = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   const COL_KEYS = { distributedid: "distributed_id", mainframeid: "mainframe_id", distmfid: "dist_mf_id", applicationname: "application_name" };
   ATTR_COLUMNS.forEach(([f, label]) => { COL_KEYS[key(label)] = f; });
+  COL_KEYS[key("TRTC(RPO)")] = "trtc_rpo";   // the column name this page used before; still read
   const MAX_RESULTS = 10;
 
   let data = null;   // { name, sheet, otherSheets, rows: [{distributed_id, mainframe_id, dist_mf_id, application_name}], extraColumns }
@@ -220,7 +221,7 @@
     return {
       name: "appinfo_lookup",
       label: "AppInfo lookup",
-      description: "Look up an application in the architect's AppInfo spreadsheet to find its official application ID and its attributes. Searches distributed_id, mainframe_id and Dist (MF) ID (exact) and application_name (by name). Returns matching rows with app_id already chosen by the organisation's rule (mainframe_id or Dist (MF) ID; Dist (MF) ID when they differ; none means the application has no official ID). When a row has an app_id, it also returns the application's attributes from that row (owner from tech_mgr, lifecycle status, build type from software_type, platform / hosting from deploy_cur_src_bam and deploy_cur_mapped, TIME disposition, data classification, RPO and RTO from TRTC(RPO) and TRTC(RTO), champion app); null means blank in AppInfo. Call it once per application, by name or by any ID you have.",
+      description: "Look up an application in the architect's AppInfo spreadsheet to find its official application ID and its attributes. Searches distributed_id, mainframe_id and Dist (MF) ID (exact) and application_name (by name). Returns matching rows with app_id already chosen by the organisation's rule (mainframe_id or Dist (MF) ID; Dist (MF) ID when they differ; none means the application has no official ID). When a row has an app_id, it also returns the application's attributes from that row (owner from tech_mgr, lifecycle status, build type from software_type, platform / hosting from deploy_cur_src_bam and deploy_cur_mapped, TIME disposition, data classification, RPO from TRPC(RPO), RTO from TRTC(RTO), champion app); null means blank in AppInfo. Call it once per application, by name or by any ID you have.",
       inputSchema: { type: "object", properties: { query: { type: "string", description: "Application name, distributed_id, mainframe_id or Dist (MF) ID" } }, required: ["query"] },
       execute: async (input) => { const r = lookup(input && input.query); if (onUse) onUse(input && input.query, r); return r; },
     };

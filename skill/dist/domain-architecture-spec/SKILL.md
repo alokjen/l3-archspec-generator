@@ -160,7 +160,7 @@ Needed: the Domain's Products, each Product's PRAs (summarised), and the Domain'
 
 - Products table: Product ID | Product | Purpose | Product owner | Key PRAs (summary) | Status (current, new, retiring) | Product specification (if any).
 - Domain capabilities table: DCAP ID | Capability | Description | Products that use it | Change type (Retained, Enhanced, New, Consolidated, Retired) | Rationale | Linked driver.
-- Produce a Mermaid map of the Domain: one subgraph per Product with its PRAs, and the Domain capabilities in their own subgraph, coloured by change type.
+- Produce a Mermaid map of the Domain: one subgraph per Product with its PRAs, and the Domain capabilities in their own subgraph, coloured by change type, with the boxes laid out horizontally (see Diagram conventions).
 - Write a short narrative: overlaps between Products, gaps, and the PRAs that would be better as Domain capabilities, only as the architect describes them. Propose changes only as proposals.
 
 **Checkpoint 3.**
@@ -275,15 +275,32 @@ When an existing specification is supplied as a baseline, add section **9. Chang
 
 ## Diagram conventions (Mermaid)
 
-**Domain map (Phase 3):** `flowchart TB`, one `subgraph` per Product (label: product ID and name) containing its PRAs as nodes ("PRA-03 Name"), and one subgraph "Domain capabilities" with the DCAPs. Node IDs such as `PRD_02_PRA_03` and `DCAP_01`. Colour Domain capabilities by change type:
+**Domain map (Phase 3):** `flowchart TB`, one `subgraph` per Product (label: product ID and name) containing its PRAs as nodes ("PRA-03 Name"), and one subgraph "Domain capabilities" with the DCAPs. Node IDs such as `PRD_02_PRA_03` and `DCAP_01`. Lay the boxes out **horizontally**: Mermaid stacks unconnected boxes vertically inside a subgraph, so
+
+- each subgraph has `direction LR` and its boxes are joined by invisible links (`PRD_01_PRA_01 ~~~ PRD_01_PRA_02 ~~~ PRD_01_PRA_03`), in table order;
+- with more than four boxes, split them into rows of four: unlabelled row subgraphs (`subgraph PRD_03_R1[" "]`, `direction LR`, `style PRD_03_R1 fill:none,stroke:none`) joined by `PRD_03_R1 ~~~ PRD_03_R2`, inside the Product subgraph with `direction TB`;
+- the Product subgraphs and "Domain capabilities" are stacked with invisible links (`PRD_01 ~~~ PRD_02 ~~~ DCAPS`).
+
+Colour Domain capabilities by change type, with a one-line legend under the diagram:
 
 ```mermaid
 flowchart TB
+  subgraph PRD_01["PRD-01 Policy Administration"]
+    direction LR
+    PRD_01_PRA_01["PRA-01 Quote to Bind"] ~~~ PRD_01_PRA_02["PRA-02 Endorsements"] ~~~ PRD_01_PRA_03["PRA-03 Renewals"]
+  end
+  subgraph DCAPS["Domain capabilities"]
+    direction LR
+    DCAP_01["DCAP-01 Customer Correspondence"] ~~~ DCAP_02["DCAP-02 Document Management"]
+  end
+  PRD_01 ~~~ DCAPS
   classDef retained fill:#e8eef7,stroke:#4a6fa5
   classDef enhanced fill:#fff4d6,stroke:#c99a1a
   classDef new fill:#e3f4e1,stroke:#3c8a36
   classDef consolidated fill:#efe6f7,stroke:#7a4fa8
   classDef retired fill:#f7e1e1,stroke:#b03a3a,stroke-dasharray:4 3
+  class DCAP_01 consolidated
+  class DCAP_02 enhanced
 ```
 
 **Platforms (Phase 4):** `flowchart LR`, platforms on the left and Products on the right, each platform coloured by its TIME disposition with these classes (New for a new platform), and a legend line in the text:

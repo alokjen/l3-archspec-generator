@@ -5,7 +5,7 @@ import openpyxl, random, sys
 random.seed(7)
 wb = openpyxl.Workbook()
 ws = wb.active; ws.title = "AppInfo"
-ATTRS = ["tech_mgr", "lifecycle", "software_type", "deploy_cur_src_bam", "deploy_cur_mapped", "time_disposition", "data_classification", "TRTC(RPO)", "TRTC(RTO)", "champion"]
+ATTRS = ["tech_mgr", "lifecycle", "software_type", "deploy_cur_src_bam", "deploy_cur_mapped", "time_disposition", "data_classification", "TRPC(RPO)", "TRTC(RTO)", "champion"]
 ws.append(["distributed_id", "mainframe_id", "Dist (MF) ID", "application_name", "owning_org", "status"] + ATTRS)
 # The Claims Management applications' attributes, the same as the sample's input except where noted.
 attrs = {
