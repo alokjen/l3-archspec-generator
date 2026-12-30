@@ -18,7 +18,7 @@ The repo is still named `l3-archspec-generator` (the earlier "L3 domain specific
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.13.5, extension id still `l3-archspec-generator`, settings still
+3. **VS Code extension** (`vscode-extension/`, 0.13.6, extension id still `l3-archspec-generator`, settings still
    `l3spec.*`): for networks where claude.ai is blocked. Model requests go to Claude through **GitHub Copilot**
    (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
    when it offers a Claude model, else Claude Code). Both backends must give the same experience.
@@ -102,11 +102,14 @@ can uninstall it from VS Code.
   at Domain level). The skills mark the C4 rules with `<!-- C4 -->` … `<!-- /C4 -->`. Integration, data-flow and
   data-model diagrams are colour-coded (TIME dispositions, new applications, shared platforms, neighbouring
   Products, external parties, ADS data products, systems of record) and each has a one-line legend; Validation
-  checks the colours. PRA and capability maps lay boxes out horizontally in rows of four (Mermaid stacks
-  unconnected boxes vertically in a subgraph, so rows are unlabelled `direction LR` subgraphs joined by `~~~`;
-  owner's request). A Product's current-state PRA map is coloured by maturity, and its current-state
-  PRA-to-application mapping colours PRAs by maturity and applications by TIME (owner's choice; the current
-  integration diagram keeps its role colours).
+  checks the colours. PRA and capability maps lay boxes out horizontally in rows of three, two-line labels and a
+  16px font (Mermaid stacks unconnected boxes vertically in a subgraph, so rows are unlabelled `direction LR`
+  subgraphs joined by `~~~`; owner's request). A Product's current-state PRA map is coloured by maturity.
+  PRA-to-application mappings fan each application's PRAs out to its right (one `APP --> PRA & PRA` line per
+  application), so arrows don't cross: current state colours PRAs by maturity and applications by TIME; target
+  state shows only target applications, each saying what it replaces (no dashed migration arrows), PRAs by change
+  type. Owner's choices; the current integration diagram keeps its role colours. A layout with the PRAs inside
+  application boxes was tried and rejected: Mermaid stacked the boxes with large gaps.
 - **Open items** (skill core rule 5): in Phases 0–7 (Product) or 0–8 (Domain) the architect may continue without
   every answer; each gap becomes `[OPEN-nn: what is needed — owner: …]` where it belongs, numbered across the spec,
   never reused, never filled by assumption. `[TBC]` is retired. References elsewhere carry the item's description
