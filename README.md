@@ -124,13 +124,24 @@ marked where it belongs and finished later.
   validation findings**: each one is recorded as Fail in Appendix C with the correction needed.
 - **The specification** shows it is unfinished: Document Control says "Draft — incomplete (N open items, M
   validation findings)", banners list the incomplete sections and the findings, and open items are highlighted.
-- **Finishing it.** In the specification view, the **Open items** panel lists every item: type the answers you
-  now have and click **Update specification**. Only the phases that raised or refer to those items are revised,
-  every other item keeps its number, and the Product Overview (for a Product) and Validation run again for you to approve.
-  Findings are corrected by reopening the phase concerned. To finish another time or on another machine,
-  download the specification and upload it later as the **Existing specification** (under **Start with what you have**): its open items
-  are asked about first, recorded findings are proposed as corrections, and the next minor version (for example
-  1.0 → 1.1) is proposed.
+- **Which phase.** On the page, every row of Appendix B (in the Validation phase and in the specification view)
+  links to the phase whose section holds the item, for example **Phase 5 · Data strategy**. The link opens that
+  phase at the highlighted item without reopening it. The downloaded Markdown has no links: the page works out the
+  phase from the section the `[OPEN-nn]` marker is in, so any copy of the file opened in the tool gets them.
+- **Finishing it.** In the specification view, the **Open items** panel lists every item, grouped by phase (with
+  **Open phase**): type the answers you now have and click **Update specification**. You don't need to open the
+  phase. Only the phases that raised or refer to those items are revised, every other item keeps its number, and
+  the Product Overview (for a Product) and Validation run again for you to approve. Findings are corrected by
+  reopening the phase concerned.
+- **Finishing another time or on another machine.** Keep the downloaded or saved specification. Uploaded later as
+  the **Existing specification** (under **Start with what you have**), or found in a workspace's `output/`, a
+  specification this tool made and saved as "Draft — incomplete" offers **Finish open items**: its sections become
+  the approved phases again (no model call), items raised at intake are restored from Appendix B, and the Open
+  items panel picks up where it was left. Only the phases you answer items in are revised, then the tail phases;
+  section 9 compares only those with the saved version, and the next minor version (for example 1.0 → 1.1) is
+  proposed. The form needs its scope and drivers first (a workspace's intake.md fills them; otherwise **Analyze
+  baseline** or type them). Anything else, or a finished specification, is a normal update: its open items are
+  asked about first and recorded findings are proposed as corrections.
 
 ## Large specifications on the hosted page
 
@@ -141,7 +152,12 @@ parts of an existing specification that belong to this phase or haven't been cov
 model request). If a request is still too big, the page trims in a fixed order (diagrams, Domain context,
 later-phase sections, Source material topics of approved phases) and, if that isn't enough, says which parts are
 largest. When a specification is likely to be too large for Validation, a warning appears early and suggests the
-VS Code extension, which has no such limit.
+VS Code extension.
+
+**In VS Code** the 256 KiB limit doesn't apply: the limit comes from the model the extension uses. GitHub Copilot
+reports each model's input limit, and Claude Code's models take 200,000 tokens; the page counts 3 bytes per token
+and keeps 16,000 tokens for the reply (for example about 530 KiB with Claude Code). A model that reports no limit
+keeps the hosted page's. The same trimming applies when a request would go over.
 
 ## Running it inside VS Code with GitHub Copilot or Claude Code (no claude.ai access needed)
 
@@ -318,14 +334,33 @@ A workspace is a folder a team shares (for example on SharePoint): one folder pe
 - **Loading a folder** opens the right form, filled from `intake.md`: AppInfo from `_shared` next to the workspace
   (a workspace's own `_shared/`, the earlier layout, is used only if there is none next to it, with a note), the
   latest spec in `output/` as the existing specification, the documents in `input/` in Source material, and for a
-  Product its Domain folder's latest spec as Domain context. While a workspace is open, a one-line bar at the top of
+  Product its Domain folder's latest spec as Domain context. If that latest spec is unfinished, the Existing
+  specification line offers **Finish open items** (see "Open items: finishing a specification later"). While a workspace is open, a one-line bar at the top of
   the form shows the folder, where it saves, **Switch folder** and **Close workspace**.
 - **Saving:** when Validation is approved, the spec is saved to `output/` as a new version with
   `source-material.md` and the full change log. Saved versions are never overwritten; if a colleague saved a newer
   one, you're warned and offered the next number. A spec started without a workspace can be saved into one with
   **Save to a workspace…** in the document view.
-- **Attachments while reviewing:** **Attach files** under Requested changes or Your answers adds a document to
-  Source material (under "Added by the architect") and, in a workspace, saves it to the folder's `input/`.
+- **Attachments while reviewing:** **Attach files** under Requested changes or Your answers adds a document or a
+  picture to Source material (under "Added by the architect") and, in a workspace, saves it to the folder's
+  `input/`. See "Attaching files while reviewing" below.
+
+## Attaching files while reviewing
+
+**Attach files** under **Your answers** and **Requested changes** takes Word, PDF, PowerPoint, Markdown, text, a
+spreadsheet, or a picture (PNG or JPEG). What a file says is added to Source material under "Added by the
+architect", from that file, and used for that reply.
+
+- A short document is added as written; a long one, or one with pictures, goes through the same extraction as
+  Build source material, and only what it states is added.
+- A picture (a diagram, a whiteboard photo, a screenshot of a table) is scaled down and re-encoded until it is at
+  most 150 KiB, then read by the model. One that can't get that small, under 160 pixels or over 20 MB is refused
+  with what to do. Pictures need a Claude connection that takes images (not copy/paste mode).
+- **Keep attachments small.** Each request has a size limit (about 240 KiB on the hosted page; in VS Code, the
+  model's, shown under Attach files), and a request over it stops generation. Source material goes with every
+  later request, so one reply's attachments may add at most 48 KiB of text (in VS Code, about a fifth of the
+  model's limit). More is refused before anything is sent, added to Source material or saved to `input/`.
+  Long documents belong in **Build source material**.
 
 ## Updating an existing specification
 

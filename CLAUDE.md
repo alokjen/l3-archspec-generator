@@ -110,6 +110,12 @@ can uninstall it from VS Code.
   status goes at the start of Appendix B. Validation lists items in Appendix B and does not count them as
   failures; errors can be left as Fail rows in Appendix C. The spec then says "Draft — incomplete"; finishing an
   unfinished draft proposes the next minor version.
+- **Finding and finishing open items** (owner's design): on the page each Appendix B row links to the phase that
+  raised the item (worked out from where its marker is; never written into the Markdown), and the Open items panel
+  is grouped by phase. A spec this tool saved as "Draft — incomplete", with every section under its type's own
+  heading, offers **Finish open items**: its sections become the approved phases (`unfinishedSpec`,
+  `finishOpenItemsFromSpec`), intake items are rebuilt from Appendix B, section 9 comparisons are pre-seeded as
+  unchanged, and the form's required fields must be filled first. Anything else is a normal update.
 - **Required to start:** Product name, Domain, scope and drivers (Product); Domain name, scope and drivers (Domain).
   With a baseline, only the name (and the Domain, for a Product).
 
@@ -170,6 +176,13 @@ can uninstall it from VS Code.
   by one small request) and trimmed in a fixed order if still too big (`fitMessages`); the owner chose to keep all
   trims, lossy ones included. An early warning suggests the VS Code extension for very large specs. The demo's
   `?full=1` switch was dropped; tests can still compare with `SPEC_TEST.setLean(false)`.
+- **Request limit in VS Code** comes from the model, not 256 KiB: the extension answers the page's `limits`
+  request (`requestLimits` in extension.js) with Copilot's `maxInputTokens`, or 200,000 tokens for Claude Code,
+  less 16,000 for the reply, at 3 bytes per token. The page asks once on connecting (`applyHostLimits`); a model
+  that reports no limit keeps 254 KiB.
+- **Reply attachments** take pictures (PNG, JPEG), scaled and re-encoded to at most 150 KiB. One reply may add at
+  most 48 KiB of text to Source material (in VS Code, 19% of the request limit), checked before anything is
+  added, sent or saved to `input/`. The note under Attach files says to keep attachments small, on every host.
 - **Validation in update mode** is fast because each approved section is compared with the existing spec in the
   background on approval (`compareSoon`); the page writes section 9 from those comparisons and keeps the full log.
 - **Workspaces** (owner's design): the entry point is only on "What are you specifying?"; in the form a one-line
@@ -207,7 +220,7 @@ can uninstall it from VS Code.
 
 ```
 node tests/vscode-extension/run-all.js                     # released extension, folder.js, sharepoint.js
-python3 tests/vscode-extension/webview-types-e2e.py        # page inside VS Code: chooser, per-type store, carry-over
+python3 tests/vscode-extension/webview-types-e2e.py        # page inside VS Code: chooser, per-type store, carry-over, request limit
 python3 tests/vscode-extension/webview-folder-e2e.py       # page inside VS Code with a workspace folder
 python3 tests/vscode-extension/webview-sharepoint-e2e.py   # page inside VS Code with SharePoint turned on
 ```
@@ -221,7 +234,8 @@ python3 tests/page/domain-e2e.py         # chooser, domain spec, product overvie
                                          # baseline drafts for both types (79)
 python3 tests/page/lean-requests-e2e.py  # lean requests, the 256 KiB limit, existing-spec mapping, Validation (112)
 python3 tests/page/workspace-e2e.py      # workspaces: sample, zips, loading, saving, the bar, _shared (92)
-python3 tests/page/attach-c4-e2e.py      # attachments in the reply box, C4 diagrams (38)
+python3 tests/page/open-items-nav-e2e.py # phase links, Open items panel by phase, Finish open items (38)
+python3 tests/page/attach-c4-e2e.py      # attachments and pictures in the reply box, their size limits, C4 diagrams (49)
 python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (25)
 python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (37)
 python3 tests/page/simple-form-e2e.py    # the simpler form, both types: one upload box, short hints, More options (46)

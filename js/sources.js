@@ -271,6 +271,26 @@
       if (/^appinfo$/i.test(sheetName || "") || hdr.includes("distributedid") || hdr.includes("distmfid")) throw new Error(APPINFO_MSG);
       if (rows.length - 1 > MAX_APPS) throw new Error("It lists " + (rows.length - 1).toLocaleString() + " applications. Upload only this " + window.SPEC_TYPE.name + "'s applications (up to " + MAX_APPS + ").");
     }
+    // A picture attached in the reply box (a diagram, a whiteboard photo, a screenshot of a table). It is scaled
+    // down and re-encoded until it fits PICTURE_MAX, so the extraction request stays well within the request limit.
+    const PICTURE_MAX = 150 * 1024, PICTURE_FILE_MAX = 20 * 1024 * 1024;
+    async function readPicture(file) {
+      if (file.size > PICTURE_FILE_MAX) throw new Error(file.name + " is too large to attach (" + Math.round(file.size / 1048576) + " MB). Attach a picture under 20 MB, or a cropped screenshot of the part that matters.");
+      let bmp;
+      try { bmp = await createImageBitmap(file); } catch (e) { throw new Error(file.name + " can't be read as a picture."); }
+      if (Math.max(bmp.width, bmp.height) < 160) throw new Error(file.name + " is too small to read (" + bmp.width + " × " + bmp.height + " pixels).");
+      let blob = file.size <= PICTURE_MAX && Math.max(bmp.width, bmp.height) <= 1600 ? file : null;
+      for (const [side, q] of [[1600, 0.85], [1600, 0.7], [1280, 0.7], [1024, 0.65], [800, 0.6]]) {
+        if (blob) break;
+        const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+        const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+        const b = await new Promise((res) => c.toBlob(res, "image/jpeg", q));
+        if (b && b.size <= PICTURE_MAX) blob = b;
+      }
+      if (!blob) throw new Error(file.name + " is too detailed to send even after scaling it down. Crop it to the part that matters and attach it again.");
+      return { kind: "picture", text: "[IMAGE IMG-1 " + file.name + "]", images: [{ blob, where: file.name, alt: "" }], picture: true };
+    }
     async function readFile(file) {
       const ext = ((file.name.match(/\.([a-z0-9]+)$/i) || [])[1] || "").toLowerCase();
       if (ext === "xlsx" || ext === "xlsm") {
@@ -290,6 +310,7 @@
       }
       if (ext === "xls") throw new Error("Older .xls workbooks can't be read. Save it as .xlsx or .csv and upload it again.");
       if (ext === "docx") return readDocx(file);
+      if (ext === "png" || ext === "jpg" || ext === "jpeg") return readPicture(file);   // pictures in the reply box
       if (ext === "doc" || ext === "html" || ext === "htm" || ext === "mht" || ext === "mhtml") return readHtml(file);
       if (["pptx", "ppsx", "potx", "pdf", "md", "markdown", "txt", "ppt", "pps"].includes(ext)) {
         const r = await window.L3_EXTRACT.toText(file);
@@ -297,7 +318,7 @@
         return { kind, text: r.text, images: (r.images || []).slice(0, MAX_IMAGES).map((x) => ({ blob: x.blob, where: x.where, alt: x.alt })),
           note: (r.images || []).length > MAX_IMAGES ? ((r.images.length - MAX_IMAGES) + " more pictures not read") : "" };
       }
-      throw new Error("This file type can't be read. Upload a deck (.pptx), Word (.docx), PDF, Markdown, Confluence export (.doc or .html) or a spreadsheet (.xlsx or .csv).");
+      throw new Error("This file type can't be read. Upload a deck (.pptx), Word (.docx), PDF, Markdown, Confluence export (.doc or .html), a spreadsheet (.xlsx or .csv) or, in the reply box, a picture (.png or .jpg).");
     }
     async function addFiles(files) {
       const s = S();

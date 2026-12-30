@@ -310,7 +310,7 @@
       APP.setBaseline(latest.file, t);
       const n = openCount(t);
       used.spec = { path: latest.path, file: latest.file, version: latest.version, modified: latest.modified, by: latest.by, open: n };
-      notes.push(["ok", "Latest specification <strong>v" + esc(latest.version) + "</strong> (" + esc(latest.file) + (latest.by ? ", saved " + esc(day(latest.modified)) + " by " + esc(latest.by) : "") + ") is the existing specification to update" + (n ? ": its " + n + " open item" + (n === 1 ? " is" : "s are") + " asked about first" : "")]);
+      notes.push(["ok", "Latest specification <strong>v" + esc(latest.version) + "</strong> (" + esc(latest.file) + (latest.by ? ", saved " + esc(day(latest.modified)) + " by " + esc(latest.by) : "") + ") is the existing specification to update" + (n ? (APP.unfinished && APP.unfinished(t) ? ": it's unfinished, with " + n + " open item" + (n === 1 ? "" : "s") + ". <strong>Finish open items</strong> (on the Existing specification line below) picks it up where it was left; a full update asks about them first" : ": its " + n + " open item" + (n === 1 ? " is" : "s are") + " asked about first") : "")]);
       const v = APP.field("version");
       if (!isVersion(v) || cmpVersion(v, latest.version) <= 0) {
         const fin = !unfinished(t), nv = fin ? nextMajor(latest.version) : nextMinor(latest.version);
@@ -590,6 +590,9 @@
       row.hidden = !ui.alt[key];
       const bi = key === "spec" ? $("baselineInfo") : key === "appinfo" ? $("appinfoInfo") : key === "intake" ? $("importInfo") : null;
       if (bi && same && !ui.alt[key]) bi.hidden = true;
+      // An unfinished spec in output/: offer Finish open items on the workspace line (the baseline box is hidden).
+      const fo = key === "spec" && bi && bi.hidden && APP.finishOffer && APP.finishOffer();
+      if (fo) { const old = bi.querySelector("#finishOffer"); if (old) old.remove(); fo.classList.add("in-ws"); line.appendChild(fo); }
       const btn = line.querySelector("[data-alt]");
       if (btn) btn.onclick = () => { ui.alt[key] = true; fromLines(); };
     });
