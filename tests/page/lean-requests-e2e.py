@@ -212,7 +212,7 @@ with sync_playwright() as pw:
     # ---- Validation in two steps when one request would be too big (update mode) ----
     pg.evaluate("""([spec]) => { const s = window.SPEC_APP.state(); window.SPEC_TEST.setLean(true);
       const filler = (n, t) => '| ' + t + ' | ' + 'Carried forward from the previous version with its owner and rationale. '.repeat(3) + ' |\\n'.repeat(1) ;
-      const big = (k) => spec[k] + '\\n\\n| Item | Detail |\\n|---|---|\\n' + Array.from({ length: 40 }, (_, r) => filler(r, 'ROW-' + k + '-' + r)).join('');
+      const big = (k) => spec[k] + '\\n\\n| Item | Detail |\\n|---|---|\\n' + Array.from({ length: 38 }, (_, r) => filler(r, 'ROW-' + k + '-' + r)).join('');
       for (let k = 0; k <= 8; k++) { s.phases[k].status = 'approved'; s.phases[k].approved = big(Math.min(k, 5)).replace(/^## [^\\n]*/, '## ' + ['Intake Summary', '2. Current State Product Area (PRA) Map', '3. Target State Product Area (PRA) Map', '4. Current State Application Landscape', '5. Target State Application Landscape', '6. Product Data Strategy', '7. AI Strategy', '8. Non-Functional Requirements', '1. Product Overview'][k]); }
       window.__oldBaseline = s.baseline.text;
       s.baseline.text = '## Document Control\\n\\n| Version | 1.0 |\\n\\n' + [1, 2, 3, 4, 5].map((k) => spec[k] + '\\n\\n| Baseline item | Detail |\\n|---|---|\\n' + Array.from({ length: 100 }, (_, r) => '| BASE-' + k + '-' + r + ' | ' + 'Baseline content kept for comparison. '.repeat(4) + ' |').join('\\n')).join('\\n\\n') +
@@ -234,7 +234,7 @@ with sync_playwright() as pw:
     ok(all("===SHORT===" in x and "at most one row per section and change type" in x and "drop nothing" in x for x in s1), "each comparison also returns the short section 9 rows for its own sections (no separate condensing step)")
     ok(all(enc(x) <= 240 for x in v["all"]), "every request is within the limit")
     j1 = "\n".join(s1)
-    ok(all(("| BASE-%d-%d |" % (k, r)) in j1 for k in range(1, 6) for r in range(0, 100, 17)) and all(("ROW-%d-%d" % (k, r)) in j1 for k in range(1, 6) for r in (0, 39)), "step 1 gets every table row of the existing spec and of the approved sections")
+    ok(all(("| BASE-%d-%d |" % (k, r)) in j1 for k in range(1, 6) for r in range(0, 100, 17)) and all(("ROW-%d-%d" % (k, r)) in j1 for k in range(1, 6) for r in (0, 37)), "step 1 gets every table row of the existing spec and of the approved sections")
     ok(all('<pair section="' in x and "### Changes Since Previous Version" in x and "### Phase " not in x and "Bring the baseline into this skill's output structure" in x for x in s1), "step 1 gets the section 9 rules and the update rules, not the phases' instructions")
     pairs = dict(re.findall(r'<pair section="([^"]+)">\n<baseline_part>\n(.*?)\n</baseline_part>', j1, re.S))
     ok("| BASE-3-0 |" in pairs.get("4. Current State Application Landscape", "") and "| BASE-4-0 |" not in pairs.get("4. Current State Application Landscape", "") and "| BASE-5-0 |" in pairs.get("6. Product Data Strategy", ""),

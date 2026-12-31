@@ -18,7 +18,7 @@ The repo is still named `l3-archspec-generator` (the earlier "L3 domain specific
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.13.6, extension id still `l3-archspec-generator`, settings still
+3. **VS Code extension** (`vscode-extension/`, 0.13.7, extension id still `l3-archspec-generator`, settings still
    `l3spec.*`): for networks where claude.ai is blocked. Model requests go to Claude through **GitHub Copilot**
    (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
    when it offers a Claude model, else Claude Code). Both backends must give the same experience.
@@ -105,11 +105,15 @@ can uninstall it from VS Code.
   checks the colours. PRA and capability maps lay boxes out horizontally in rows of three, two-line labels and a
   16px font (Mermaid stacks unconnected boxes vertically in a subgraph, so rows are unlabelled `direction LR`
   subgraphs joined by `~~~`; owner's request). A Product's current-state PRA map is coloured by maturity.
-  PRA-to-application mappings fan each application's PRAs out to its right (one `APP --> PRA & PRA` line per
-  application), so arrows don't cross: current state colours PRAs by maturity and applications by TIME; target
-  state shows only target applications, each saying what it replaces (no dashed migration arrows), PRAs by change
-  type. Owner's choices; the current integration diagram keeps its role colours. A layout with the PRAs inside
-  application boxes was tried and rejected: Mermaid stacked the boxes with large gaps.
+  PRA-to-application mappings have one group per PRA, in table order: the PRA on the left with an arrow to each
+  application that supports it (`PRA_03 --> PRA_03_APP01 & PRA_03_APP05`; an application appears under every PRA
+  it supports), and every box the same size (each label wrapped in a fixed-width `<span style='display:inline-block;
+  width:200px;white-space:normal'>`; the target state adds a third line to both: the application's disposition and
+  what it replaces, the PRA's change type). Current state colours PRAs by maturity and applications by TIME; target
+  state shows only target applications (no migration arrows), PRAs by change type. Owner's choices, after seeing
+  it drawn; the current integration diagram keeps its role colours. Rejected: arrows from applications to PRAs
+  (they cross whenever PRAs are shared), PRAs inside application boxes (Mermaid stacked them with large gaps), and
+  one row per PRA with a single arrow (rows of different length are centred, so the arrows are uneven).
 - **Open items** (skill core rule 5): in Phases 0–7 (Product) or 0–8 (Domain) the architect may continue without
   every answer; each gap becomes `[OPEN-nn: what is needed — owner: …]` where it belongs, numbered across the spec,
   never reused, never filled by assumption. `[TBC]` is retired. References elsewhere carry the item's description
@@ -245,7 +249,8 @@ python3 tests/page/domain-e2e.py         # chooser, domain spec, product overvie
 python3 tests/page/lean-requests-e2e.py  # lean requests, the 256 KiB limit, existing-spec mapping, Validation (112)
 python3 tests/page/workspace-e2e.py      # workspaces: sample, zips, loading, saving, the bar, _shared (92)
 python3 tests/page/open-items-nav-e2e.py # phase links, Open items panel by phase, Finish open items (38)
-python3 tests/page/attach-c4-e2e.py      # attachments and pictures in the reply box, their size limits, C4 diagrams (49)
+python3 tests/page/attach-c4-e2e.py      # attachments and pictures in the reply box, their size limits, C4 diagrams,
+                                         # the PRA-to-application mapping's layout (54)
 python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (25)
 python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (38)
 python3 tests/page/simple-form-e2e.py    # the simpler form, both types: one upload box, short hints, More options (46)

@@ -50,32 +50,32 @@ flowchart TB
   classDef retired fill:#f7e1e1,stroke:#b03a3a,stroke-dasharray:4 3
 ```
 
-**PRA-to-application mapping:** `flowchart LR`, **applications on the left and the PRAs each supports fanned out to its right**, so arrows don't cross:
+**PRA-to-application mapping:** `flowchart LR`, **one group per PRA**, in the order of the PRA table: the PRA on the left, with an arrow to each application that supports it, the applications stacked to its right. Arrows never cross, and an application that supports several PRAs appears once in each of their groups.
 
-- one line per application, in the order of the application table, listing all its PRAs with `&`: `APP01 --> PRA_02 & PRA_03 & PRA_04`. Declare each PRA's label the first time it appears; a PRA that several applications support is declared once and reused (`APP05 --> PRA_04`). Draw no other arrows.
-- application labels: the App ID in bold, then the name: `APP01["<b>APP01</b><br/>Guidewire ClaimCenter v8"]`; PRA labels on one line: `PRA_02["PRA-02 Coverage Verification"]`.
-- start the block with `%%{init: {"flowchart": {"wrappingWidth": 240, "nodeSpacing": 14, "rankSpacing": 70}, "themeVariables": {"fontSize": "15px"}}}%%`.
-- **Current state:** every current application; applications coloured by TIME disposition (`tolerate`, `invest`, `migrate`, `eliminate`, as in the Product Overview diagram; `unknown` where Knowledge OS, AppInfo or the architect gives none yet), PRAs by maturity (the current-state PRA map's classes). Legend: "Applications: grey Tolerate, green Invest, amber Migrate, red dashed Eliminate · PRAs: red low, amber medium, green high maturity."
-- **Target state:** only the target-state applications (Tolerate, Invest and new ones, and the applications that receive a Migrate; not one being eliminated or migrated away from). Each application label has a third line, in italics, with its disposition and, where it takes over from current applications, what it replaces: `APP07["<b>APP07</b><br/>Guidewire ClaimCenter Cloud<br/><i>New · replaces APP01</i>"]`. No dashed migration arrows: the third line says it. Applications coloured by disposition (`tolerate`, `invest`, and `newapp` for a new application, with `stroke-width:2px`), PRAs by change type (the target-state PRA map's classes). Legend: "Applications: green Invest, grey Tolerate, blue New · PRAs: blue Retained, amber Enhanced, green New, purple Consolidated."
+- one line per PRA, listing all its applications with `&`: `PRA_03 --> PRA_03_APP01 & PRA_03_APP02 & PRA_03_APP05`. Application node IDs are the PRA's node ID and the App ID (`PRA_03_APP01`), so each is unique; the label is the application's. A PRA no application supports gets a group of its own with no arrow. Draw no other arrows.
+- every box is the same size: wrap each label in `<span style='display:inline-block;width:200px;white-space:normal'>…</span>`. PRA labels: the PRA ID in bold, then the name: `PRA_03["<span style='display:inline-block;width:200px;white-space:normal'><b>PRA-03</b><br/>Claim Triage & Assignment</span>"]`. Application labels: the App ID in bold, then the name: `PRA_03_APP01["<span style='display:inline-block;width:200px;white-space:normal'><b>APP01</b><br/>Guidewire ClaimCenter v8</span>"]`.
+- start the block with `%%{init: {"flowchart": {"wrappingWidth": 220, "nodeSpacing": 10, "rankSpacing": 34}, "themeVariables": {"fontSize": "14px"}}}%%`.
+- **Current state:** every current application; applications coloured by TIME disposition (`tolerate`, `invest`, `migrate`, `eliminate`, as in the Product Overview diagram; `unknown` where Knowledge OS, AppInfo or the architect gives none yet), PRAs by maturity (the current-state PRA map's classes). Legend: "PRAs: red low, amber medium, green high maturity, grey dashed not known · Applications: grey Tolerate, green Invest, amber Migrate, red dashed Eliminate."
+- **Target state:** only the target-state applications (Tolerate, Invest and new ones, and the applications that receive a Migrate; not one being eliminated or migrated away from). Each application label has a third line, in italics, with its disposition and, where it takes over from current applications, what it replaces: `PRA_01_APP07["<span style='display:inline-block;width:200px;white-space:normal'><b>APP07</b><br/>Guidewire ClaimCenter Cloud<br/><i>New · replaces APP01, APP02</i></span>"]`. No migration arrows: the third line says it. Each PRA label also has a third line, in italics, with its change type, so every box stays the same size: `PRA_03["<span style='display:inline-block;width:200px;white-space:normal'><b>PRA-03</b><br/>Claim Triage & Assignment<br/><i>Enhanced</i></span>"]`. Applications coloured by disposition (`tolerate`, `invest`, and `newapp` for a new application, with `stroke-width:2px`), PRAs by change type (the target-state PRA map's classes). Legend: "PRAs: blue Retained, amber Enhanced, green New, purple Consolidated · Applications: blue New, green Invest, grey Tolerate."
 
 ```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 240, "nodeSpacing": 14, "rankSpacing": 70}, "themeVariables": {"fontSize": "15px"}}}%%
+%%{init: {"flowchart": {"wrappingWidth": 220, "nodeSpacing": 10, "rankSpacing": 34}, "themeVariables": {"fontSize": "14px"}}}%%
 flowchart LR
-  APP01["<b>APP01</b><br/>Guidewire ClaimCenter v8"] --> PRA_02["PRA-02 Coverage Verification"] & PRA_03["PRA-03 Claim Triage & Assignment"] & PRA_04["PRA-04 Fraud Screening"]
-  APP05["<b>APP05</b><br/>FraudShield"] --> PRA_04
-  APP02["<b>APP02</b><br/>FNOL Call Centre Desktop"] --> PRA_01["PRA-01 First Notice of Loss"]
+  PRA_01["<span style='display:inline-block;width:200px;white-space:normal'><b>PRA-01</b><br/>First Notice of Loss</span>"] --> PRA_01_APP02["<span style='display:inline-block;width:200px;white-space:normal'><b>APP02</b><br/>FNOL Call Centre Desktop</span>"]
+  PRA_03["<span style='display:inline-block;width:200px;white-space:normal'><b>PRA-03</b><br/>Claim Triage & Assignment</span>"] --> PRA_03_APP01["<span style='display:inline-block;width:200px;white-space:normal'><b>APP01</b><br/>Guidewire ClaimCenter v8</span>"] & PRA_03_APP02["<span style='display:inline-block;width:200px;white-space:normal'><b>APP02</b><br/>FNOL Call Centre Desktop</span>"] & PRA_03_APP05["<span style='display:inline-block;width:200px;white-space:normal'><b>APP05</b><br/>FraudShield</span>"]
   classDef low fill:#f7e1e1,stroke:#b03a3a
   classDef medium fill:#fff4d6,stroke:#c99a1a
   classDef high fill:#e3f4e1,stroke:#3c8a36
+  classDef unknown fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3
   classDef tolerate fill:#eef1f6,stroke:#6b7280
   classDef invest fill:#e3f4e1,stroke:#3c8a36
   classDef migrate fill:#fff4d6,stroke:#c99a1a
   classDef eliminate fill:#f7e1e1,stroke:#b03a3a,stroke-dasharray:4 3
-  class PRA_01,PRA_03,PRA_04 low
-  class PRA_02 medium
-  class APP01 migrate
-  class APP02 eliminate
-  class APP05 invest
+  class PRA_01 medium
+  class PRA_03 low
+  class PRA_03_APP01 migrate
+  class PRA_01_APP02,PRA_03_APP02 eliminate
+  class PRA_03_APP05 invest
 ```
 
 **Integration diagrams:** `flowchart LR`, with edges labelled by integration type or data exchanged (e.g. `A -- "REST: Orders" --> B`). Colour every node by what it is, and add a one-line legend under the diagram:
