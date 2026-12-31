@@ -171,7 +171,7 @@ Needed: application inventory with the PRAs each supports, plus key attributes (
   - Where the architect's input also gives a value that differs from the source's, use the source's value and list each difference under the table (application, attribute, the architect's value).
   - Where the source has no value for an attribute (a blank cell), use the architect's input if it gives one; otherwise ask (or record an open item if the architect chooses).
   - Say under the table which applications' attributes came from Knowledge OS, from AppInfo and from the architect. The Data classification column also shows its source in each cell.
-- Produce a Mermaid PRA-to-application mapping diagram, with PRAs color-coded by maturity and applications by TIME disposition.
+- Produce a Mermaid PRA-to-application mapping diagram: each PRA with an arrow to each application that supports it, every box the same size, PRAs color-coded by maturity and applications by TIME disposition (see Diagram conventions).
 - Produce a Mermaid integration / context diagram if integration information is provided. If it is not, ask whether it should be included.
 - Call out observations: PRAs with no application support, PRAs served by several overlapping applications, end-of-life or high-risk systems.
 
@@ -184,7 +184,7 @@ Needed: target application set, the disposition of every current application, th
 - Assign every current application a TIME disposition (Tolerate, Invest, Migrate, Eliminate); TIME is mandatory. Where the current-state inventory has an application's TIME disposition from Knowledge OS or AppInfo (the App ID's source), use it as the decided disposition without asking, and mark the source in the Disposition cell (for example "Migrate (AppInfo)"). The intake does not carry TIME. For an application that is not in Knowledge OS or AppInfo (probably not in the CMDB), or whose TIME is blank there, use the disposition the architect's input states if it does; otherwise propose one only as a proposal, with its rationale, and ask the architect to confirm it (NEEDS_INPUT); record it as an open item if the architect defers it.
 - New target applications are not in Knowledge OS or AppInfo: take their attributes (Owner, Platform / Hosting, Build type, Lifecycle status, Data classification, RPO, RTO, Champion app) from the architect's input or from Phase 3, and ask the architect only for those still missing before writing them into the target landscape. Never assume a value.
 - Produce a table: App ID | Application | Disposition | Target PRAs | Target platform | Rationale | Dependencies / sequencing notes.
-- Produce a Mermaid target-state PRA-to-application diagram: target applications, color-coded by disposition and saying what each replaces, with the PRAs color-coded by change type.
+- Produce a Mermaid target-state PRA-to-application diagram in the same layout: each PRA with an arrow to each target application that supports it, the applications color-coded by disposition and saying what each replaces, the PRAs color-coded by change type.
 - Produce a Mermaid target integration diagram where integration information is available.
 - Produce a C4 System Context diagram and a C4 Container diagram of the target state (see Diagram conventions). Ask for the people and roles who use the Product, and the external systems it exchanges with, where the input does not say.
 - If the architect supplies a transition plan, include a Mermaid `gantt` or phased flowchart for the transition roadmap. Do not invent dates or phases.
@@ -363,32 +363,32 @@ flowchart TB
   classDef retired fill:#f7e1e1,stroke:#b03a3a,stroke-dasharray:4 3
 ```
 
-**PRA-to-application mapping:** `flowchart LR`, **applications on the left and the PRAs each supports fanned out to its right**, so arrows don't cross:
+**PRA-to-application mapping:** `flowchart LR`, **one group per PRA**, in the order of the PRA table: the PRA on the left, with an arrow to each application that supports it, the applications stacked to its right. Arrows never cross, and an application that supports several PRAs appears once in each of their groups.
 
-- one line per application, in the order of the application table, listing all its PRAs with `&`: `APP01 --> PRA_02 & PRA_03 & PRA_04`. Declare each PRA's label the first time it appears; a PRA that several applications support is declared once and reused (`APP05 --> PRA_04`). Draw no other arrows.
-- application labels: the App ID in bold, then the name: `APP01["<b>APP01</b><br/>Guidewire ClaimCenter v8"]`; PRA labels on one line: `PRA_02["PRA-02 Coverage Verification"]`.
-- start the block with `%%{init: {"flowchart": {"wrappingWidth": 240, "nodeSpacing": 14, "rankSpacing": 70}, "themeVariables": {"fontSize": "15px"}}}%%`.
-- **Current state:** every current application; applications coloured by TIME disposition (`tolerate`, `invest`, `migrate`, `eliminate`, as in the Product Overview diagram; `unknown` where Knowledge OS, AppInfo or the architect gives none yet), PRAs by maturity (the current-state PRA map's classes). Legend: "Applications: grey Tolerate, green Invest, amber Migrate, red dashed Eliminate · PRAs: red low, amber medium, green high maturity."
-- **Target state:** only the target-state applications (Tolerate, Invest and new ones, and the applications that receive a Migrate; not one being eliminated or migrated away from). Each application label has a third line, in italics, with its disposition and, where it takes over from current applications, what it replaces: `APP07["<b>APP07</b><br/>Guidewire ClaimCenter Cloud<br/><i>New · replaces APP01</i>"]`. No dashed migration arrows: the third line says it. Applications coloured by disposition (`tolerate`, `invest`, and `newapp` for a new application, with `stroke-width:2px`), PRAs by change type (the target-state PRA map's classes). Legend: "Applications: green Invest, grey Tolerate, blue New · PRAs: blue Retained, amber Enhanced, green New, purple Consolidated."
+- one line per PRA, listing all its applications with `&`: `PRA_03 --> PRA_03_APP01 & PRA_03_APP02 & PRA_03_APP05`. Application node IDs are the PRA's node ID and the App ID (`PRA_03_APP01`), so each is unique; the label is the application's. A PRA no application supports gets a group of its own with no arrow. Draw no other arrows.
+- every box is the same size: wrap each label in `<span style='display:inline-block;width:200px;white-space:normal'>…</span>`. PRA labels: the PRA ID in bold, then the name: `PRA_03["<span style='display:inline-block;width:200px;white-space:normal'><b>PRA-03</b><br/>Claim Triage & Assignment</span>"]`. Application labels: the App ID in bold, then the name: `PRA_03_APP01["<span style='display:inline-block;width:200px;white-space:normal'><b>APP01</b><br/>Guidewire ClaimCenter v8</span>"]`.
+- start the block with `%%{init: {"flowchart": {"wrappingWidth": 220, "nodeSpacing": 10, "rankSpacing": 34}, "themeVariables": {"fontSize": "14px"}}}%%`.
+- **Current state:** every current application; applications coloured by TIME disposition (`tolerate`, `invest`, `migrate`, `eliminate`, as in the Product Overview diagram; `unknown` where Knowledge OS, AppInfo or the architect gives none yet), PRAs by maturity (the current-state PRA map's classes). Legend: "PRAs: red low, amber medium, green high maturity, grey dashed not known · Applications: grey Tolerate, green Invest, amber Migrate, red dashed Eliminate."
+- **Target state:** only the target-state applications (Tolerate, Invest and new ones, and the applications that receive a Migrate; not one being eliminated or migrated away from). Each application label has a third line, in italics, with its disposition and, where it takes over from current applications, what it replaces: `PRA_01_APP07["<span style='display:inline-block;width:200px;white-space:normal'><b>APP07</b><br/>Guidewire ClaimCenter Cloud<br/><i>New · replaces APP01, APP02</i></span>"]`. No migration arrows: the third line says it. Each PRA label also has a third line, in italics, with its change type, so every box stays the same size: `PRA_03["<span style='display:inline-block;width:200px;white-space:normal'><b>PRA-03</b><br/>Claim Triage & Assignment<br/><i>Enhanced</i></span>"]`. Applications coloured by disposition (`tolerate`, `invest`, and `newapp` for a new application, with `stroke-width:2px`), PRAs by change type (the target-state PRA map's classes). Legend: "PRAs: blue Retained, amber Enhanced, green New, purple Consolidated · Applications: blue New, green Invest, grey Tolerate."
 
 ```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 240, "nodeSpacing": 14, "rankSpacing": 70}, "themeVariables": {"fontSize": "15px"}}}%%
+%%{init: {"flowchart": {"wrappingWidth": 220, "nodeSpacing": 10, "rankSpacing": 34}, "themeVariables": {"fontSize": "14px"}}}%%
 flowchart LR
-  APP01["<b>APP01</b><br/>Guidewire ClaimCenter v8"] --> PRA_02["PRA-02 Coverage Verification"] & PRA_03["PRA-03 Claim Triage & Assignment"] & PRA_04["PRA-04 Fraud Screening"]
-  APP05["<b>APP05</b><br/>FraudShield"] --> PRA_04
-  APP02["<b>APP02</b><br/>FNOL Call Centre Desktop"] --> PRA_01["PRA-01 First Notice of Loss"]
+  PRA_01["<span style='display:inline-block;width:200px;white-space:normal'><b>PRA-01</b><br/>First Notice of Loss</span>"] --> PRA_01_APP02["<span style='display:inline-block;width:200px;white-space:normal'><b>APP02</b><br/>FNOL Call Centre Desktop</span>"]
+  PRA_03["<span style='display:inline-block;width:200px;white-space:normal'><b>PRA-03</b><br/>Claim Triage & Assignment</span>"] --> PRA_03_APP01["<span style='display:inline-block;width:200px;white-space:normal'><b>APP01</b><br/>Guidewire ClaimCenter v8</span>"] & PRA_03_APP02["<span style='display:inline-block;width:200px;white-space:normal'><b>APP02</b><br/>FNOL Call Centre Desktop</span>"] & PRA_03_APP05["<span style='display:inline-block;width:200px;white-space:normal'><b>APP05</b><br/>FraudShield</span>"]
   classDef low fill:#f7e1e1,stroke:#b03a3a
   classDef medium fill:#fff4d6,stroke:#c99a1a
   classDef high fill:#e3f4e1,stroke:#3c8a36
+  classDef unknown fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3
   classDef tolerate fill:#eef1f6,stroke:#6b7280
   classDef invest fill:#e3f4e1,stroke:#3c8a36
   classDef migrate fill:#fff4d6,stroke:#c99a1a
   classDef eliminate fill:#f7e1e1,stroke:#b03a3a,stroke-dasharray:4 3
-  class PRA_01,PRA_03,PRA_04 low
-  class PRA_02 medium
-  class APP01 migrate
-  class APP02 eliminate
-  class APP05 invest
+  class PRA_01 medium
+  class PRA_03 low
+  class PRA_03_APP01 migrate
+  class PRA_01_APP02,PRA_03_APP02 eliminate
+  class PRA_03_APP05 invest
 ```
 
 **Integration diagrams:** `flowchart LR`, with edges labelled by integration type or data exchanged (e.g. `A -- "REST: Orders" --> B`). Colour every node by what it is, and add a one-line legend under the diagram:

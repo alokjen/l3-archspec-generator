@@ -206,6 +206,19 @@ with sync_playwright() as pw:
     ok("APP07 Guidewire" in svg and "[Container: SaaS]" in svg and "Claims adjuster" in svg and "PRD-03 Claims Management" in svg, "a C4 Container diagram renders in the document view")
     ok(not pg.query_selector("#docBody .mermaid-error, #docBody .diagram-error"), "with no diagram error")
 
+    # The PRA-to-application mapping example renders with every box the same size, an arrow to each application.
+    mapb = [b for b in allb if "PRA_03_APP01" in b]
+    ok(len(mapb) == 1, "the skill has one PRA-to-application mapping example")
+    pg.evaluate("""(m) => { const s = window.SPEC_APP.state(); s.phases[3].status = 'approved'; s.phases[3].approved = '## 4. Current State Application Landscape\\n\\n```mermaid\\n' + m + '```\\n'; s.viewing = 'doc'; window.SPEC_APP.save(); window.SPEC_APP.render(); }""", mapb[0])
+    pg.wait_for_timeout(2500)
+    geo = pg.evaluate("""() => { const svg = [...document.querySelectorAll('#docBody svg')].find((x) => x.textContent.includes('Claim Triage'));
+      if (!svg) return null; const nodes = [...svg.querySelectorAll('g.node')].map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), n.textContent]; });
+      return { nodes, edges: svg.querySelectorAll('.edgePaths path, path.flowchart-link').length }; }""")
+    ok(geo and len(geo["nodes"]) == 6, "the mapping renders 2 PRAs and 4 application boxes (%s)" % (geo and [t for w, h, t in geo["nodes"]]))
+    ok(geo and len(set(w for w, h, t in geo["nodes"])) == 1 and len(set(h for w, h, t in geo["nodes"])) == 1, "every box has the same width and height (%s)" % (geo and sorted(set((w, h) for w, h, t in geo["nodes"]))))
+    ok(geo and geo["edges"] == 4, "one arrow from each PRA to each application that supports it (%s)" % (geo and geo["edges"]))
+    ok(geo and sum(1 for w, h, t in geo["nodes"] if "APP02" in t) == 2, "an application that supports two PRAs appears in both groups")
+
     # Domain: System Context in the Domain Overview.
     pg.goto(URL + "#domain"); connected(pg)
     if pg.evaluate("window.SPEC_APP.type") != "domain":

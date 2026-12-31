@@ -59,7 +59,7 @@ Needed: application inventory with the PRAs each supports, plus key attributes (
   - Where the architect's input also gives a value that differs from the source's, use the source's value and list each difference under the table (application, attribute, the architect's value).
   - Where the source has no value for an attribute (a blank cell), use the architect's input if it gives one; otherwise ask (or record an open item if the architect chooses).
   - Say under the table which applications' attributes came from Knowledge OS, from AppInfo and from the architect. The Data classification column also shows its source in each cell.
-- Produce a Mermaid PRA-to-application mapping diagram, with PRAs color-coded by maturity and applications by TIME disposition.
+- Produce a Mermaid PRA-to-application mapping diagram: each PRA with an arrow to each application that supports it, every box the same size, PRAs color-coded by maturity and applications by TIME disposition (see Diagram conventions).
 - Produce a Mermaid integration / context diagram if integration information is provided. If it is not, ask whether it should be included.
 - Call out observations: PRAs with no application support, PRAs served by several overlapping applications, end-of-life or high-risk systems.
 
@@ -72,7 +72,7 @@ Needed: target application set, the disposition of every current application, th
 - Assign every current application a TIME disposition (Tolerate, Invest, Migrate, Eliminate); TIME is mandatory. Where the current-state inventory has an application's TIME disposition from Knowledge OS or AppInfo (the App ID's source), use it as the decided disposition without asking, and mark the source in the Disposition cell (for example "Migrate (AppInfo)"). The intake does not carry TIME. For an application that is not in Knowledge OS or AppInfo (probably not in the CMDB), or whose TIME is blank there, use the disposition the architect's input states if it does; otherwise propose one only as a proposal, with its rationale, and ask the architect to confirm it (NEEDS_INPUT); record it as an open item if the architect defers it.
 - New target applications are not in Knowledge OS or AppInfo: take their attributes (Owner, Platform / Hosting, Build type, Lifecycle status, Data classification, RPO, RTO, Champion app) from the architect's input or from Phase 3, and ask the architect only for those still missing before writing them into the target landscape. Never assume a value.
 - Produce a table: App ID | Application | Disposition | Target PRAs | Target platform | Rationale | Dependencies / sequencing notes.
-- Produce a Mermaid target-state PRA-to-application diagram: target applications, color-coded by disposition and saying what each replaces, with the PRAs color-coded by change type.
+- Produce a Mermaid target-state PRA-to-application diagram in the same layout: each PRA with an arrow to each target application that supports it, the applications color-coded by disposition and saying what each replaces, the PRAs color-coded by change type.
 - Produce a Mermaid target integration diagram where integration information is available.
 - Produce a C4 System Context diagram and a C4 Container diagram of the target state (see Diagram conventions). Ask for the people and roles who use the Product, and the external systems it exchanges with, where the input does not say.
 - If the architect supplies a transition plan, include a Mermaid `gantt` or phased flowchart for the transition roadmap. Do not invent dates or phases.
