@@ -218,7 +218,7 @@ _Example (removed before generation):_
 ## AI use cases
 
 <!-- Phase 7. There's no enterprise source for these: only what you write here is used.
-Status: for example Idea, Pilot, Production. Leave GALA ID blank if there isn't one yet: it's never invented. -->
+Status: for example Idea, Pilot, Production. Leave GALA ID blank if the use case isn't registered yet: the specification says Not Registered, and it's never invented. -->
 
 _Example (removed before generation):_
 

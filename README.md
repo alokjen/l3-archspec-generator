@@ -67,6 +67,8 @@ Both add **9. Changes Since Previous Version** when updating an existing specifi
   open items.
 - **AI Strategy** (both): a table of AI use cases with Use case, Host application, AI platform, GALA ID, Human
   oversight, Data used and Status, from the architect only (there is no enterprise AI standard or MCP tool yet).
+  A use case without a GALA ID says **Not Registered**: it may not be registered yet, so it isn't an open item
+  and Validation doesn't flag it.
 - **Published to ADS** (both): the data strategy's key entities table has a YES / NO column.
 - **PRA and capability maps** (both) lay their boxes out horizontally, in rows of three, with the ID and name on
   two lines. In a Product, the current-state PRA map is coloured by maturity and the target-state map by change
@@ -173,7 +175,7 @@ It opens the page in a VS Code tab and sends model requests to Claude through Gi
 Model API) or Claude Code (its `claude` command, with its own sign-in). By default it uses Copilot when it offers a
 Claude model, otherwise Claude Code; the page works the same either way. The libraries are bundled, so nothing loads
 from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.7, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.9, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **Architecture Spec Generator: Open**. The extension runs on its own: the page and both skills are bundled
 inside the VSIX, so it doesn't need this project folder to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -216,7 +218,8 @@ don't enter them on the form (the **Additional conventions** field is only for a
   AppInfo row the ID came from. The source wins over anything the architect wrote, and differences are listed
   under the table. An application in neither source is probably not in the CMDB: the phase uses what the
   architect's material gives and asks for the rest. With neither source loaded, Phase 3 first asks you to load
-  AppInfo. A TIME disposition from the source is used as decided; otherwise it is proposed and you confirm it.
+  AppInfo. A TIME disposition from the source is the starting target disposition, which you can change for the
+  target state (a note under the dispositions table says so); otherwise it is proposed and you confirm it.
 - **Knowledge OS first** for current-state application data and data classification when its MCP tool is
   available; otherwise the architect's input.
 - **Enterprise NFR standards first** for NFRs when a matching MCP tool is available; otherwise the architect's input.

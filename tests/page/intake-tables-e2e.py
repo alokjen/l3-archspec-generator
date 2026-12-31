@@ -90,6 +90,18 @@ with sync_playwright() as pw:
     box.fill(box.input_value().replace("| Photo Intake | Damage Assessment | | |", "| Photo Intake | Damage Assessment | | Works well |")); pg.wait_for_timeout(700)
     ok("Rationale is blank for Photo Intake" not in pg.inner_text("#readyBox"), "readiness updates as the architect types")
 
+    # A blank GALA ID is not a gap: the use case isn't registered yet, and the spec says Not Registered.
+    before_ai = box.input_value()
+    box.fill(before_ai + "\n\n## AI use cases\n\n| Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status |\n|---|---|---|---|---|---|---|\n"
+             "| Triages photos of damage | Photo Intake | Azure OpenAI Service |  | Adjuster confirms every triage | Claim photos | Idea |\n"
+             "| Drafts claim letters | MotorClaims Core | Azure OpenAI Service |  |  | Claim notes | Pilot |\n"); pg.wait_for_timeout(700)
+    rb2 = pg.inner_text("#readyBox")
+    ok("Phase 6 · AI use cases" in rb2 and "Human oversight is blank for Drafts claim letters" in rb2 and "GALA" not in rb2, "readiness: a blank GALA ID is not flagged (Not Registered); other blank AI columns still are")
+    box.fill(before_ai); pg.wait_for_timeout(700)
+    for t in ("product", "domain"):
+        sk = pg.evaluate("(t) => (window.SPEC_SKILLS || {})[t] || ''", t)
+        ok("where the architect gives none, write `Not Registered`" in sk and "not an open item, is not asked about, and is not flagged in Validation" in sk and "a use case marked Not Registered is never a validation finding" in sk, "%s skill: a missing GALA ID is written Not Registered, not asked about, left open or flagged in Validation" % t)
+
     # Examples pasted straight into the Source material box are dropped before generation.
     box.fill(box.input_value() + "\n\n## AI use cases\n\n_Example (removed before generation):_\n\n| Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status |\n|---|---|---|---|---|---|---|\n| Scores each new claim for fraud risk at FNOL | FraudShield | Vendor model | GALA-1042 | SIU | Claim | Pilot |\n\n| Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status |\n|---|---|---|---|---|---|---|\n|  |  |  |  |  |  |  |\n")
     pg.wait_for_timeout(500)

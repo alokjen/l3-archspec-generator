@@ -37,7 +37,7 @@ and **Download .md** all work as on the hosted version, and the same with either
 
 1. In VS Code, open the Extensions view.
 2. Open the `...` menu and choose **Install from VSIX...**.
-3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.13.7 once it's installed.
+3. Select `l3-archspec-generator.vsix`. The Extensions view shows version 0.13.9 once it's installed.
 
 ## Use
 
