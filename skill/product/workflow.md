@@ -102,7 +102,7 @@ Needed: data domains / subject areas, key entities, systems of record, data owne
 Needed: the AI use cases in the Product. There is no enterprise AI standard or MCP tool for this section: use only the architect's input.
 
 - Produce a table: AI use case ID | Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status.
-- Every host application must be an application in the current or target application landscape, with the same App ID. For every use case, every column comes from the architect. Never invent a GALA ID, an AI platform or a level of human oversight; ask for anything missing, or leave it as an open item if the architect chooses.
+- Every host application must be an application in the current or target application landscape, with the same App ID. For every use case, every column comes from the architect. **GALA ID:** where the architect gives none, write `Not Registered`: the use case may be in progress and not registered yet, so this is not an open item and is not asked about. Never invent a GALA ID, an AI platform or a level of human oversight; ask for anything else missing, or leave it as an open item if the architect chooses.
 - Give each use case an ID (AI-01, AI-02…) unless the architect supplies one; inherit the Domain's AI use case IDs where the Domain specification lists the use case.
 - Write a short narrative: what the AI use cases do for the Product's PRAs and drivers, and how human oversight and data use are governed, only as the architect describes them.
 - If the Product has no AI use cases, say so in one line after confirming with the architect.

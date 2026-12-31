@@ -94,7 +94,7 @@
       "Application dispositions": { phase: 4, key: "Application", need: ["Target PRAs", "Rationale"] },
       "Data entities and systems of record": { phase: 5, key: "Entity", need: ["Target system of record", "Published to ADS"], values: { "Published to ADS": YESNO } },
       "Reporting and analytics": { phase: 5, key: "Use case", need: ["Type", "Consumers", "ADS data product"], values: { Type: REG }, regulation: true },
-      "AI use cases": { phase: 6, key: "Use case (what it does)", need: ["Host application", "AI platform", "GALA ID", "Human oversight", "Data used", "Status"] },
+      "AI use cases": { phase: 6, key: "Use case (what it does)", need: ["Host application", "AI platform", "Human oversight", "Data used", "Status"] },
       "NFR targets": { phase: 7, key: "Category", need: ["Requirement", "Measurable target", "Applies to (applications / PRAs)"] },
       "Roadmap and decisions already made": { phase: 4, key: "Wave", need: ["Dates", "What changes"] },
     },
@@ -107,10 +107,11 @@
       "Cross-product integrations": { phase: 5, key: "From", need: ["To", "What flows", "Pattern", "State"], values: { State: STATE } },
       "Data ownership and systems of record": { phase: 6, key: "Entity", need: ["System of record", "Owning Product", "Consuming Products", "Published to ADS"], values: { "Published to ADS": YESNO } },
       "Reporting and analytics": { phase: 6, key: "Use case", need: ["Type", "Consumers", "ADS data product"], values: { Type: REG }, regulation: true },
-      "AI use cases": { phase: 7, key: "Use case (what it does)", need: ["Host application", "AI platform", "GALA ID", "Human oversight", "Data used", "Status"] },
+      "AI use cases": { phase: 7, key: "Use case (what it does)", need: ["Host application", "AI platform", "Human oversight", "Data used", "Status"] },
       "NFR standards": { phase: 8, key: "Category", need: ["Standard", "Measurable target", "Applies to"] },
     },
   };
+  // GALA ID is not checked: a blank one means the use case isn't registered yet, and the specification says Not Registered.
   const norm = (s) => String(s || "").replace(/[*_`]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   // Attributes an application's App ID source (AppInfo) can supply, for a table that lists them as fromSource.
   // No Product table does now: application attributes and TIME aren't in the intake; Phases 3 and 4 take them

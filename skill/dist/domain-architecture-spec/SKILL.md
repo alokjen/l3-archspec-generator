@@ -203,7 +203,7 @@ Needed: the data domains and key entities across the Domain's Products, their sy
 Needed: the AI use cases in the Domain. There is no enterprise AI standard or MCP tool for this section: use only the architect's input.
 
 - Produce a table: AI use case ID | Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status.
-- For every use case, every column comes from the architect. Never invent a GALA ID, an AI platform or a level of human oversight; ask for anything missing, or leave it as an open item if the architect chooses.
+- For every use case, every column comes from the architect. **GALA ID:** where the architect gives none, write `Not Registered`: the use case may be in progress and not registered yet, so this is not an open item and is not asked about. Never invent a GALA ID, an AI platform or a level of human oversight; ask for anything else missing, or leave it as an open item if the architect chooses.
 - Write a short narrative: the Domain's direction for AI, shared AI platforms, and how human oversight and data use are governed, only as the architect describes them.
 
 **Checkpoint 7.**
