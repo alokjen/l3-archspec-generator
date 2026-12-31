@@ -18,7 +18,7 @@ The repo is still named `l3-archspec-generator` (the earlier "L3 domain specific
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.13.8, extension id still `l3-archspec-generator`, settings still
+3. **VS Code extension** (`vscode-extension/`, 0.13.9, extension id still `l3-archspec-generator`, settings still
    `l3spec.*`): for networks where claude.ai is blocked. Model requests go to Claude through **GitHub Copilot**
    (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
    when it offers a Claude model, else Claude Code). Both backends must give the same experience.
@@ -75,7 +75,9 @@ can uninstall it from VS Code.
   Champion app (`champion`) come from the App ID's source. The source wins and differences are listed; a blank uses
   the architect's input, else ask. Not in Knowledge OS or AppInfo = probably not in the CMDB: use what the
   architect's material gives, ask for the rest. Neither source loaded: Phase 3 asks to load AppInfo first. Source
-  TIME is used as decided. The intake template carries none of these (Applications: Application, PRAs supported,
+  TIME is the starting target disposition; the architect may set a different one for the target state, and the
+  cell then shows both ("Invest (architect; AppInfo: Tolerate)"). A note under the Phase 4 dispositions table says
+  the target-state disposition can differ from the current one (owner's request). The intake template carries none of these (Applications: Application, PRAs supported,
   Known issues; dispositions without TIME).
 - **C4 diagrams** are `flowchart TB` in C4 notation (types in brackets, four C4 colour classes, dashed boundary,
   legend), never Mermaid's `C4Context` / `C4Container` (they overlap arrows and labels; owner's decision). Lean
@@ -255,7 +257,7 @@ python3 tests/page/open-items-nav-e2e.py # phase links, Open items panel by phas
 python3 tests/page/attach-c4-e2e.py      # attachments and pictures in the reply box, their size limits, C4 diagrams,
                                          # the PRA-to-application mapping's layout (54)
 python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (28)
-python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (38)
+python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (40)
 python3 tests/page/simple-form-e2e.py    # the simpler form, both types: one upload box, short hints, More options (46)
 python3 tests/page/rich-reply-e2e.py     # the reply box's Word-like editor: lists, indent, paste from Word, Markdown sent (22)
 ```
