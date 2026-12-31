@@ -85,7 +85,8 @@ can uninstall it from VS Code.
 - **AI Strategy** (both types): table AI use case ID | Use case | Host application | AI platform | GALA ID | Human
   oversight | Data used | Status. In a product spec, every host application is in the application landscape. A
   blank GALA ID is written `Not Registered` (the use case may not be registered yet): not an open item, not asked
-  about, and not flagged by the readiness check (owner's decision).
+  about, and flagged by neither the readiness check nor Validation, even against a principle or NFR that requires
+  registration (owner's decision).
 - **Product Overview** (product, written last, section 1), fixed sub-sections: 1.1 Product purpose, 1.2 Target
   state in brief (ending with the C4 System Context diagram from Phase 4, copied unchanged), 1.3 Current to target state (table; directly under it, with no heading, one diagram with a
   Current and a Target column, one row per table row, each row coloured by the PRA's change type from the Target

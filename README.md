@@ -67,7 +67,8 @@ Both add **9. Changes Since Previous Version** when updating an existing specifi
   open items.
 - **AI Strategy** (both): a table of AI use cases with Use case, Host application, AI platform, GALA ID, Human
   oversight, Data used and Status, from the architect only (there is no enterprise AI standard or MCP tool yet).
-  A use case without a GALA ID says **Not Registered**: it may not be registered yet, so it isn't an open item.
+  A use case without a GALA ID says **Not Registered**: it may not be registered yet, so it isn't an open item
+  and Validation doesn't flag it.
 - **Published to ADS** (both): the data strategy's key entities table has a YES / NO column.
 - **PRA and capability maps** (both) lay their boxes out horizontally, in rows of three, with the ID and name on
   two lines. In a Product, the current-state PRA map is coloured by maturity and the target-state map by change

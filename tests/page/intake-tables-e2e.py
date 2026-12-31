@@ -100,7 +100,7 @@ with sync_playwright() as pw:
     box.fill(before_ai); pg.wait_for_timeout(700)
     for t in ("product", "domain"):
         sk = pg.evaluate("(t) => (window.SPEC_SKILLS || {})[t] || ''", t)
-        ok("where the architect gives none, write `Not Registered`" in sk and "not an open item and is not asked about" in sk, "%s skill: a missing GALA ID is written Not Registered, not asked about or left open" % t)
+        ok("where the architect gives none, write `Not Registered`" in sk and "not an open item, is not asked about, and is not flagged in Validation" in sk and "a use case marked Not Registered is never a validation finding" in sk, "%s skill: a missing GALA ID is written Not Registered, not asked about, left open or flagged in Validation" % t)
 
     # Examples pasted straight into the Source material box are dropped before generation.
     box.fill(box.input_value() + "\n\n## AI use cases\n\n_Example (removed before generation):_\n\n| Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status |\n|---|---|---|---|---|---|---|\n| Scores each new claim for fraud risk at FNOL | FraudShield | Vendor model | GALA-1042 | SIU | Claim | Pilot |\n\n| Use case (what it does) | Host application | AI platform | GALA ID | Human oversight | Data used | Status |\n|---|---|---|---|---|---|---|\n|  |  |  |  |  |  |  |\n")
