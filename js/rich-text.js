@@ -44,6 +44,36 @@
     return esc(md).replace(/\n/g, "<br>");
   }
 
+  const TAGS_FOR_PASTE = TAGS;
+  // Paste. In VS Code, paste runs as the browser's own paste command, and Chromium refuses an editing command run
+  // inside another one, so insertText / insertHTML do nothing there: then the pasted content is put in directly.
+  function insertAtCaret(el, html, text) {
+    const sel = window.getSelection();
+    let r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    if (!r || !el.contains(r.commonAncestorContainer)) { r = document.createRange(); r.selectNodeContents(el); r.collapse(false); }
+    r.deleteContents();
+    const frag = document.createDocumentFragment();
+    if (html != null) { const t = document.createElement("template"); t.innerHTML = html; frag.appendChild(t.content); }
+    else String(text || "").replace(/\r\n?/g, "\n").split("\n").forEach((line, i) => { if (i) frag.appendChild(document.createElement("br")); if (line) frag.appendChild(document.createTextNode(line)); });
+    const last = frag.lastChild;
+    r.insertNode(frag);
+    if (last && sel) { const a = document.createRange(); a.setStartAfter(last); a.collapse(true); sel.removeAllRanges(); sel.addRange(a); }
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  function pasteInto(el, e, keep, clean) {
+    const cd = e.clipboardData, html = cd ? cd.getData("text/html") : "";
+    let text = cd ? cd.getData("text/plain") : "";
+    if (html && keep.test(html) && window.DOMPurify) {
+      e.preventDefault();
+      const h = clean(window.DOMPurify.sanitize(html, { ALLOWED_TAGS: TAGS_FOR_PASTE, ALLOWED_ATTR: [] }));
+      if (!document.execCommand("insertHTML", false, h)) insertAtCaret(el, h, null);
+      return;
+    }
+    if (!text && html) { const d = document.createElement("div"); d.innerHTML = window.DOMPurify ? window.DOMPurify.sanitize(html) : ""; text = d.innerText || d.textContent || ""; }   // rich text only
+    if (!text) return;   // nothing readable (a picture, RTF only): leave it to the browser
+    e.preventDefault();
+    if (!document.execCommand("insertText", false, text)) insertAtCaret(el, null, text);
+  }
   function attach(el, toolbar) {
     // Remember where the caret was, so a toolbar button acts there even if the click moved the focus.
     let lastRange = null;
@@ -91,12 +121,7 @@
       const rr = document.createRange(); rr.setStart(node, 0); rr.collapse(true); s.removeAllRanges(); s.addRange(rr);
       document.execCommand(m[1] ? "insertUnorderedList" : "insertOrderedList", false, null);
     });
-    el.addEventListener("paste", (e) => {
-      const html = e.clipboardData && e.clipboardData.getData("text/html"), text = e.clipboardData ? e.clipboardData.getData("text/plain") : "";
-      e.preventDefault();
-      if (html && /<(ul|ol)\b/i.test(html) && window.DOMPurify) document.execCommand("insertHTML", false, window.DOMPurify.sanitize(html, { ALLOWED_TAGS: TAGS, ALLOWED_ATTR: [] }));
-      else document.execCommand("insertText", false, text);
-    });
+    el.addEventListener("paste", (e) => pasteInto(el, e, /<(ul|ol)\b/i, (h) => h));
     // Behave like a textarea for the rest of the page.
     Object.defineProperty(el, "value", {
       configurable: true,
