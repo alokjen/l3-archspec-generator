@@ -18,7 +18,7 @@ The repo is still named `l3-archspec-generator` (the earlier "L3 domain specific
 
 1. **Hosted page**: a claude.ai artifact (the page calls Claude directly). Published from claude.ai, not from here.
 2. **Copy/paste mode**: `index.html` opened in any browser with no Claude connection.
-3. **VS Code extension** (`vscode-extension/`, 0.13.9, extension id still `l3-archspec-generator`, settings still
+3. **VS Code extension** (`vscode-extension/`, 0.13.10, extension id still `l3-archspec-generator`, settings still
    `l3spec.*`): for networks where claude.ai is blocked. Model requests go to Claude through **GitHub Copilot**
    (VS Code Language Model API) or **Claude Code** (`claude -p`), chosen by `l3spec.backend` (`auto` = Copilot
    when it offers a Claude model, else Claude Code). Both backends must give the same experience.
@@ -259,7 +259,7 @@ python3 tests/page/attach-c4-e2e.py      # attachments and pictures in the reply
 python3 tests/page/intake-tables-e2e.py  # template tables, examples removed, readiness check, samples (28)
 python3 tests/page/appinfo-attrs-e2e.py  # AppInfo attributes, asking for apps not in the CMDB, samples (40)
 python3 tests/page/simple-form-e2e.py    # the simpler form, both types: one upload box, short hints, More options (46)
-python3 tests/page/rich-reply-e2e.py     # the reply box's Word-like editor: lists, indent, paste from Word, Markdown sent (22)
+python3 tests/page/rich-reply-e2e.py     # the reply box's Word-like editor: lists, indent, paste from Word and in VS Code, Markdown sent (30)
 ```
 
 All need Playwright and `npm ci` in `vscode-extension/` (the CDN libraries), and use a simulated model (no model

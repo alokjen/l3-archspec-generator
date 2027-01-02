@@ -64,6 +64,23 @@ with sync_playwright() as pw:
           document.getElementById('replyText').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""")
         ok(md(pg) == "1. Use **APP07**\n   - for claims\n2. Keep APP06", K + "a list pasted from Word keeps its structure (no styles): " + repr(md(pg)))
         ok("style" not in pg.inner_html("#replyText"), K + "pasted styles are dropped")
+        # In VS Code, paste runs as the browser's paste command, and an editing command inside it is refused: simulated
+        # here by refusing insertText / insertHTML. The pasted text and lists still go in.
+        PASTE = """(d) => { const orig = document.execCommand; document.execCommand = function (c) { return (c === 'insertText' || c === 'insertHTML') ? false : orig.apply(document, arguments); };
+          try { const dt = new DataTransfer(); for (const k in d) dt.setData(k, d[k]);
+            document.getElementById('replyText').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }
+          finally { document.execCommand = orig; } }"""
+        pg.evaluate("document.getElementById('replyText').value = ''"); pg.click("#replyText"); pg.keyboard.type("Keep ")
+        pg.evaluate(PASTE, {"text/plain": "APP06 until 2028\nthen retire it"})
+        ok(md(pg) == "Keep APP06 until 2028\nthen retire it", K + "VS Code: plain text pasted from another file goes in, where the caret is: " + repr(md(pg)))
+        pg.keyboard.type(".")
+        ok(md(pg).endswith("retire it."), K + "VS Code: the caret ends after the pasted text")
+        pg.evaluate("document.getElementById('replyText').value = ''"); pg.click("#replyText")
+        pg.evaluate(PASTE, {"text/html": "<ol><li>Use APP07</li><li>Keep APP06</li></ol>", "text/plain": "x"})
+        ok(md(pg) == "1. Use APP07\n2. Keep APP06", K + "VS Code: a pasted list keeps its structure: " + repr(md(pg)))
+        pg.evaluate("document.getElementById('replyText').value = ''"); pg.click("#replyText")
+        pg.evaluate(PASTE, {"text/html": "<div>Rich <b>text</b> only</div>"})
+        ok(md(pg) == "Rich text only", K + "a clipboard with only formatted text comes in as plain text: " + repr(md(pg)))
         # Sending: the reply goes to Claude as Markdown, and the box is emptied.
         pg.evaluate("document.getElementById('replyText').value = ''"); pg.click("#replyText")
         pg.keyboard.type("1. Seven years"); pg.keyboard.press("Enter"); pg.keyboard.press("Tab"); pg.keyboard.type("for claims")

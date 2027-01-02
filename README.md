@@ -175,7 +175,7 @@ It opens the page in a VS Code tab and sends model requests to Claude through Gi
 Model API) or Claude Code (its `claude` command, with its own sign-in). By default it uses Copilot when it offers a
 Claude model, otherwise Claude Code; the page works the same either way. The libraries are bundled, so nothing loads
 from public CDNs.
-Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.9, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
+Install `vscode-extension/l3-archspec-generator.vsix` (version 0.13.10, VS Code 1.106 or later) with **Extensions → ... → Install from VSIX**,
 then run **Architecture Spec Generator: Open**. The extension runs on its own: the page and both skills are bundled
 inside the VSIX, so it doesn't need this project folder to be present. In VS Code, the model can also
 call your MCP servers (Knowledge OS, enterprise NFR standards). See `vscode-extension/README.md`.
@@ -360,7 +360,8 @@ A workspace is a folder a team shares (for example on SharePoint): one folder pe
 **Your answers** and **Requested changes** work like a small Word document: **1.** numbering and **•** bullets,
 indent and outdent, bold and italic, from the toolbar or the keyboard. Type `1. ` or `- ` at the start of a line
 to start a list, Enter for the next item, Tab to indent it under the one above, Shift+Tab to go back a level. A
-list copied from Word or a web page keeps its structure when pasted; anything else is pasted as plain text. Your
+list copied from Word or a web page keeps its structure when pasted; anything else is pasted as plain text (this
+works the same in VS Code). Your
 reply is sent to Claude as Markdown, so it sees exactly which points sit under which.
 
 ## Attaching files while reviewing
